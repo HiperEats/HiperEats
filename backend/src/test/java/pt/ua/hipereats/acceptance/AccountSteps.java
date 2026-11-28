@@ -142,8 +142,15 @@ public class AccountSteps {
 
     @Then("the access token of {string} is no longer accepted")
     public void theAccessTokenIsNoLongerAccepted(String email) {
+        // Without this check a missing token would be sent as "Bearer null", refused for being
+        // malformed, and the step would pass without testing the deactivation.
+        String token = tokensByEmail.get(email);
+        if (token == null) {
+            throw new AssertionError("No token of " + email + ": log in first with \"" + email
+                    + " is logged in with password ...\"");
+        }
         client.get().uri("/api/v1/users")
-                .header("Authorization", "Bearer " + tokensByEmail.get(email))
+                .header("Authorization", "Bearer " + token)
                 .exchange()
                 .expectStatus().isUnauthorized();
     }

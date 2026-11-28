@@ -3,7 +3,10 @@ package pt.ua.hipereats.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +22,7 @@ import pt.ua.hipereats.domain.account.UserAccount;
 class AccountServiceTest {
 
     private static final Instant EXPIRES_AT = Instant.parse("2026-11-26T18:00:00Z");
+    private static final Instant NOW = Instant.parse("2026-11-26T10:00:00Z");
 
     /** Fake of the repository port, in memory. */
     private static class FakeAccounts implements UserAccountRepository {
@@ -41,9 +45,14 @@ class AccountServiceTest {
                 return account;
             }
             UserAccount saved = new UserAccount((long) accounts.size() + 1, account.email(),
-                    account.passwordHash(), account.role(), account.active());
+                    account.passwordHash(), account.role(), account.active(), account.deactivatedAt());
             accounts.add(saved);
             return saved;
+        }
+
+        @Override
+        public List<UserAccount> lockActiveAdmins() {
+            return accounts.stream().filter(a -> a.role() == Role.ADMIN && a.active()).toList();
         }
 
         @Override
@@ -78,7 +87,8 @@ class AccountServiceTest {
 
     private final FakeAccounts accounts = new FakeAccounts();
     private final FakeHasher hasher = new FakeHasher();
-    private final AccountService service = new AccountService(accounts, hasher, new FakeTokens());
+    private final AccountService service = new AccountService(accounts, hasher, new FakeTokens(),
+            Clock.fixed(NOW, ZoneOffset.UTC));
 
     private UserAccount givenAccount(String email, String password, Role role) {
         return accounts.save(UserAccount.newAccount(email, "hashed:" + password, role));
@@ -139,6 +149,7 @@ class AccountServiceTest {
     }
 
     @Test
+    @Requirement("HE-36")
     void whenAdminDeactivatesAnAccount_thenItIsSavedAsInactive() {
         givenAccount("sofia@example.test", "Secret-456", Role.ADMIN);
         UserAccount rita = givenAccount("rita@example.test", "Secret-123", Role.COURIER);
@@ -150,6 +161,7 @@ class AccountServiceTest {
     }
 
     @Test
+    @Requirement("HE-36")
     void whenAccountIsDeactivated_thenItCannotLogInEvenWithTheRightPassword() {
         UserAccount rita = givenAccount("rita@example.test", "Secret-123", Role.COURIER);
         service.setActive(rita.id(), false, "sofia@example.test");
@@ -159,6 +171,7 @@ class AccountServiceTest {
     }
 
     @Test
+    @Requirement("HE-36")
     void whenDeactivatedAccountIsReactivated_thenItCanLogInAgain() {
         UserAccount rita = givenAccount("rita@example.test", "Secret-123", Role.COURIER);
         service.setActive(rita.id(), false, "sofia@example.test");
@@ -169,6 +182,7 @@ class AccountServiceTest {
     }
 
     @Test
+    @Requirement("HE-36")
     void whenDeactivatedAccountTriesAWrongPassword_thenTheAnswerIsTheUsualWrongPassword() {
         UserAccount rita = givenAccount("rita@example.test", "Secret-123", Role.COURIER);
         service.setActive(rita.id(), false, "sofia@example.test");
@@ -179,6 +193,7 @@ class AccountServiceTest {
     }
 
     @Test
+    @Requirement("HE-36")
     void whenAdminTriesToDeactivateTheirOwnAccount_thenItIsRefused() {
         UserAccount sofia = givenAccount("sofia@example.test", "Secret-456", Role.ADMIN);
 
@@ -188,20 +203,66 @@ class AccountServiceTest {
     }
 
     @Test
+    @Requirement("HE-36")
     void whenAccountDoesNotExist_thenDeactivatingItFailsAsNotFound() {
         assertThatThrownBy(() -> service.setActive(99, false, "sofia@example.test"))
                 .isInstanceOf(AccountNotFoundException.class);
     }
 
     @Test
+    @Requirement("HE-36")
     void whenAccountIsActiveOrNot_thenTheStatusQueryTellsIt() {
         UserAccount rita = givenAccount("rita@example.test", "Secret-123", Role.COURIER);
-        assertThat(service.isActive("rita@example.test")).isTrue();
+        Instant issuedAt = NOW.minusSeconds(60);
+        assertThat(service.acceptsToken("rita@example.test", issuedAt)).isTrue();
 
         service.setActive(rita.id(), false, "sofia@example.test");
 
-        assertThat(service.isActive("rita@example.test")).isFalse();
-        assertThat(service.isActive("nobody@example.test")).isFalse();
+        assertThat(service.acceptsToken("rita@example.test", issuedAt)).isFalse();
+        assertThat(service.acceptsToken("nobody@example.test", issuedAt)).isFalse();
+    }
+
+    @Test
+    @Requirement("HE-36")
+    void whenAccountIsDeactivated_thenTheTimeOfTheClockIsStored() {
+        UserAccount rita = givenAccount("rita@example.test", "Secret-123", Role.COURIER);
+
+        UserAccount result = service.setActive(rita.id(), false, "sofia@example.test");
+
+        assertThat(result.deactivatedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    @Requirement("HE-36")
+    void whenAccountIsActivatedAgain_thenTheTokensFromBeforeTheDeactivationStayRefused() {
+        UserAccount rita = givenAccount("rita@example.test", "Secret-123", Role.COURIER);
+        service.setActive(rita.id(), false, "sofia@example.test");
+
+        service.setActive(rita.id(), true, "sofia@example.test");
+
+        assertThat(service.acceptsToken("rita@example.test", NOW.minusSeconds(60))).isFalse();
+        assertThat(service.acceptsToken("rita@example.test", NOW.plusSeconds(60))).isTrue();
+    }
+
+    @Test
+    @Requirement("HE-36")
+    void whenAnotherAdminStaysActive_thenAnAdminCanBeDeactivated() {
+        givenAccount("sofia@example.test", "Secret-456", Role.ADMIN);
+        UserAccount ana = givenAccount("ana@example.test", "Secret-789", Role.ADMIN);
+
+        assertThat(service.setActive(ana.id(), false, "sofia@example.test").active()).isFalse();
+    }
+
+    @Test
+    @Requirement("HE-36")
+    void whenTheLastActiveAdminWouldBeDeactivated_thenItIsRefused() {
+        // Sofia's own request is refused earlier; this is a request from an admin who was
+        // deactivated meanwhile, for example by Sofia herself at the same moment.
+        UserAccount sofia = givenAccount("sofia@example.test", "Secret-456", Role.ADMIN);
+
+        assertThatThrownBy(() -> service.setActive(sofia.id(), false, "ana@example.test"))
+                .isInstanceOf(CannotDeactivateLastAdminException.class);
+        assertThat(accounts.findByEmail("sofia@example.test")).get().extracting(UserAccount::active).isEqualTo(true);
     }
 
     @Test

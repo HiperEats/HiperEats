@@ -2,6 +2,8 @@ package pt.ua.hipereats;
 
 import java.time.Duration;
 import java.time.Instant;
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,14 +91,42 @@ class AuthenticationIT {
     }
 
     @Test
+    @Requirement("HE-36")
     void whenTheAccountWasDeactivatedAfterLoggingIn_thenItsTokenIsRefused() {
         String token = token(encoder, Instant.now().plusSeconds(600));
-        accounts.save(sofia.withActive(false));
+        accounts.save(sofia.deactivate(Instant.now()));
 
         client.get().uri("/api/v1/users")
                 .header("Authorization", "Bearer " + token)
                 .exchange()
                 .expectStatus().isUnauthorized();
+    }
+
+    @Test
+    @Requirement("HE-36")
+    void whenTheAccountIsActivatedAgain_thenTheTokenFromBeforeTheDeactivationStaysRefused() {
+        String oldToken = token(encoder, Instant.now().plusSeconds(600));
+        // Deactivated a few seconds ago and activated again now.
+        accounts.save(sofia.deactivate(Instant.now().minusSeconds(5)).activate());
+
+        client.get().uri("/api/v1/users")
+                .header("Authorization", "Bearer " + oldToken)
+                .exchange()
+                .expectStatus().isUnauthorized();
+
+        String newToken = client.post().uri("/api/v1/sessions")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("email", "sofia@example.test", "password", "x"))
+                .exchange()
+                .expectStatus().isOk()
+                .returnResult(SessionBody.class).getResponseBody().accessToken();
+        client.get().uri("/api/v1/users")
+                .header("Authorization", "Bearer " + newToken)
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    record SessionBody(String accessToken) {
     }
 
     @Test

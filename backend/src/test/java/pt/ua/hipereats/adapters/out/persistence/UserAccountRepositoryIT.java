@@ -3,11 +3,14 @@ package pt.ua.hipereats.adapters.out.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
 import pt.ua.hipereats.IntegrationTest;
 import pt.ua.hipereats.application.port.out.UserAccountRepository;
 import pt.ua.hipereats.domain.account.Role;
@@ -22,6 +25,9 @@ class UserAccountRepositoryIT {
 
     @Autowired
     private JdbcClient jdbc;
+
+    @Autowired
+    private TransactionTemplate transaction;
 
     @BeforeEach
     void emptyTheTable() {
@@ -46,12 +52,32 @@ class UserAccountRepositoryIT {
     }
 
     @Test
+    @Requirement("HE-36")
     void whenAccountIsDeactivated_thenTheChangeIsStored() {
         UserAccount rita = accounts.save(UserAccount.newAccount("rita@example.test", "{noop}x", Role.COURIER));
 
-        accounts.save(rita.withActive(false));
+        Instant at = Instant.parse("2026-11-28T10:00:00.123456Z");
 
-        assertThat(accounts.findById(rita.id())).get().extracting(UserAccount::active).isEqualTo(false);
+        accounts.save(rita.deactivate(at));
+
+        assertThat(accounts.findById(rita.id())).get().satisfies(found -> {
+            assertThat(found.active()).isFalse();
+            assertThat(found.deactivatedAt()).isEqualTo(at);
+        });
+    }
+
+    @Test
+    @Requirement("HE-36")
+    void whenActiveAdminsAreLocked_thenOnlyTheActiveAdminsAreReturnedInOrderOfId() {
+        UserAccount sofia = accounts.save(UserAccount.newAccount("sofia@example.test", "{noop}x", Role.ADMIN));
+        UserAccount ana = accounts.save(UserAccount.newAccount("ana@example.test", "{noop}x", Role.ADMIN));
+        UserAccount rui = accounts.save(UserAccount.newAccount("rui@example.test", "{noop}x", Role.ADMIN));
+        accounts.save(rui.deactivate(Instant.now()));
+        accounts.save(UserAccount.newAccount("rita@example.test", "{noop}x", Role.COURIER));
+
+        var locked = transaction.execute(status -> accounts.lockActiveAdmins());
+
+        assertThat(locked).extracting(UserAccount::id).containsExactly(sofia.id(), ana.id());
     }
 
     @Test

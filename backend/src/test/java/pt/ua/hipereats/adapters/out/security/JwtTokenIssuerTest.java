@@ -32,7 +32,7 @@ class JwtTokenIssuerTest {
 
     @Test
     void whenTokenIsIssued_thenItNamesTheAccountAndItsRole() {
-        UserAccount rita = new UserAccount(7L, "rita@example.test", "{noop}x", Role.COURIER, true);
+        UserAccount rita = new UserAccount(7L, "rita@example.test", "{noop}x", Role.COURIER, true, null);
 
         Jwt jwt = decode(issuer.issue(rita).value());
 
@@ -43,7 +43,7 @@ class JwtTokenIssuerTest {
 
     @Test
     void whenTokenIsIssued_thenItExpiresAfterTheConfiguredValidity() {
-        UserAccount rita = new UserAccount(7L, "rita@example.test", "{noop}x", Role.COURIER, true);
+        UserAccount rita = new UserAccount(7L, "rita@example.test", "{noop}x", Role.COURIER, true, null);
 
         IssuedToken token = issuer.issue(rita);
 
