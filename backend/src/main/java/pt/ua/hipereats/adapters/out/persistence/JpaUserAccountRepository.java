@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
 import pt.ua.hipereats.application.port.out.UserAccountRepository;
+import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.account.UserAccount;
 
 /** Persistence adapter of the accounts, on PostgreSQL through JPA. */
@@ -30,6 +31,11 @@ public class JpaUserAccountRepository implements UserAccountRepository {
     public UserAccount save(UserAccount account) {
         // saveAndFlush: a repeated email fails here, not later at the end of the transaction.
         return jpa.saveAndFlush(UserAccountEntity.from(account)).toDomain();
+    }
+
+    @Override
+    public List<UserAccount> lockActiveAdmins() {
+        return jpa.findActiveByRoleForUpdate(Role.ADMIN).stream().map(UserAccountEntity::toDomain).toList();
     }
 
     @Override

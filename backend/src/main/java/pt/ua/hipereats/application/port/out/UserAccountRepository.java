@@ -15,6 +15,12 @@ public interface UserAccountRepository {
     /** Saves a new account, or the changes of an existing one (same id), and returns it with its id. */
     UserAccount save(UserAccount account);
 
+    /**
+     * The active admins, ordered by id, locked until the transaction ends. Two admins who change
+     * accounts at the same moment then run one after the other, and the second sees the first.
+     */
+    List<UserAccount> lockActiveAdmins();
+
     /** Every account, ordered by email. */
     List<UserAccount> findAll();
 }

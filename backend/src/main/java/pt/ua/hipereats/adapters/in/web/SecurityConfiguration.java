@@ -24,7 +24,12 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.web.filter.OncePerRequestFilter;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import pt.ua.hipereats.adapters.out.security.JwtKeys;
 import pt.ua.hipereats.adapters.out.security.SecurityProperties;
@@ -40,6 +45,7 @@ import tools.jackson.databind.json.JsonMapper;
  *       Without one, or with a forged or expired one, the answer is 401.</li>
  *   <li>The role is checked on each endpoint with {@code @PreAuthorize}, next to the endpoint
  *       itself; a wrong role gets 403.</li>
+ *   <li>A token whose account cannot be checked (database down) gets 503, not 401 (HE-36).</li>
  * </ul>
  * Stateless: no server session and no cookie, so there is no CSRF to protect against.
  */
@@ -73,7 +79,30 @@ public class SecurityConfiguration {
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(notAuthenticated)
                         .accessDeniedHandler(wrongRole))
+                .addFilterBefore(accountCheckUnavailable(json), BearerTokenAuthenticationFilter.class)
                 .build();
+    }
+
+    /**
+     * Answers 503 with a ProblemDetail when {@link ActiveAccountTokenValidator} cannot check the
+     * account. The exception does not count as a failed authentication, so it would otherwise
+     * leave the filters as a bare 500.
+     */
+    private static OncePerRequestFilter accountCheckUnavailable(JsonMapper json) {
+        return new OncePerRequestFilter() {
+            @Override
+            protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
+                                            FilterChain chain) throws ServletException, IOException {
+                try {
+                    chain.doFilter(request, response);
+                } catch (AccountCheckUnavailableException e) {
+                    logger.error("Token refused: the account could not be checked", e);
+                    response.setHeader("Retry-After", "5");
+                    writeProblem(response, json, HttpStatus.SERVICE_UNAVAILABLE,
+                            "The account could not be checked. Try again in a few seconds.");
+                }
+            }
+        };
     }
 
     /** The claim "role" (for example COURIER) becomes the authority ROLE_COURIER. */

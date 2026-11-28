@@ -10,6 +10,8 @@ public interface ChangeAccountStatusUseCase {
      * @throws pt.ua.hipereats.application.AccountNotFoundException if there is no such account
      * @throws pt.ua.hipereats.application.CannotDeactivateOwnAccountException if the admin tries to
      *         deactivate their own account
+     * @throws pt.ua.hipereats.application.CannotDeactivateLastAdminException if no other admin would
+     *         stay active
      */
     UserAccount setActive(long accountId, boolean active, String requestedBy);
 }

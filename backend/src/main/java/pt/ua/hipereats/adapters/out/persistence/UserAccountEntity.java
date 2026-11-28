@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.account.UserAccount;
 
@@ -33,6 +34,9 @@ class UserAccountEntity {
     @Column(nullable = false)
     private boolean active;
 
+    @Column(name = "deactivated_at")
+    private Instant deactivatedAt;
+
     protected UserAccountEntity() {
         // For JPA.
     }
@@ -44,10 +48,11 @@ class UserAccountEntity {
         entity.passwordHash = account.passwordHash();
         entity.role = account.role();
         entity.active = account.active();
+        entity.deactivatedAt = account.deactivatedAt();
         return entity;
     }
 
     UserAccount toDomain() {
-        return new UserAccount(id, email, passwordHash, role, active);
+        return new UserAccount(id, email, passwordHash, role, active, deactivatedAt);
     }
 }

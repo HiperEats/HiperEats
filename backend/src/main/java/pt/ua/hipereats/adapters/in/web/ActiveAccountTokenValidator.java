@@ -1,5 +1,6 @@
 package pt.ua.hipereats.adapters.in.web;
 
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
@@ -10,7 +11,9 @@ import pt.ua.hipereats.application.port.in.AccountStatusQuery;
 
 /**
  * Refuses the token of an account that was deactivated after logging in (HE-36), so a person who
- * leaves loses access at once instead of keeping it until the token expires.
+ * leaves loses access at once instead of keeping it until the token expires. A token issued before
+ * the deactivation stays refused if the account is activated again. When the account cannot be
+ * checked, the request fails with {@link AccountCheckUnavailableException} (503).
  */
 @Component
 public class ActiveAccountTokenValidator implements OAuth2TokenValidator<Jwt> {
@@ -23,7 +26,13 @@ public class ActiveAccountTokenValidator implements OAuth2TokenValidator<Jwt> {
 
     @Override
     public OAuth2TokenValidatorResult validate(Jwt token) {
-        if (accountStatus.isActive(token.getSubject())) {
+        boolean accepted;
+        try {
+            accepted = accountStatus.acceptsToken(token.getSubject(), token.getIssuedAt());
+        } catch (DataAccessException e) {
+            throw new AccountCheckUnavailableException(e);
+        }
+        if (accepted) {
             return OAuth2TokenValidatorResult.success();
         }
         return OAuth2TokenValidatorResult.failure(
