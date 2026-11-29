@@ -25,7 +25,7 @@ The meeting minutes in `docs/Minutes/` record why and when the team decided some
 
 - `backend/`: Spring Boot, Java 21, Maven, with PostgreSQL 18 as the database (being added in HE-45)
 - `frontend/`: web UI in React
-- `simulator/`: fleet telemetry simulator and order generator, own container (planned in HE-50); talks to the backend only through the telemetry integration interface (MQTT)
+- `simulator/`: fleet telemetry simulator and order generator, own container (fleet simulator in HE-50; the order generator is not done yet); talks to the backend only through the telemetry integration interface (MQTT)
 - `docs/`: reports in PDF (Product Specification, QA Manual), architecture diagrams and the meeting minutes (`docs/Minutes/`)
 - `.github/`: CI workflows, pull request template, Dependabot
 
@@ -68,6 +68,8 @@ pt.ua.hipereats/
 - **Rule parameters are configuration, not constants.** The chain manager changes only the reservation validity (BR5) and the low-battery alert level (BR8), for all stores at once. Every other value is fixed and comes from application configuration: range margin, delivery radius, maximum use duration, grace period, overtime fee, peak windows, SLA times, plan km and price per extra km. Take the values from the Product Specification; never guess them.
 - **Time:** inject a `java.time.Clock`; never call `now()` directly in domain or application code. Boundary tests depend on it. Time zone `Europe/Lisbon`.
 - **Money:** `BigDecimal`, never `double`.
+- **Database schema:** PostgreSQL 18, created only by Flyway migrations in `backend/src/main/resources/db/migration`. Hibernate validates the entities against the schema (`ddl-auto=validate`) and never changes it. Each story adds the tables it needs in a **new** migration; a migration already merged into `dev` is never edited. Name new migrations with a timestamp so that parallel branches do not collide: `V<yyyyMMddHHmm>__<what_it_does>.sql`, for example `V202611241030__create_stores_and_scooters.sql`. A branch merged later can bring a migration older than the last one applied, so Flyway runs with `spring.flyway.out-of-order=true`: it applies the missing one instead of refusing to start.
+- **Integration tests that start the whole application** are annotated with `@IntegrationTest` (in `backend/src/test/java/pt/ua/hipereats`): the backend on a random port, a `RestTestClient` and a real PostgreSQL 18 in Testcontainers. Every `*IT` and the Cucumber configuration use it, so `./mvnw verify` starts one application context and one PostgreSQL. Do not add another `@SpringBootTest` configuration, and never use an embedded database (H2).
 - **Do not invent business rules.** If a story needs a rule the specification does not define, ask, or state the assumption in the pull request.
 
 ## 5. REST API conventions
@@ -82,7 +84,10 @@ pt.ua.hipereats/
 
 - MQTT topic per scooter: `hipereats/scooters/{scooterCode}/telemetry`.
 - JSON message: `scooterCode`, `timestamp`, `batteryPercent`, `latitude`, `longitude`, `locked`, `fault` (null when none).
-- The simulator also answers the unlock command of BR12, sent by the backend on one outbound topic per scooter. The topic names and messages of the unlock command and its acknowledgement are not defined yet (HE-50, HE-51); do not assume them.
+- `timestamp` is ISO-8601 with offset and 3 decimals (milliseconds); `batteryPercent` is an integer from 0 to 100.
+- Unlock command of BR12, backend to simulator: topic `hipereats/scooters/{scooterCode}/commands`, QoS 1, message `commandId`, `type` (`UNLOCK`), `sentAt`. `commandId` is required and identifies the command per scooter.
+- Acknowledgement, simulator to backend: topic `hipereats/scooters/{scooterCode}/acks`, QoS 1, message `commandId`, `scooterCode`, `type`, `acknowledgedAt`. A command without id, for an unknown scooter, of an unknown type or for a parked scooter that reports 0 % gets no acknowledgement. When no acknowledgement arrives, the backend resends the command with the **same** `commandId`; the simulator acknowledges it again without starting a second trip.
+- `simulator/README.md` has the full contract with examples.
 - The simulator and order generator values (Product Specification, 4.3) are configurable through environment variables, so that load tests can raise the rate.
 - The contract is documented and tested on both sides, so another simulator can replace ours.
 
@@ -93,7 +98,7 @@ pt.ua.hipereats/
 - **Unit tests** are named `*Test` and run with Surefire; **integration tests** are named `*IT` and run with Failsafe, separately **(proposal)**.
 - **Integration tests** cover persistence, the adapters (telemetry, payments) and the REST API. They use Testcontainers for the database (PostgreSQL 18, the same engine as production) and the MQTT broker (Mosquitto). Tests never call the real Stripe API in CI; use a simulated Stripe.
 - **Acceptance tests:** Gherkin features with Cucumber, tagged with the rule they cover (`@BR1`) and the story key (`@HE-12`).
-- **Traceability:** link JUnit tests to their Jira story with `@Requirement("HE-12")` from `xray-junit-extensions`, so CI results reach Xray.
+- **Traceability:** link JUnit tests to their Jira story with `@Requirement("HE-12")` from `xray-junit-extensions`; Gherkin scenarios are linked by the story tag of their feature (`@HE-12`). The key must be an existing Story or Epic, never a task. CI imports the results of `dev` into Xray.
 - **End-to-end tests** (Playwright) do not run on every build. Load tests (k6) check the SLO thresholds.
 - Test names follow `whenX_thenY`: `whenBatteryBelowRequiredRange_thenBookingIsRefused`. They state the situation and the observable result, not the method called.
 - Tests of a business rule also have a `@DisplayName` that starts with the rule ID: `@DisplayName("BR1: booking refused below the required range")`.
@@ -115,21 +120,27 @@ pt.ua.hipereats/
 ## 10. Git and pull requests
 
 - Follow `CONTRIBUTING.md` for code style, branch names and commit messages: branch `HE-<n>-short-description`, commits starting with the story key.
-- Work on a feature branch and propose every change as a pull request: one story per pull request, small changes.
-- Never push to `main` and never merge. A human reviews and approves every pull request.
+- Work on a feature branch created from `dev` and propose every change as a pull request to `dev`: one story per pull request, small changes. Only `dev` goes to `main`, also through a pull request.
+- Never push to `dev` or `main` and never merge. A human reviews and approves every pull request.
 - Fill in the pull request template, including the **AI use** section: what was produced by an agent, and which AI review findings were accepted or rejected.
 
-## 11. Definition of done
+## 11. Definition of ready and definition of done
 
-See the definition of done in `CONTRIBUTING.md`.
+- Before you start a story or task, check what you can see of the definition of ready in `CONTRIBUTING.md` (story format, acceptance criteria, BR IDs, Gherkin scenarios) and ask the human to confirm the parts that are in Jira (story points, "is blocked by" links, review by the Product Owner). If something is missing, do not start: tell the human what is missing.
+- See the definition of done in `CONTRIBUTING.md`.
 
 ## 12. Build and test commands
 
 Backend (in `backend/`, Java 21):
 
 - `./mvnw test`: unit tests (`*Test`, Surefire)
-- `./mvnw verify`: unit and integration tests (`*IT`, Failsafe) and packaging
+- `./mvnw clean verify`: unit and integration tests (`*IT`, Failsafe), packaging and the JaCoCo coverage report of all the tests (`target/site/jacoco/`)
 - `./mvnw spring-boot:run`: run on `localhost:8080`
+
+Simulator (in `simulator/`, Java 21):
+
+- `./mvnw test`: unit tests (`*Test`, Surefire)
+- `./mvnw verify`: unit and integration tests (`*IT`, Failsafe, needs Docker) and packaging
 
 Frontend (in `frontend/`, Node 22):
 
@@ -141,7 +152,10 @@ Frontend (in `frontend/`, Node 22):
 
 Whole stack (repository root):
 
-- `docker compose up --build`: web UI on `localhost:3000`, backend on `localhost:8080`, MQTT broker on `localhost:1883`
-- `docker compose down`: stop it
+- First time only: `cp .env.example .env` and set your own `POSTGRES_PASSWORD` in `.env` (never committed). Every `docker compose` command needs it, even for a service that does not use the database, so that the database never starts without a password.
+- `docker compose up --build`: web UI on `localhost:3000`, backend on `localhost:8080`, PostgreSQL on `localhost:5432`, MQTT broker on `localhost:1883`
+- `docker compose down`: stop it (the database data stays in the `db-data` volume; `docker compose down -v` erases it)
+
+Backend alone with `./mvnw spring-boot:run` needs a database: start it with `docker compose up -d db` and pass the values of `.env` as `DB_URL`, `DB_USER` and `DB_PASSWORD` (the command is in `CONTRIBUTING.md`). The password is stored in the `db-data` volume the first time the database starts: after changing `POSTGRES_PASSWORD` (or `POSTGRES_USER`, `POSTGRES_DB`), run `docker compose down -v`, which erases the local data. Integration tests (`./mvnw verify`) need Docker running, because Testcontainers starts PostgreSQL.
 
 Run the tests of every part you changed before opening a pull request.
