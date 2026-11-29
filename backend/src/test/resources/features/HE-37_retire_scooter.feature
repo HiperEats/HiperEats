@@ -1,4 +1,4 @@
-@HE-37 @wip
+@HE-37
 Feature: Retire scooter
   As an operator, I want to retire a scooter, so that a scooter beyond repair is never offered again.
 
@@ -22,6 +22,7 @@ Feature: Retire scooter
       | reserved    |
       | in use      |
       | maintenance |
+      | retired     |
 
   Scenario: A retired scooter never changes state again
     Given a scooter that is retired

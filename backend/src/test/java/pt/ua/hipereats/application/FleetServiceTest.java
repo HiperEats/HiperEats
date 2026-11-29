@@ -184,4 +184,47 @@ class FleetServiceTest {
         assertThatThrownBy(() -> service.deactivate("XX-99"))
                 .isInstanceOf(ScooterNotFoundException.class);
     }
+
+    @Test
+    void whenInactiveScooterIsRetired_thenItIsStoredRetired() {
+        scooters.put("AV-20", ScooterState.INACTIVE);
+
+        Scooter retired = service.retire("AV-20");
+
+        assertThat(retired.state()).isEqualTo(ScooterState.RETIRED);
+        assertThat(scooters.stateOf("AV-20")).isEqualTo(ScooterState.RETIRED);
+    }
+
+    @Test
+    void whenScooterIsRetired_thenItIsLockedWhileItChanges() {
+        scooters.put("AV-23", ScooterState.INACTIVE);
+
+        service.retire("AV-23");
+
+        assertThat(scooters.locked).containsExactly("AV-23");
+    }
+
+    @Test
+    void whenAvailableScooterIsRetired_thenItIsRefusedAndStaysAvailable() {
+        scooters.put("AV-21", ScooterState.AVAILABLE);
+
+        assertThatThrownBy(() -> service.retire("AV-21"))
+                .isInstanceOf(ScooterStateChangeRefusedException.class);
+        assertThat(scooters.stateOf("AV-21")).isEqualTo(ScooterState.AVAILABLE);
+    }
+
+    @Test
+    void whenRetiredScooterIsRetiredAgain_thenItIsRefusedAndStaysRetired() {
+        scooters.put("AV-22", ScooterState.RETIRED);
+
+        assertThatThrownBy(() -> service.retire("AV-22"))
+                .isInstanceOf(ScooterStateChangeRefusedException.class);
+        assertThat(scooters.stateOf("AV-22")).isEqualTo(ScooterState.RETIRED);
+    }
+
+    @Test
+    void whenScooterToRetireDoesNotExist_thenNotFound() {
+        assertThatThrownBy(() -> service.retire("XX-99"))
+                .isInstanceOf(ScooterNotFoundException.class);
+    }
 }

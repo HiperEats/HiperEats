@@ -28,6 +28,14 @@ public record Scooter(String code, ScooterType type, ScooterState state, long st
                 EnumSet.of(ScooterState.AVAILABLE, ScooterState.MAINTENANCE));
     }
 
+    /**
+     * The operator retires the scooter: only an inactive scooter is retired, and a retired scooter
+     * never changes state again, since no change starts from {@code RETIRED} (HE-37).
+     */
+    public Scooter retire() {
+        return changeState(ScooterState.RETIRED, EnumSet.of(ScooterState.INACTIVE));
+    }
+
     private Scooter changeState(ScooterState target, Set<ScooterState> allowedFrom) {
         if (!allowedFrom.contains(state)) {
             throw new ScooterStateChangeRefusedException(code, state, target);

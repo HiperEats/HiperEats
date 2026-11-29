@@ -4,9 +4,10 @@ import java.util.Optional;
 import java.util.function.UnaryOperator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pt.ua.hipereats.application.port.in.ChangeScooterStateUseCase;
 import pt.ua.hipereats.application.port.in.RegisterScooterCommand;
 import pt.ua.hipereats.application.port.in.RegisterScooterUseCase;
-import pt.ua.hipereats.application.port.in.ChangeScooterStateUseCase;
+import pt.ua.hipereats.application.port.in.RetireScooterUseCase;
 import pt.ua.hipereats.application.port.in.ScooterQuery;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
 import pt.ua.hipereats.application.port.out.StoreRepository;
@@ -17,7 +18,9 @@ import pt.ua.hipereats.domain.fleet.StoreNotFoundException;
 
 /** Fleet management use cases. */
 @Service
-public class FleetService implements RegisterScooterUseCase, ChangeScooterStateUseCase, ScooterQuery {
+public class FleetService
+        implements RegisterScooterUseCase, ChangeScooterStateUseCase, RetireScooterUseCase,
+        ScooterQuery {
 
     private final StoreRepository stores;
     private final ScooterRepository scooters;
@@ -57,6 +60,12 @@ public class FleetService implements RegisterScooterUseCase, ChangeScooterStateU
     @Transactional
     public Scooter deactivate(String code) {
         return changeState(code, Scooter::deactivate);
+    }
+
+    @Override
+    @Transactional
+    public Scooter retire(String code) {
+        return changeState(code, Scooter::retire);
     }
 
     /**
