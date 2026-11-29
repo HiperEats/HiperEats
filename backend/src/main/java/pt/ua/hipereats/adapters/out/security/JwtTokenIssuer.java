@@ -14,7 +14,8 @@ import pt.ua.hipereats.domain.account.UserAccount;
 
 /**
  * Issues a signed JWT: the subject is the email, the claim {@code role} the role. The backend
- * reads the role from the token in every request, so it does not look the account up each time.
+ * reads the role from the token in every request; it looks the account up only to check that it
+ * is still active ({@code ActiveAccountTokenValidator}, HE-36).
  */
 @Component
 public class JwtTokenIssuer implements TokenIssuer {
