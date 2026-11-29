@@ -14,6 +14,20 @@ import java.util.Set;
  */
 public record Scooter(String code, ScooterType type, ScooterState state, long storeId) {
 
+    /** The operator activates the scooter: only an inactive scooter becomes available (HE-30). */
+    public Scooter activate() {
+        return changeState(ScooterState.AVAILABLE, EnumSet.of(ScooterState.INACTIVE));
+    }
+
+    /**
+     * The operator deactivates the scooter: only an available scooter or one in maintenance becomes
+     * inactive, so a scooter in use, or reserved for a courier, is refused (HE-30).
+     */
+    public Scooter deactivate() {
+        return changeState(ScooterState.INACTIVE,
+                EnumSet.of(ScooterState.AVAILABLE, ScooterState.MAINTENANCE));
+    }
+
     /**
      * The operator retires the scooter: only an inactive scooter is retired, and a retired scooter
      * never changes state again, since no change starts from {@code RETIRED} (HE-37).

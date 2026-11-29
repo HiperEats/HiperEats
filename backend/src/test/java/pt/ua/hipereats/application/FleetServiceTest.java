@@ -127,6 +127,65 @@ class FleetServiceTest {
     }
 
     @Test
+    void whenInactiveScooterIsActivated_thenItIsStoredAvailable() {
+        scooters.put("AV-01", ScooterState.INACTIVE);
+
+        Scooter activated = service.activate("AV-01");
+
+        assertThat(activated.state()).isEqualTo(ScooterState.AVAILABLE);
+        assertThat(scooters.stateOf("AV-01")).isEqualTo(ScooterState.AVAILABLE);
+    }
+
+    @Test
+    void whenActivationIsRefused_thenTheStoredStateIsUnchanged() {
+        scooters.put("AV-01", ScooterState.MAINTENANCE);
+
+        assertThatThrownBy(() -> service.activate("AV-01"))
+                .isInstanceOf(ScooterStateChangeRefusedException.class);
+        assertThat(scooters.stateOf("AV-01")).isEqualTo(ScooterState.MAINTENANCE);
+    }
+
+    @Test
+    void whenAvailableScooterIsDeactivated_thenItIsStoredInactive() {
+        scooters.put("AV-01", ScooterState.AVAILABLE);
+
+        Scooter deactivated = service.deactivate("AV-01");
+
+        assertThat(deactivated.state()).isEqualTo(ScooterState.INACTIVE);
+        assertThat(scooters.stateOf("AV-01")).isEqualTo(ScooterState.INACTIVE);
+    }
+
+    @Test
+    void whenScooterIsDeactivated_thenItIsLockedWhileItChanges() {
+        scooters.put("AV-01", ScooterState.AVAILABLE);
+
+        service.deactivate("AV-01");
+
+        assertThat(scooters.locked).containsExactly("AV-01");
+    }
+
+    @Test
+    void whenScooterInUseIsDeactivated_thenItIsRefusedAndStaysInUse() {
+        scooters.put("AV-01", ScooterState.IN_USE);
+
+        assertThatThrownBy(() -> service.deactivate("AV-01"))
+                .isInstanceOf(ScooterStateChangeRefusedException.class);
+        assertThat(scooters.stateOf("AV-01")).isEqualTo(ScooterState.IN_USE);
+    }
+
+    @Test
+    void whenScooterToActivateDoesNotExist_thenNotFound() {
+        assertThatThrownBy(() -> service.activate("XX-99"))
+                .isInstanceOf(ScooterNotFoundException.class);
+    }
+
+    @Test
+    void whenScooterToDeactivateDoesNotExist_thenNotFound() {
+        assertThatThrownBy(() -> service.deactivate("XX-99"))
+                .isInstanceOf(ScooterNotFoundException.class);
+    }
+
+    @Test
     void whenInactiveScooterIsRetired_thenItIsStoredRetired() {
         scooters.put("AV-20", ScooterState.INACTIVE);
 

@@ -9,8 +9,7 @@ import pt.ua.hipereats.domain.fleet.ScooterState;
 
 /**
  * The operator changes the state of the scenario's scooter: steps of
- * {@code HE-37_retire_scooter.feature}, written so that HE-30 (activate and deactivate) can add its
- * own changes next to them.
+ * {@code HE-30_activate_and_deactivate_scooter.feature} and {@code HE-37_retire_scooter.feature}.
  */
 public class ChangeScooterStateSteps {
 
@@ -31,6 +30,16 @@ public class ChangeScooterStateSteps {
                         {"state": "%s"}
                         """.formatted(state))
                 .exchange();
+    }
+
+    @When("the operator activates the scooter")
+    public void theOperatorActivatesTheScooter() {
+        changeStateTo(ScooterState.AVAILABLE);
+    }
+
+    @When("the operator deactivates the scooter")
+    public void theOperatorDeactivatesTheScooter() {
+        changeStateTo(ScooterState.INACTIVE);
     }
 
     @When("the operator retires the scooter")

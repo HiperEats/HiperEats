@@ -24,8 +24,6 @@ Feature: Retire scooter
       | maintenance |
       | retired     |
 
-  # Needs the step "the operator activates the scooter" of HE-30; remove @wip when HE-30 is in.
-  @wip
   Scenario: A retired scooter never changes state again
     Given a scooter that is retired
     When the operator activates the scooter

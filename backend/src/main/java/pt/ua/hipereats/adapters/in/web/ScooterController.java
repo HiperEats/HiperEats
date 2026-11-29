@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
+import pt.ua.hipereats.application.port.in.ChangeScooterStateUseCase;
 import pt.ua.hipereats.application.port.in.RegisterScooterUseCase;
 import pt.ua.hipereats.application.port.in.RetireScooterUseCase;
 import pt.ua.hipereats.application.port.in.ScooterQuery;
@@ -29,12 +30,14 @@ public class ScooterController {
 
     private final RegisterScooterUseCase registerScooter;
     private final ScooterQuery scooterQuery;
+    private final ChangeScooterStateUseCase changeScooterState;
     private final RetireScooterUseCase retireScooter;
 
     public ScooterController(RegisterScooterUseCase registerScooter, ScooterQuery scooterQuery,
-            RetireScooterUseCase retireScooter) {
+            ChangeScooterStateUseCase changeScooterState, RetireScooterUseCase retireScooter) {
         this.registerScooter = registerScooter;
         this.scooterQuery = scooterQuery;
+        this.changeScooterState = changeScooterState;
         this.retireScooter = retireScooter;
     }
 
@@ -58,18 +61,21 @@ public class ScooterController {
     }
 
     /**
-     * The operator changes the scooter's state: {@code RETIRED} retires it (HE-37). The other states
-     * are reached through bookings and maintenance, so they are refused here with {@code 400}; a
-     * change the scooter's current state does not allow is refused with {@code 409}.
+     * The operator changes the scooter's state: {@code AVAILABLE} activates it and {@code INACTIVE}
+     * deactivates it (HE-30), and {@code RETIRED} retires it (HE-37). The other states are reached
+     * through bookings and maintenance, so they are refused here with {@code 400}; a change the
+     * scooter's current state does not allow is refused with {@code 409}.
      */
     @PatchMapping("/{code}")
     @PreAuthorize("hasRole('OPERATOR')")
     public ScooterResponse changeState(@PathVariable String code,
             @RequestBody ChangeScooterStateRequest request) {
         Scooter scooter = switch (request.state()) {
+            case AVAILABLE -> changeScooterState.activate(code);
+            case INACTIVE -> changeScooterState.deactivate(code);
             case RETIRED -> retireScooter.retire(code);
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "The operator can only set the state to RETIRED");
+                    "The operator can only set the state to AVAILABLE, INACTIVE or RETIRED");
         };
         return ScooterResponse.from(scooter);
     }
