@@ -60,6 +60,29 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
+			<!-- Test coverage, as in the backend. The agent goes into the argLine of Surefire and Failsafe,
+			     which both write to target/jacoco.exec, so the report of "mvn verify" covers the unit and
+			     integration tests together. SonarCloud reads target/site/jacoco/jacoco.xml
+			     (sonar-project.properties at the repository root). -->
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>0.8.16</version>
+				<executions>
+					<execution>
+						<id>prepare-agent</id>
+						<goals>
+							<goal>prepare-agent</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>report</id>
+						<goals>
+							<goal>report</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
 			<!-- Unit tests (*Test) run with Surefire in "mvn test";
 			     integration tests (*IT) run with Failsafe in "mvn verify". -->
 			<plugin>
