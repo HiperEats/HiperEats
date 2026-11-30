@@ -228,7 +228,7 @@ A story is done when:
 - its acceptance criteria are met and automated;
 - at least for the business rules (BR), the tests were written first (TDD): the failing tests were committed before the code, in a separate commit;
 - the required unit and integration tests are written and pass;
-- if it has a user-facing flow, its page in the web UI (`frontend/`) works against the real API, for the roles the story names, and has component tests (Vitest and React Testing Library) that pass. The page may come in a later pull request of the same story, for example while the log-in page is not merged yet; the story is done only after that pull request is merged **(proposal)**;
+- if it has a user-facing flow, its page in the web UI (`frontend/`) works against the real API, for the roles the story names, and has component tests (Vitest and React Testing Library) that pass. The frontend and the backend of a story come in the same pull request;
 - CI is green and the SonarCloud quality gate (HE-40) passes on new code;
 - the pull request was approved by another member;
 - the Product Owner accepted the increment.
@@ -247,7 +247,7 @@ Every conversation must be resolved before the merge, so the author answers the 
 - [ ] The pull request title and branch carry the story key.
 - [ ] The change does what the story's acceptance criteria ask, and nothing unrelated.
 - [ ] Business rules are tested, including boundary values.
-- [ ] A story with a user-facing flow has its page working against the API, with component tests, or the pull request says which later pull request brings it.
+- [ ] A story with a user-facing flow brings its page in this pull request, working against the API, with component tests.
 - [ ] No business logic in controllers or adapters.
 - [ ] No secrets, credentials or personal data.
 - [ ] Names and structure are readable without extra explanation.
