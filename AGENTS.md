@@ -119,7 +119,7 @@ pt.ua.hipereats/
 
 ## 10. Git and pull requests
 
-- Follow `CONTRIBUTING.md` for code style, branch names and commit messages: branch `HE-<n>-short-description`, commits starting with the story key.
+- Follow `CONTRIBUTING.md` for code style, branch names and commit messages: branch `HE-<n>-short-description`, commits and the pull request title starting with the story key. CI fails a pull request whose title does not start with `HE-<n>` (job `Pull request title (story key)`).
 - Work on a feature branch created from `dev` and propose every change as a pull request to `dev`: one story per pull request, small changes. Only `dev` goes to `main`, also through a pull request.
 - Never push to `dev` or `main` and never merge. A human reviews and approves every pull request.
 - Fill in the pull request template, including the **AI use** section: what was produced by an agent, and which AI review findings were accepted or rejected.

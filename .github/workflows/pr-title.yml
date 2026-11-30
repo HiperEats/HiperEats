@@ -1,0 +1,42 @@
+name: Pull request title
+
+# Every pull request title starts with the Jira key of its story or task (HE-<n>), so that Jira
+# shows the pull request in the development panel of the issue (practice PM3). The check runs
+# again when the title is edited, so fixing the title is enough to turn it green.
+#
+# Not checked, because their title cannot carry one key:
+# - pull requests opened by Dependabot (dependency updates belong to no story);
+# - the pull request from dev to main at the end of an iteration, which brings many stories.
+# A skipped job counts as passed for the required checks of the ruleset.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  title:
+    name: Pull request title (story key)
+    if: >-
+      github.event.pull_request.user.login != 'dependabot[bot]'
+      && !(github.head_ref == 'dev' && github.base_ref == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      # The title goes through an environment variable, never straight into the script, so that
+      # a title cannot inject shell code.
+      - name: Check that the title starts with the story key
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          title="$(printf '%s' "$TITLE" | sed -e 's/^[[:space:]]*//')"
+          if printf '%s' "$title" | grep -Eq '^HE-[0-9]+([ :]|$)'; then
+            echo "Title starts with the story key: ${title%% *}"
+          else
+            echo "::error title=Story key missing::The pull request title must start with the Jira key of its story or task, for example 'HE-12 Add booking endpoint'. Edit the title and this check runs again."
+            exit 1
+          fi
