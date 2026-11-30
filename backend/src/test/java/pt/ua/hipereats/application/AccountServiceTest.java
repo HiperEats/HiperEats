@@ -125,7 +125,7 @@ class AccountServiceTest {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheIdentityExistsButHasNoAccountOnThePlatform_thenLogInIsRefusedLikeAWrongPassword() {
         identities.register("stranger@example.test", "Secret-123");
 
@@ -134,7 +134,7 @@ class AccountServiceTest {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheRoleIsChangedOnThePlatform_thenTheSessionHasTheNewRole() {
         UserAccount rita = givenAccount("rita@example.test", "Secret-123", Role.COURIER);
         accounts.save(new UserAccount(rita.id(), rita.email(), Role.TECHNICIAN, true, null));
@@ -143,7 +143,7 @@ class AccountServiceTest {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheIdentityProviderIsDown_thenLogInFailsAsUnavailable() {
         givenAccount("rita@example.test", "Secret-123", Role.COURIER);
         identities.down = true;
@@ -153,7 +153,7 @@ class AccountServiceTest {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheRoleOfAnEmailIsAsked_thenItComesFromTheAccount() {
         givenAccount("rita@example.test", "Secret-123", Role.COURIER);
 

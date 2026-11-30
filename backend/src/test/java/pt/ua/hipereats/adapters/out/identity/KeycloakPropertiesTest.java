@@ -17,7 +17,7 @@ class KeycloakPropertiesTest {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheUrlIsGiven_thenTheAddressesOfTheRealmAreBuiltFromIt() {
         KeycloakProperties keycloak = properties("http://keycloak:8080/", SECRET);
 
@@ -28,7 +28,7 @@ class KeycloakPropertiesTest {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheClientSecretIsMissingOrShort_thenItIsRefused() {
         assertThatIllegalArgumentException().isThrownBy(() -> properties("http://keycloak:8080", null).requireClientSecret());
         assertThatIllegalArgumentException().isThrownBy(() -> properties("http://keycloak:8080", "change-me").requireClientSecret());
@@ -37,7 +37,7 @@ class KeycloakPropertiesTest {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheClientSecretIsLongEnough_thenItIsAccepted() {
         assertThatNoException().isThrownBy(
                 () -> properties("http://keycloak:8080", "x".repeat(KeycloakProperties.MIN_SECRET_LENGTH)).requireClientSecret());

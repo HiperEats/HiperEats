@@ -93,7 +93,7 @@ class AuthenticationIT {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenKeycloakKnowsThePersonButThePlatformHasNoAccount_thenLogInIsRefused() {
         identityProvider.register("stranger@example.test", TestAccounts.PASSWORD);
 
@@ -103,7 +103,7 @@ class AuthenticationIT {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheTokenIsValidButItsEmailHasNoAccount_thenItIsRefused() {
         identityProvider.register("stranger@example.test", TestAccounts.PASSWORD);
         String token = testAccounts.tokenOf("stranger@example.test", TestAccounts.PASSWORD);
@@ -121,7 +121,7 @@ class AuthenticationIT {
 
     /** Same claims as a real token of Sofia, but signed by a key that is not the realm's. */
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheTokenIsNotSignedByTheRealm_thenItIsRefused() throws JOSEException {
         RSAKey forgerKey = new RSAKeyGenerator(2048).keyID("forger").generate();
         NimbusJwtEncoder forger = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(forgerKey)));

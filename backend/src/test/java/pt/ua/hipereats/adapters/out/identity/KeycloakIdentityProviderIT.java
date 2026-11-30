@@ -39,7 +39,7 @@ class KeycloakIdentityProviderIT {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheIdentityIsRegistered_thenItLogsInWithItsPasswordAndGetsAnEightHourToken() {
         keycloak.register("rita@example.test", "Secret-123");
 
@@ -52,7 +52,7 @@ class KeycloakIdentityProviderIT {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenThePasswordIsWrongOrTheEmailUnknown_thenTheCredentialsAreInvalid() {
         keycloak.register("rita@example.test", "Secret-123");
 
@@ -74,7 +74,7 @@ class KeycloakIdentityProviderIT {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenKeycloakCannotBeReached_thenItIsUnavailableAndNotAWrongPassword() throws Exception {
         int closedPort;
         try (ServerSocket socket = new ServerSocket(0)) {
@@ -92,7 +92,7 @@ class KeycloakIdentityProviderIT {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheClientSecretIsWrong_thenItIsUnavailableAndNotAWrongPassword() {
         KeycloakIdentityProvider wrongSecret = new KeycloakIdentityProvider(
                 new KeycloakProperties(properties.url(), properties.realm(), properties.clientId(),
@@ -105,7 +105,7 @@ class KeycloakIdentityProviderIT {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheClientSecretIsNotSet_thenTheAdapterDoesNotStart() {
         KeycloakProperties noSecret = new KeycloakProperties(properties.url(), properties.realm(),
                 properties.clientId(), null);

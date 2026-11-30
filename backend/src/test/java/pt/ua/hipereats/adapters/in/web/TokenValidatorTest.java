@@ -30,13 +30,13 @@ class TokenValidatorTest {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheTokenIsFromTheRealmForTheBackendAndNotExpired_thenItIsValid() {
         assertThat(validator.validate(tokenOfSofia().build()).hasErrors()).isFalse();
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheTokenHasExpired_thenItIsRefused() {
         Instant now = Instant.now();
         Jwt expired = tokenOfSofia().issuedAt(now.minusSeconds(3600)).expiresAt(now.minusSeconds(600)).build();
@@ -45,7 +45,7 @@ class TokenValidatorTest {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheTokenIsFromAnotherRealm_thenItIsRefused() {
         Jwt otherRealm = tokenOfSofia().issuer("http://keycloak:8080/realms/master").build();
 
@@ -53,7 +53,7 @@ class TokenValidatorTest {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheTokenWasIssuedToAnotherClient_thenItIsRefused() {
         Jwt otherClient = tokenOfSofia().claim("azp", "account-console").build();
 

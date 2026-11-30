@@ -26,7 +26,7 @@ class AccountRolesConverterTest {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheEmailHasAnAccount_thenTheRequestGetsTheRoleOfTheAccount() {
         // Keycloak's own realm roles are in the token too: they are ignored.
         Jwt jwt = token().claim("email", "Rita@Example.test")
@@ -40,7 +40,7 @@ class AccountRolesConverterTest {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheTokenHasNoEmailClaim_thenTheUsernameIsUsed() {
         Jwt jwt = token().claim("preferred_username", "rita@example.test").build();
 
@@ -49,7 +49,7 @@ class AccountRolesConverterTest {
     }
 
     @Test
-    @Requirement("HE-195")
+    @Requirement("HE-28")
     void whenTheEmailHasNoAccount_thenTheRequestGetsNoRole() {
         Jwt jwt = token().claim("email", "stranger@example.test").build();
 
