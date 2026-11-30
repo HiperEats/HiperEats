@@ -21,11 +21,7 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.JwsHeader;
-import org.springframework.security.oauth2.jwt.JwtClaimsSet;
-import org.springframework.security.oauth2.jwt.JwtEncoder;
-import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -40,8 +36,9 @@ import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.account.UserAccount;
 
 /**
- * Deactivating accounts through {@code PATCH /api/v1/users/{id}} (HE-36). The token validator is
- * loaded too, so that a request with a real signed token goes through the account check.
+ * Deactivating accounts through {@code PATCH /api/v1/users/{id}} (HE-36). Requests carry a mock
+ * token with the email claim, as Keycloak's tokens do (HE-195); the real tokens are tested in
+ * {@code AuthenticationIT}.
  */
 @WebMvcTest(UserController.class)
 @Import({SecurityConfiguration.class, ActiveAccountTokenValidator.class})
@@ -52,8 +49,9 @@ class UserControllerTest {
     @Autowired
     private MockMvcTester mvc;
 
-    @Autowired
-    private JwtEncoder encoder;
+    /** Replaces the decoder that would fetch the keys of a real Keycloak. */
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
 
     @MockitoBean
     private ListAccountsQuery listAccounts;
@@ -66,7 +64,8 @@ class UserControllerTest {
 
     /** A request from Sofia with this role, without signing a real token. */
     private static JwtRequestPostProcessor sofiaAs(String role) {
-        return jwt().jwt(token -> token.subject(SOFIA)).authorities(new SimpleGrantedAuthority("ROLE_" + role));
+        return jwt().jwt(token -> token.subject("518ab527-6b7e-4fe0-87fe-a9f516d6471c").claim("email", SOFIA))
+                .authorities(new SimpleGrantedAuthority("ROLE_" + role));
     }
 
     private MvcTestResult patch(long id, String json, JwtRequestPostProcessor user) {
@@ -85,7 +84,7 @@ class UserControllerTest {
     @Requirement("HE-36")
     void whenAdminDeactivatesAnAccount_thenTheAccountIsReturnedInactive() {
         given(changeStatus.setActive(7L, false, SOFIA)).willReturn(new UserAccount(
-                7L, "rita@example.test", "{noop}x", Role.COURIER, false, Instant.parse("2026-11-28T10:00:00Z")));
+                7L, "rita@example.test", Role.COURIER, false, Instant.parse("2026-11-28T10:00:00Z")));
 
         MvcTestResult result = deactivate(7L);
 
@@ -142,16 +141,12 @@ class UserControllerTest {
     @Test
     @Requirement("HE-36")
     void whenTheAccountCannotBeCheckedBecauseTheDatabaseIsDown_thenServiceUnavailableWithAProblemDetail() {
-        Instant now = Instant.now();
-        JwtClaimsSet claims = JwtClaimsSet.builder().subject(SOFIA).claim("role", "ADMIN")
-                .issuedAt(now).expiresAt(now.plusSeconds(600)).build();
-        String token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
-                .getTokenValue();
-        given(accountStatus.acceptsToken(eq(SOFIA), any()))
-                .willThrow(new DataAccessResourceFailureException("Connection refused"));
+        // What ActiveAccountTokenValidator throws when the database is down (ActiveAccountTokenValidatorTest).
+        given(jwtDecoder.decode("sofia-token")).willThrow(
+                new AccountCheckUnavailableException(new DataAccessResourceFailureException("Connection refused")));
 
         MvcTestResult result = mvc.get().uri("/api/v1/users")
-                .header("Authorization", "Bearer " + token)
+                .header("Authorization", "Bearer sofia-token")
                 .exchange();
 
         assertThat(result).hasStatus(HttpStatus.SERVICE_UNAVAILABLE)

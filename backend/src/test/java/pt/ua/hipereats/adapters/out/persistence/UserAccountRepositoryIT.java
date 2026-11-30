@@ -36,7 +36,7 @@ class UserAccountRepositoryIT {
 
     @Test
     void whenAccountIsSaved_thenItIsFoundByEmailWithItsRole() {
-        UserAccount saved = accounts.save(UserAccount.newAccount("rita@example.test", "{noop}x", Role.COURIER));
+        UserAccount saved = accounts.save(UserAccount.newAccount("rita@example.test", Role.COURIER));
 
         assertThat(saved.id()).isNotNull();
         assertThat(accounts.findByEmail("rita@example.test")).get()
@@ -45,16 +45,16 @@ class UserAccountRepositoryIT {
 
     @Test
     void whenEmailIsAlreadyUsed_thenTheDatabaseRefusesTheSecondAccount() {
-        accounts.save(UserAccount.newAccount("rita@example.test", "{noop}x", Role.COURIER));
+        accounts.save(UserAccount.newAccount("rita@example.test", Role.COURIER));
 
-        assertThatThrownBy(() -> accounts.save(UserAccount.newAccount("rita@example.test", "{noop}y", Role.ADMIN)))
+        assertThatThrownBy(() -> accounts.save(UserAccount.newAccount("rita@example.test", Role.ADMIN)))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
     @Requirement("HE-36")
     void whenAccountIsDeactivated_thenTheChangeIsStored() {
-        UserAccount rita = accounts.save(UserAccount.newAccount("rita@example.test", "{noop}x", Role.COURIER));
+        UserAccount rita = accounts.save(UserAccount.newAccount("rita@example.test", Role.COURIER));
 
         Instant at = Instant.parse("2026-11-28T10:00:00.123456Z");
 
@@ -69,11 +69,11 @@ class UserAccountRepositoryIT {
     @Test
     @Requirement("HE-36")
     void whenActiveAdminsAreLocked_thenOnlyTheActiveAdminsAreReturnedInOrderOfId() {
-        UserAccount sofia = accounts.save(UserAccount.newAccount("sofia@example.test", "{noop}x", Role.ADMIN));
-        UserAccount ana = accounts.save(UserAccount.newAccount("ana@example.test", "{noop}x", Role.ADMIN));
-        UserAccount rui = accounts.save(UserAccount.newAccount("rui@example.test", "{noop}x", Role.ADMIN));
+        UserAccount sofia = accounts.save(UserAccount.newAccount("sofia@example.test", Role.ADMIN));
+        UserAccount ana = accounts.save(UserAccount.newAccount("ana@example.test", Role.ADMIN));
+        UserAccount rui = accounts.save(UserAccount.newAccount("rui@example.test", Role.ADMIN));
         accounts.save(rui.deactivate(Instant.now()));
-        accounts.save(UserAccount.newAccount("rita@example.test", "{noop}x", Role.COURIER));
+        accounts.save(UserAccount.newAccount("rita@example.test", Role.COURIER));
 
         var locked = transaction.execute(status -> accounts.lockActiveAdmins());
 
