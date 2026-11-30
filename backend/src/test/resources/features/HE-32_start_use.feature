@@ -34,3 +34,66 @@ Feature: Start use
     When the courier starts a use of "AV-01" for a delivery 1 km away
     Then the use is refused because the courier already has an active booking
     And scooter "AV-01" is still available
+
+  @BR1
+  Scenario Outline: The battery must cover the round trip plus a 20 % margin
+    Given the time is 19:40
+    And store "Aveiro" has an available long-range scooter "AV-08" with an estimated range of <range> km
+    When the courier starts a use of "AV-08" for a delivery 3 km away
+    Then the use <result>
+
+    # Required range = 2 x 3 km x 1.2 = 7.2 km.
+    Examples:
+      | range | result                                       |
+      | 7.2   | starts                                       |
+      | 7.1   | is refused because the battery is not enough |
+
+  @BR2
+  Scenario Outline: The delivery address must be within the delivery radius of the store
+    Given the time is 19:40
+    And store "Aveiro" has an available long-range scooter "AV-08" with battery 100 %
+    When the courier starts a use of "AV-08" for a delivery <distance> km away
+    Then the use <result>
+
+    Examples:
+      | distance | result                                                |
+      | 3.00     | starts                                                |
+      | 3.01     | is refused because the address is outside the radius |
+
+  @BR14
+  Scenario Outline: A standard scooter serves deliveries up to 2 km
+    Given the time is 19:40
+    And store "Aveiro" has an available <type> scooter "AV-09" with battery 100 %
+    When the courier starts a use of "AV-09" for a delivery <distance> km away
+    Then the use <result>
+
+    Examples:
+      | type       | distance | result                                                    |
+      | standard   | 2.00     | starts                                                    |
+      | standard   | 2.01     | is refused because it needs a long-range scooter          |
+      | long-range | 2.01     | starts                                                    |
+
+  Scenario: A scooter that is not available cannot be used
+    Given the time is 19:40
+    And scooter "AV-01" is in maintenance
+    When the courier starts a use of "AV-01" for a delivery 1 km away
+    Then the use is refused because the scooter is not available
+
+  Scenario: Two couriers start a use of the same scooter at the same time
+    Given the time is 19:40
+    And another courier of store "Aveiro" is on shift
+    When both couriers start a use of "AV-01" at the same time
+    Then exactly one use starts
+    And the other courier is told that the scooter is not available
+
+  @BR6
+  Scenario: A courier cannot use a scooter of another store
+    Given the time is 19:40
+    And store "Ílhavo" has an available standard scooter "IL-01" with battery 80 %
+    When the courier starts a use of "IL-01" for a delivery 1 km away
+    Then the use is refused because the scooter belongs to another store
+
+  Scenario: Only a courier can start a use
+    Given a user logged in with the role operator
+    When the user starts a use of "AV-01" for a delivery 1 km away
+    Then the request is forbidden

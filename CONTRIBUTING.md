@@ -131,7 +131,11 @@ Agents never merge. A human approves every pull request.
 ### Stories
 
 - Write stories in English as `As a <role>, I want to <action>, so that <benefit>`.
-- Keep few acceptance criteria: only those that delimit the story.
+- Keep few acceptance criteria: only those that delimit the story. Together they say when the story is done, so write each one as a statement that can be checked as true or false:
+  - the concrete values, with the boundary values (for example *a delivery at 3 km needs 7.2 km of range: 7.2 km accepted, 7.1 km refused*);
+  - the answer of the API in each error case, with its status code (for example *a scooter that is not available → `409`*);
+  - the business rule it covers (`BR<n>`).
+- Start the criteria with **Acceptance criteria** (the story is done when all of them hold). Each criterion has a Gherkin scenario with the same wording (see [Tests](#tests)).
 - Each epic is one general theme of the scope; split an epic that grows too broad.
 - Work of the *Platform and quality* epic is created as Tasks, not stories. Tasks follow the same branch and pull request workflow.
 
@@ -208,9 +212,9 @@ AI tools are welcome; the responsibility stays with the person who opens the pul
 
 A story is ready, and may enter a sprint at sprint planning, when:
 
-- it follows the [story format](#stories) and has a few acceptance criteria that bound it;
+- it follows the [story format](#stories), and its acceptance criteria say when it is done: each one can be checked as true or false and gives its concrete and boundary values, the status code of each error case and the rule it covers (`BR<n>`);
 - if it applies business rules, they are referenced by their ID (`BR<n>`) and section 3.2 of the Product Specification gives the values it needs; if a value is missing, ask the Product Owner;
-- if it is a core story, its Gherkin scenarios are written and reviewed, tagged with the story (`@HE-<n>`) and the rules (`@BR<n>`): either already in `backend/src/test/resources/features`, still `@wip`, or in the Jira story, to become the first commit of its pull request, tagged `@wip`;
+- if it is a core story, it has one Gherkin scenario for each acceptance criterion, with the same wording, written and reviewed, tagged with the story (`@HE-<n>`) and the rules (`@BR<n>`): either already in `backend/src/test/resources/features`, still `@wip`, or in the Jira story, to become the first commit of its pull request, tagged `@wip`;
 - its dependencies on other stories are identified and linked in Jira ("is blocked by"), and none of them blocks it now, or the team agreed a workaround, noted in the Jira story and repeated in the pull request;
 - the Product Owner and the team have reviewed it at grooming or sprint planning;
 - it has story points on the Fibonacci scale, agreed by the team.
