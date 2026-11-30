@@ -16,6 +16,7 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import pt.ua.hipereats.FleetTestData;
 import pt.ua.hipereats.application.port.in.RecordTelemetryUseCase;
+import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.fleet.ScooterState;
 import pt.ua.hipereats.domain.fleet.ScooterType;
 import pt.ua.hipereats.domain.telemetry.TelemetryReading;
@@ -27,8 +28,8 @@ import pt.ua.hipereats.domain.telemetry.TelemetryReading;
  * "AV-01") are names local to the scenario: each one maps to a new store and a unique code. The
  * battery comes from a telemetry reading, as the simulator would report it.
  *
- * <p>Until login (HE-28) tells which store a courier works at, the courier's store is sent as a
- * parameter, and "the courier is logged in" has no effect.
+ * <p>The courier logs in through the API (HE-28) and every request sends the token. Until an account
+ * tells which store the courier works at, the courier's store is sent as a parameter.
  */
 public class SeeAvailableScootersSteps {
 
@@ -36,6 +37,8 @@ public class SeeAvailableScootersSteps {
     private final FleetTestData data;
     private final RecordTelemetryUseCase telemetry;
     private final Clock clock;
+    /** Who is logged in: the steps send that user's token. */
+    private final AccountSteps accounts;
 
     private final Map<String, Long> stores = new HashMap<>();
     private final Map<String, String> codes = new HashMap<>();
@@ -43,11 +46,13 @@ public class SeeAvailableScootersSteps {
     private List<Map<String, Object>> listed;
 
     public SeeAvailableScootersSteps(RestTestClient client, DataSource dataSource,
-                                     RecordTelemetryUseCase telemetry, Clock clock) {
+                                     RecordTelemetryUseCase telemetry, Clock clock,
+                                     AccountSteps accounts) {
         this.client = client;
         this.data = new FleetTestData(dataSource);
         this.telemetry = telemetry;
         this.clock = clock;
+        this.accounts = accounts;
     }
 
     /** A scooter type as the features write it: "standard", "long-range" or "long range". */
@@ -80,7 +85,7 @@ public class SeeAvailableScootersSteps {
 
     @Given("the courier is logged in")
     public void theCourierIsLoggedIn() {
-        // Intentionally empty until HE-28: see the class comment.
+        accounts.aUserLoggedInWithTheRole(Role.COURIER);
     }
 
     @Given("store {string} has an available {scooterType} scooter {string} with battery {int} %")
@@ -99,6 +104,7 @@ public class SeeAvailableScootersSteps {
         listed = client.get()
                 .uri("/api/v1/scooters?storeId={storeId}&deliveryDistanceKm={km}",
                         store(courierStore), distanceKm)
+                .header("Authorization", "Bearer " + accounts.accessToken())
                 .exchange()
                 .expectStatus().isOk()
                 .returnResult(new ParameterizedTypeReference<List<Map<String, Object>>>() { })

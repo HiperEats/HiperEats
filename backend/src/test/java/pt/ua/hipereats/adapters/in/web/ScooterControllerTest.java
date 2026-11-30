@@ -239,7 +239,31 @@ class ScooterControllerTest {
     }
 
     private MvcTestResult getAvailable(String query) {
-        return mvc.get().uri("/api/v1/scooters?" + query).exchange();
+        return getAvailable(query, loggedInAs("COURIER"));
+    }
+
+    private MvcTestResult getAvailable(String query, JwtRequestPostProcessor user) {
+        return mvc.get().uri("/api/v1/scooters?" + query).with(user).exchange();
+    }
+
+    @Test
+    @Requirement("HE-31")
+    void whenNoTokenIsSent_thenUnauthorizedAndNoScooterIsListed() {
+        MvcTestResult result = mvc.get().uri("/api/v1/scooters?storeId=1&deliveryDistanceKm=1").exchange();
+
+        assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
+        then(availableScooters).shouldHaveNoInteractions();
+    }
+
+    /** Choosing a scooter for a delivery is what a courier does. */
+    @ParameterizedTest
+    @ValueSource(strings = {"OPERATOR", "TECHNICIAN", "CHAIN_MANAGER", "ADMIN"})
+    @Requirement("HE-31")
+    void whenUserIsNotACourier_thenForbiddenAndNoScooterIsListed(String role) {
+        MvcTestResult result = getAvailable("storeId=1&deliveryDistanceKm=1", loggedInAs(role));
+
+        assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
+        then(availableScooters).shouldHaveNoInteractions();
     }
 
     @Test
