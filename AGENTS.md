@@ -140,12 +140,13 @@ Backend (in `backend/`, Java 21):
 Simulator (in `simulator/`, Java 21):
 
 - `./mvnw test`: unit tests (`*Test`, Surefire)
-- `./mvnw verify`: unit and integration tests (`*IT`, Failsafe, needs Docker) and packaging
+- `./mvnw clean verify`: unit and integration tests (`*IT`, Failsafe, needs Docker), packaging and the JaCoCo coverage report of all the tests (`target/site/jacoco/`)
 
 Frontend (in `frontend/`, Node 22):
 
 - `npm ci`: install dependencies
 - `npm test`: unit tests (Vitest)
+- `npm run coverage`: unit tests with coverage (`coverage/lcov.info`, read by SonarCloud; CI runs this instead of `npm test`)
 - `npm run lint`: lint (oxlint)
 - `npm run dev`: development server on `localhost:5173`
 - `npm run build`: production build into `dist/`
