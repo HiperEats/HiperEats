@@ -10,6 +10,7 @@ import pt.ua.hipereats.application.AccountDeactivatedException;
 import pt.ua.hipereats.application.AccountNotFoundException;
 import pt.ua.hipereats.application.CannotDeactivateLastAdminException;
 import pt.ua.hipereats.application.CannotDeactivateOwnAccountException;
+import pt.ua.hipereats.application.IdentityProviderUnavailableException;
 import pt.ua.hipereats.application.InvalidCredentialsException;
 import pt.ua.hipereats.domain.fleet.ScooterCodeAlreadyUsedException;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
@@ -33,6 +34,17 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AccountDeactivatedException.class)
     ProblemDetail accountDeactivated(AccountDeactivatedException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, exception.getMessage());
+    }
+
+    /**
+     * Keycloak could not be reached (HE-195). The person did nothing wrong, so 503 and not 401: the
+     * client can try again in a few seconds.
+     */
+    @ExceptionHandler(IdentityProviderUnavailableException.class)
+    ProblemDetail identityProviderUnavailable(IdentityProviderUnavailableException exception) {
+        logger.error("Identity provider unavailable", exception);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "Logging in is not available right now. Try again in a few seconds.");
     }
 
     @ExceptionHandler(AccountNotFoundException.class)
