@@ -23,11 +23,11 @@ You need Git, **Java 21**, **Node 22** (22.22.2 or newer, with npm) and **Docker
 ```bash
 git clone https://github.com/HiperEats/HiperEats.git
 cd HiperEats
-cp .env.example .env      # once; then set your own POSTGRES_PASSWORD in .env
+cp .env.example .env      # once; then set your own POSTGRES_PASSWORD and JWT_SECRET in .env
 docker compose up --build
 ```
 
-`.env` holds the database credentials and is never committed. Every `docker compose` command needs it.
+`.env` holds the database credentials and the secret that signs the access tokens, and is never committed. Every `docker compose` command needs it.
 
 Open <http://localhost:3000>: the page shows the status of the backend. The backend answers on <http://localhost:8080/api/status>, PostgreSQL listens on `localhost:5432` (this machine only) and the MQTT broker on port 1883. Stop everything with `docker compose down`; the database data stays in the `db-data` volume, and `docker compose down -v` erases it.
 
@@ -46,6 +46,7 @@ To work on one part without rebuilding the containers, run the backend and the f
 | `address already in use` (Docker) or `Port 8080 was already in use` (backend) | Another program uses the port. Run `docker compose down`, or stop the program that uses 8080, 3000, 5432 or 1883. |
 | `Cannot connect to the Docker daemon` | Docker is not running. Start it and try again. |
 | `required variable POSTGRES_PASSWORD is missing a value` | There is no `.env`. Run `cp .env.example .env` and set a password. |
+| `required variable JWT_SECRET is missing a value`, or the backend stops with `Set JWT_SECRET` | `.env` has no `JWT_SECRET`, or it is shorter than 32 characters. Add one, for example the output of `openssl rand -base64 48`. |
 | `password authentication failed for user` | The password in `.env` changed after the database was created. Run `docker compose down -v` (erases the local data) and start again. |
 | Integration tests fail with `Could not find a valid Docker environment` | Testcontainers needs Docker running for `./mvnw verify`. |
 | `release version 21 not supported` | Maven runs with an older Java. Check it with `./mvnw -version` and point `JAVA_HOME` to Java 21. |
@@ -53,7 +54,7 @@ To work on one part without rebuilding the containers, run the backend and the f
 
 ## Run the tests
 
-Run the tests of every part you changed before opening a pull request. CI runs `./mvnw verify` (backend and simulator) and all the frontend commands.
+Run the tests of every part you changed before opening a pull request. CI runs `./mvnw verify` (backend and simulator) and all the frontend commands, with `npm run coverage` in place of `npm test`.
 
 | Directory | Command | What it runs |
 |---|---|---|
@@ -61,15 +62,16 @@ Run the tests of every part you changed before opening a pull request. CI runs `
 | `backend/` | `./mvnw clean verify` | unit, integration (`*IT`) and Cucumber acceptance tests, and the coverage report of all of them |
 | `backend/` | `./mvnw test -Dtest=StatusControllerTest` | one unit test class |
 | `simulator/` | `./mvnw test` | unit tests (`*Test`) |
-| `simulator/` | `./mvnw verify` | unit and integration (`*IT`) tests, with Mosquitto in Docker |
+| `simulator/` | `./mvnw clean verify` | unit and integration (`*IT`) tests, with Mosquitto in Docker, and the coverage report of all of them |
 | `frontend/` | `npm ci` | installs the dependencies, needed before the commands below |
 | `frontend/` | `npm run lint` | lint (oxlint) |
 | `frontend/` | `npm test` | unit tests (Vitest) |
+| `frontend/` | `npm run coverage` | unit tests with coverage, the report SonarCloud reads (`coverage/lcov.info`) |
 | `frontend/` | `npm run build` | production build |
 
 If you changed only documentation (Markdown files or images), you do not need to set up the project or run the tests: check the links and how the page looks on GitHub. The branch, the pull request and the approval are the same, and CI still runs.
 
-Reports: `backend/target/surefire-reports/` (unit), `backend/target/failsafe-reports/` (integration), `backend/target/cucumber/cucumber.html` (acceptance), `backend/target/site/jacoco/index.html` (coverage) and `backend/target/xray/` (the reports for Xray). Without `clean`, the coverage of earlier runs is added to the report.
+Reports: `backend/target/surefire-reports/` (unit), `backend/target/failsafe-reports/` (integration), `backend/target/cucumber/cucumber.html` (acceptance), `backend/target/site/jacoco/index.html` (coverage) and `backend/target/xray/` (the reports for Xray). The simulator writes the same reports under `simulator/target/`. Without `clean`, the coverage of earlier runs is added to the report. The frontend coverage is printed in the terminal and written to `frontend/coverage/lcov.info`.
 
 ## Work process
 
@@ -121,11 +123,13 @@ We follow GitHub flow with an integration branch, `dev`. Every change reaches `d
 3. Write the tests first, see them fail and commit them; then write the code and commit it separately. This is mandatory at least for the business rules (see [Tests](#tests)).
 4. Start every commit message with the story key: `HE-12 add booking endpoint`.
 5. Run the tests and push: `git push -u origin HE-12-booking-endpoint`.
-6. Open a pull request to `dev` whose title starts with the story key (`HE-12 Add booking endpoint`), fill in the template and move the story to **In Review**. One story per pull request.
+6. Open a pull request to `dev` whose title starts with the story key (`HE-12 Add booking endpoint`), fill in the template and move the story to **In Review**. One story per pull request. The CI check `Pull request title (story key)` fails when the title does not start with `HE-<n>`; edit the title and it runs again. Pull requests from Dependabot and the pull request from `dev` to `main` are not checked.
 7. Answer the review. CI runs the build and the tests, and Claude reviews the pull request. Record in the template which of its findings you accepted or rejected, and why.
 8. At least one other member approves and CI passes. The author merges. The story moves to **Done** once it meets the [definition of done](#definition-of-done) and the Product Owner accepts it.
 
 Agents never merge. A human approves every pull request.
+
+The story key is what links the work to Jira. GitHub for Jira shows the branch, the commits, the pull request and its CI builds in the development panel of the issue, and GitHub turns every `HE-<n>` in a commit, pull request or comment into a link to the issue.
 
 ### Stories
 
@@ -137,7 +141,8 @@ Agents never merge. A human approves every pull request.
 ### Merge rules
 
 - GitHub blocks direct pushes to `dev` and `main`, and blocks the merge until another member has approved and every review conversation is resolved. A new push cancels the approvals already given.
-- GitHub also blocks the merge until these checks pass: `Backend (build and tests)`, `Simulator (build and tests)`, `Frontend (lint, tests and build)`, `Quality gate (SonarCloud)` and `Dependencies (vulnerability scan)`. The ruleset of `dev` and `main` requires them from the merge of HE-40 on (the dependency check from the merge of HE-47 on); until then, never merge with CI failing. The quality gate also fails when the backend job fails. The gate is SonarCloud with JaCoCo and *Sonar way* on the new code of the pull request: at least 80% coverage, at most 3% duplication, A ratings, security hotspots reviewed. SonarCloud ignores coverage and duplication below 20 new lines. The job `Quality gate (SonarCloud)` fails when the gate fails; the SonarCloud check of the pull request says why. It covers the backend only. Pull requests from Dependabot or from forks get no SonarCloud token, so the job passes without an analysis and the reviewer looks closer.
+- GitHub also blocks the merge until these checks pass: `Backend (build and tests)`, `Simulator (build and tests)`, `Frontend (lint, tests and build)`, `Quality gate (SonarCloud)` and `Dependencies (vulnerability scan)`. The ruleset of `dev` and `main` requires them from the merge of HE-40 on (the dependency check from the merge of HE-47 on); until then, never merge with CI failing. The quality gate also fails when the backend, simulator or frontend job fails. The gate is SonarCloud, with JaCoCo coverage for the backend and the simulator and Vitest coverage for the frontend, and *Sonar way* on the new code of the pull request: at least 80% coverage, at most 3% duplication, A ratings, security hotspots reviewed. SonarCloud ignores coverage and duplication below 20 new lines. The job `Quality gate (SonarCloud)` fails when the gate fails; the SonarCloud check of the pull request says why. It covers the backend, the simulator and the frontend (HE-187): one SonarCloud project and one analysis, configured in `sonar-project.properties`, so one gate for the three parts. The [SonarCloud dashboard](https://sonarcloud.io/project/overview?id=HiperEats_HiperEats) shows the coverage of each part under *Code*. Pull requests from Dependabot or from forks get no SonarCloud token, so the job passes without an analysis and the reviewer looks closer.
+- A separate workflow, [pr-title.yml](.github/workflows/pr-title.yml), checks that the title of every pull request starts with the story key (job `Pull request title (story key)`, HE-188). It skips Dependabot and the pull request from `dev` to `main`, and a skipped job counts as passed. The ruleset of `dev` and `main` requires it from the merge of HE-188 on.
 - CI also checks the dependencies on every build (Trivy, HE-47): the job `Dependencies (vulnerability scan)` fails on a HIGH or CRITICAL vulnerability that already has a fixed version. See [When the dependency check fails](#when-the-dependency-check-fails).
 - GitHub does not check yet that a pull request to `main` comes from `dev`: check the base and the source branch before you approve or merge.
 - Choose **Create a merge commit**, also from `dev` to `main`. Squash would join the failing tests and the code in one commit, and the history would no longer show that the tests came first.
@@ -227,6 +232,7 @@ A story is done when:
 - its acceptance criteria are met and automated;
 - at least for the business rules (BR), the tests were written first (TDD): the failing tests were committed before the code, in a separate commit;
 - the required unit and integration tests are written and pass;
+- if it has a user-facing flow, its page in the web UI (`frontend/`) works against the real API, for the roles the story names, and has component tests (Vitest and React Testing Library) that pass. The frontend and the backend of a story come in the same pull request;
 - CI is green and the SonarCloud quality gate (HE-40) passes on new code;
 - the pull request was approved by another member;
 - the Product Owner accepted the increment.
@@ -245,6 +251,7 @@ Every conversation must be resolved before the merge, so the author answers the 
 - [ ] The pull request title and branch carry the story key.
 - [ ] The change does what the story's acceptance criteria ask, and nothing unrelated.
 - [ ] Business rules are tested, including boundary values.
+- [ ] A story with a user-facing flow brings its page in this pull request, working against the API, with component tests.
 - [ ] No business logic in controllers or adapters.
 - [ ] No secrets, credentials or personal data.
 - [ ] Names and structure are readable without extra explanation.

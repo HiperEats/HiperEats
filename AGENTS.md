@@ -119,7 +119,7 @@ pt.ua.hipereats/
 
 ## 10. Git and pull requests
 
-- Follow `CONTRIBUTING.md` for code style, branch names and commit messages: branch `HE-<n>-short-description`, commits starting with the story key.
+- Follow `CONTRIBUTING.md` for code style, branch names and commit messages: branch `HE-<n>-short-description`, commits and the pull request title starting with the story key. CI fails a pull request whose title does not start with `HE-<n>` (job `Pull request title (story key)`).
 - Work on a feature branch created from `dev` and propose every change as a pull request to `dev`: one story per pull request, small changes. Only `dev` goes to `main`, also through a pull request.
 - Never push to `dev` or `main` and never merge. A human reviews and approves every pull request.
 - Fill in the pull request template, including the **AI use** section: what was produced by an agent, and which AI review findings were accepted or rejected.
@@ -128,6 +128,7 @@ pt.ua.hipereats/
 
 - Before you start a story or task, check what you can see of the definition of ready in `CONTRIBUTING.md` (story format, acceptance criteria, BR IDs, Gherkin scenarios) and ask the human to confirm the parts that are in Jira (story points, "is blocked by" links, review by the Product Owner). If something is missing, do not start: tell the human what is missing.
 - See the definition of done in `CONTRIBUTING.md`.
+- A story with a user-facing flow is done only when its page in `frontend/` works against the real API and has component tests (see section 8), in the same pull request as the backend. The backend alone does not finish the story.
 
 ## 12. Build and test commands
 
@@ -140,12 +141,13 @@ Backend (in `backend/`, Java 21):
 Simulator (in `simulator/`, Java 21):
 
 - `./mvnw test`: unit tests (`*Test`, Surefire)
-- `./mvnw verify`: unit and integration tests (`*IT`, Failsafe, needs Docker) and packaging
+- `./mvnw clean verify`: unit and integration tests (`*IT`, Failsafe, needs Docker), packaging and the JaCoCo coverage report of all the tests (`target/site/jacoco/`)
 
 Frontend (in `frontend/`, Node 22):
 
 - `npm ci`: install dependencies
 - `npm test`: unit tests (Vitest)
+- `npm run coverage`: unit tests with coverage (`coverage/lcov.info`, read by SonarCloud; CI runs this instead of `npm test`)
 - `npm run lint`: lint (oxlint)
 - `npm run dev`: development server on `localhost:5173`
 - `npm run build`: production build into `dist/`

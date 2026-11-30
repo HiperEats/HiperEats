@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
 import pt.ua.hipereats.application.port.out.StoreRepository;
@@ -62,5 +63,19 @@ class FleetPersistenceAdapter implements StoreRepository, ScooterRepository {
         return scooters.findByStoreIdAndState(storeId, state).stream()
                 .map(ScooterEntity::toScooter)
                 .toList();
+    }
+
+    @Override
+    public Optional<Scooter> findAndLock(String code) {
+        return scooters.findByCodeForUpdate(code).map(ScooterEntity::toScooter);
+    }
+
+    @Override
+    public void update(Scooter scooter, ScooterState from) {
+        int changed = scooters.updateState(scooter.code(), from, scooter.state());
+        if (changed != 1) {
+            throw new OptimisticLockingFailureException("Scooter " + scooter.code()
+                    + " is no longer " + from + "; its state was not changed");
+        }
     }
 }

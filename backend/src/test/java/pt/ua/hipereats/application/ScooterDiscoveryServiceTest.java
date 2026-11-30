@@ -47,6 +47,17 @@ class ScooterDiscoveryServiceTest {
                     .filter(s -> s.storeId() == storeId && s.state() == state)
                     .toList();
         }
+
+        /** Discovery only reads scooters; changing their state is not part of it. */
+        @Override
+        public Optional<Scooter> findAndLock(String code) {
+            throw new UnsupportedOperationException("discovery does not lock scooters");
+        }
+
+        @Override
+        public void update(Scooter scooter, ScooterState from) {
+            throw new UnsupportedOperationException("discovery does not change scooters");
+        }
     }
 
     private static final class InMemoryTelemetry implements TelemetryRepository {
