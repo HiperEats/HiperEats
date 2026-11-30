@@ -128,6 +128,7 @@ pt.ua.hipereats/
 
 - Before you start a story or task, check what you can see of the definition of ready in `CONTRIBUTING.md` (story format, acceptance criteria, BR IDs, Gherkin scenarios) and ask the human to confirm the parts that are in Jira (story points, "is blocked by" links, review by the Product Owner). If something is missing, do not start: tell the human what is missing.
 - See the definition of done in `CONTRIBUTING.md`.
+- A story with a user-facing flow is done only when its page in `frontend/` works against the real API and has component tests (see section 8). The backend alone does not finish the story.
 
 ## 12. Build and test commands
 
