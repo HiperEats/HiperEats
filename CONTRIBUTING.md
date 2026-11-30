@@ -54,7 +54,7 @@ To work on one part without rebuilding the containers, run the backend and the f
 
 ## Run the tests
 
-Run the tests of every part you changed before opening a pull request. CI runs `./mvnw verify` (backend and simulator) and all the frontend commands.
+Run the tests of every part you changed before opening a pull request. CI runs `./mvnw verify` (backend and simulator) and all the frontend commands, with `npm run coverage` in place of `npm test`.
 
 | Directory | Command | What it runs |
 |---|---|---|
@@ -62,15 +62,16 @@ Run the tests of every part you changed before opening a pull request. CI runs `
 | `backend/` | `./mvnw clean verify` | unit, integration (`*IT`) and Cucumber acceptance tests, and the coverage report of all of them |
 | `backend/` | `./mvnw test -Dtest=StatusControllerTest` | one unit test class |
 | `simulator/` | `./mvnw test` | unit tests (`*Test`) |
-| `simulator/` | `./mvnw verify` | unit and integration (`*IT`) tests, with Mosquitto in Docker |
+| `simulator/` | `./mvnw clean verify` | unit and integration (`*IT`) tests, with Mosquitto in Docker, and the coverage report of all of them |
 | `frontend/` | `npm ci` | installs the dependencies, needed before the commands below |
 | `frontend/` | `npm run lint` | lint (oxlint) |
 | `frontend/` | `npm test` | unit tests (Vitest) |
+| `frontend/` | `npm run coverage` | unit tests with coverage, the report SonarCloud reads (`coverage/lcov.info`) |
 | `frontend/` | `npm run build` | production build |
 
 If you changed only documentation (Markdown files or images), you do not need to set up the project or run the tests: check the links and how the page looks on GitHub. The branch, the pull request and the approval are the same, and CI still runs.
 
-Reports: `backend/target/surefire-reports/` (unit), `backend/target/failsafe-reports/` (integration), `backend/target/cucumber/cucumber.html` (acceptance), `backend/target/site/jacoco/index.html` (coverage) and `backend/target/xray/` (the reports for Xray). Without `clean`, the coverage of earlier runs is added to the report.
+Reports: `backend/target/surefire-reports/` (unit), `backend/target/failsafe-reports/` (integration), `backend/target/cucumber/cucumber.html` (acceptance), `backend/target/site/jacoco/index.html` (coverage) and `backend/target/xray/` (the reports for Xray). The simulator writes the same reports under `simulator/target/`. Without `clean`, the coverage of earlier runs is added to the report. The frontend coverage is printed in the terminal and written to `frontend/coverage/lcov.info`.
 
 ## Work process
 
@@ -138,7 +139,7 @@ Agents never merge. A human approves every pull request.
 ### Merge rules
 
 - GitHub blocks direct pushes to `dev` and `main`, and blocks the merge until another member has approved and every review conversation is resolved. A new push cancels the approvals already given.
-- GitHub also blocks the merge until these checks pass: `Backend (build and tests)`, `Simulator (build and tests)`, `Frontend (lint, tests and build)`, `Quality gate (SonarCloud)` and `Dependencies (vulnerability scan)`. The ruleset of `dev` and `main` requires them from the merge of HE-40 on (the dependency check from the merge of HE-47 on); until then, never merge with CI failing. The quality gate also fails when the backend job fails. The gate is SonarCloud with JaCoCo and *Sonar way* on the new code of the pull request: at least 80% coverage, at most 3% duplication, A ratings, security hotspots reviewed. SonarCloud ignores coverage and duplication below 20 new lines. The job `Quality gate (SonarCloud)` fails when the gate fails; the SonarCloud check of the pull request says why. It covers the backend only. Pull requests from Dependabot or from forks get no SonarCloud token, so the job passes without an analysis and the reviewer looks closer.
+- GitHub also blocks the merge until these checks pass: `Backend (build and tests)`, `Simulator (build and tests)`, `Frontend (lint, tests and build)`, `Quality gate (SonarCloud)` and `Dependencies (vulnerability scan)`. The ruleset of `dev` and `main` requires them from the merge of HE-40 on (the dependency check from the merge of HE-47 on); until then, never merge with CI failing. The quality gate also fails when the backend, simulator or frontend job fails. The gate is SonarCloud, with JaCoCo coverage for the backend and the simulator and Vitest coverage for the frontend, and *Sonar way* on the new code of the pull request: at least 80% coverage, at most 3% duplication, A ratings, security hotspots reviewed. SonarCloud ignores coverage and duplication below 20 new lines. The job `Quality gate (SonarCloud)` fails when the gate fails; the SonarCloud check of the pull request says why. It covers the backend, the simulator and the frontend (HE-187): one SonarCloud project and one analysis, configured in `sonar-project.properties`, so one gate for the three parts. The [SonarCloud dashboard](https://sonarcloud.io/project/overview?id=HiperEats_HiperEats) shows the coverage of each part under *Code*. Pull requests from Dependabot or from forks get no SonarCloud token, so the job passes without an analysis and the reviewer looks closer.
 - CI also checks the dependencies on every build (Trivy, HE-47): the job `Dependencies (vulnerability scan)` fails on a HIGH or CRITICAL vulnerability that already has a fixed version. See [When the dependency check fails](#when-the-dependency-check-fails).
 - GitHub does not check yet that a pull request to `main` comes from `dev`: check the base and the source branch before you approve or merge.
 - Choose **Create a merge commit**, also from `dev` to `main`. Squash would join the failing tests and the code in one commit, and the history would no longer show that the tests came first.
