@@ -11,6 +11,7 @@
   "bruteForceProtected": true,
   "permanentLockout": false,
   "failureFactor": 30,
+  "passwordPolicy": "length(8) and notEmail",
   "accessTokenLifespan": 28800,
   "ssoSessionIdleTimeout": 28800,
   "ssoSessionMaxLifespan": 36000,

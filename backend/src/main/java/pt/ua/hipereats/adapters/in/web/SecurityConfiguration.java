@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -28,11 +29,13 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.web.client.RestTemplate;
 import org.springframework.web.filter.OncePerRequestFilter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import pt.ua.hipereats.adapters.out.identity.KeycloakHttp;
 import pt.ua.hipereats.adapters.out.identity.KeycloakProperties;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -48,7 +51,8 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>Keycloak only says who the person is. The role comes from the platform's own account
  *       ({@link AccountRolesConverter}) and is checked on each endpoint with {@code @PreAuthorize},
  *       next to the endpoint itself; a wrong role gets 403.</li>
- *   <li>A token whose account cannot be checked (database down) gets 503, not 401 (HE-36).</li>
+ *   <li>A token that cannot be checked (database down, HE-36, or Keycloak down when its keys are
+ *       fetched, HE-195) gets 503, not 401.</li>
  * </ul>
  * Stateless: no server session and no cookie, so there is no CSRF to protect against.
  */
@@ -83,16 +87,24 @@ public class SecurityConfiguration {
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(notAuthenticated)
                         .accessDeniedHandler(wrongRole))
-                .addFilterBefore(accountCheckUnavailable(json), BearerTokenAuthenticationFilter.class)
+                .addFilterBefore(tokenCheckUnavailable(json), BearerTokenAuthenticationFilter.class)
                 .build();
     }
 
     /**
-     * Answers 503 with a ProblemDetail when {@link ActiveAccountTokenValidator} cannot check the
-     * account. The exception does not count as a failed authentication, so it would otherwise
-     * leave the filters as a bare 500.
+     * Answers 503 with a ProblemDetail when a token cannot be checked, although nobody did anything
+     * wrong, so the client keeps the token and tries again:
+     *
+     * <ul>
+     *   <li>the account cannot be checked ({@link ActiveAccountTokenValidator},
+     *       {@link AccountRolesConverter}), for example because the database is down (HE-36);</li>
+     *   <li>the public keys of the realm cannot be fetched because Keycloak is down (HE-195). Spring
+     *       Security turns that into an {@link AuthenticationServiceException} and rethrows it; a
+     *       bad token is a different exception and still gets 401.</li>
+     * </ul>
+     * Without this filter both would leave the filters as a bare 500.
      */
-    private static OncePerRequestFilter accountCheckUnavailable(JsonMapper json) {
+    private static OncePerRequestFilter tokenCheckUnavailable(JsonMapper json) {
         return new OncePerRequestFilter() {
             @Override
             protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
@@ -101,12 +113,18 @@ public class SecurityConfiguration {
                     chain.doFilter(request, response);
                 } catch (AccountCheckUnavailableException e) {
                     logger.error("Token refused: the account could not be checked", e);
-                    response.setHeader("Retry-After", "5");
-                    writeProblem(response, json, HttpStatus.SERVICE_UNAVAILABLE,
-                            "The account could not be checked. Try again in a few seconds.");
+                    unavailable(response, json, "The account could not be checked. Try again in a few seconds.");
+                } catch (AuthenticationServiceException e) {
+                    logger.error("Token refused: it could not be checked against the keys of Keycloak", e);
+                    unavailable(response, json, "The access token could not be checked. Try again in a few seconds.");
                 }
             }
         };
+    }
+
+    private static void unavailable(HttpServletResponse response, JsonMapper json, String detail) throws IOException {
+        response.setHeader("Retry-After", "5");
+        writeProblem(response, json, HttpStatus.SERVICE_UNAVAILABLE, detail);
     }
 
     /**
@@ -127,11 +145,15 @@ public class SecurityConfiguration {
     /**
      * Checks each token against the public keys of the Keycloak realm, fetched from Keycloak the
      * first time a token arrives (so the backend starts even while Keycloak is still starting),
-     * then the checks of {@link #tokenValidator}.
+     * then the checks of {@link #tokenValidator}. Fetching the keys has the timeouts of
+     * {@link KeycloakHttp} (3 s to connect, 10 s for the answer) instead of the decoder's default
+     * 30 s and 30 s, so while Keycloak is down a request gets 503 quickly.
      */
     @Bean
     JwtDecoder jwtDecoder(KeycloakProperties keycloak, List<OAuth2TokenValidator<Jwt>> extraValidators) {
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(keycloak.jwkSetUri()).build();
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(keycloak.jwkSetUri())
+                .restOperations(new RestTemplate(KeycloakHttp.requestFactory()))
+                .build();
         decoder.setJwtValidator(tokenValidator(keycloak, extraValidators));
         return decoder;
     }
@@ -139,7 +161,8 @@ public class SecurityConfiguration {
     /**
      * A token is accepted only if it has not expired, it was issued by the realm ({@code iss}) and
      * for the backend's own client ({@code azp}), so a token that another client of the realm got
-     * for itself is refused; then every other validator bean runs, such as
+     * for itself is refused; Keycloak must have verified the email ({@code email_verified}), since
+     * the email is how the platform finds the account; then every other validator bean runs, such as
      * {@link ActiveAccountTokenValidator} (none in a web slice test).
      */
     static OAuth2TokenValidator<Jwt> tokenValidator(KeycloakProperties keycloak,
@@ -147,6 +170,7 @@ public class SecurityConfiguration {
         List<OAuth2TokenValidator<Jwt>> validators = new ArrayList<>();
         validators.add(JwtValidators.createDefaultWithIssuer(keycloak.issuer()));
         validators.add(new JwtClaimValidator<String>(TokenClaims.AUTHORIZED_PARTY, keycloak.clientId()::equals));
+        validators.add(new JwtClaimValidator<Boolean>(TokenClaims.EMAIL_VERIFIED, Boolean.TRUE::equals));
         validators.addAll(extraValidators);
         return new DelegatingOAuth2TokenValidator<>(validators);
     }

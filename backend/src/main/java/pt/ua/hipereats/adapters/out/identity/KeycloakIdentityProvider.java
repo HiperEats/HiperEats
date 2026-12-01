@@ -1,15 +1,14 @@
 package pt.ua.hipereats.adapters.out.identity;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import java.net.http.HttpClient;
 import java.time.Clock;
-import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -19,6 +18,7 @@ import org.springframework.web.client.RestClientException;
 import pt.ua.hipereats.application.EmailAlreadyUsedException;
 import pt.ua.hipereats.application.IdentityProviderUnavailableException;
 import pt.ua.hipereats.application.InvalidCredentialsException;
+import pt.ua.hipereats.application.PasswordRejectedException;
 import pt.ua.hipereats.application.port.out.IdentityProvider;
 import pt.ua.hipereats.application.port.out.IssuedToken;
 
@@ -29,8 +29,9 @@ import pt.ua.hipereats.application.port.out.IssuedToken;
  *   <li>logging in asks the token endpoint of the realm for a token with the email and password
  *       (direct access grant of the confidential client {@code hipereats-backend});</li>
  *   <li>creating an identity uses the Admin API with the client's own service account, which has
- *       only the roles to manage users.</li>
+ *       only the roles to manage users. Keycloak checks the password policy of the realm.</li>
  * </ul>
+ * Every request has the timeouts of {@link KeycloakHttp}.
  * Passwords are only passed on to Keycloak; they are never logged or stored here.
  */
 @Component
@@ -39,10 +40,6 @@ public class KeycloakIdentityProvider implements IdentityProvider {
     /** The OAuth error Keycloak answers for a wrong password, an unknown user or a disabled one. */
     static final String INVALID_GRANT = "invalid_grant";
 
-    /** A log-in waits at most this long for Keycloak, then answers 503 instead of hanging. */
-    static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
-    static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
-
     private final KeycloakProperties properties;
     private final RestClient http;
     private final Clock clock;
@@ -50,12 +47,7 @@ public class KeycloakIdentityProvider implements IdentityProvider {
     public KeycloakIdentityProvider(KeycloakProperties properties, Clock clock) {
         properties.requireClientSecret();
         this.properties = properties;
-        // The JDK client, not HttpURLConnection: that one cannot read the body of a 401, where
-        // Keycloak says whether the password was wrong.
-        JdkClientHttpRequestFactory requests = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
-        requests.setReadTimeout(READ_TIMEOUT);
-        this.http = RestClient.builder().requestFactory(requests).build();
+        this.http = RestClient.builder().requestFactory(KeycloakHttp.requestFactory()).build();
         this.clock = clock;
     }
 
@@ -98,7 +90,12 @@ public class KeycloakIdentityProvider implements IdentityProvider {
             if (e.getStatusCode() == HttpStatus.CONFLICT) {
                 throw new EmailAlreadyUsedException(email);
             }
-            throw new IdentityProviderUnavailableException("Keycloak refused to create the user: " + e.getStatusCode(), e);
+            String reason = errorOf(e);
+            if (e.getStatusCode() == HttpStatus.BAD_REQUEST && reason.toLowerCase(Locale.ROOT).contains("password")) {
+                throw new PasswordRejectedException(reason);
+            }
+            throw new IdentityProviderUnavailableException(
+                    "Keycloak refused to create the user: " + e.getStatusCode() + " " + reason, e);
         } catch (RestClientException e) {
             throw new IdentityProviderUnavailableException("Keycloak could not be reached", e);
         }
@@ -133,6 +130,25 @@ public class KeycloakIdentityProvider implements IdentityProvider {
         return new IssuedToken(token.accessToken(), clock.instant().plusSeconds(token.expiresIn()));
     }
 
+    /**
+     * The reason Keycloak gives for refusing a request, such as
+     * {@code invalidPasswordMinLengthMessage} for a password of the Admin API; "" when it gives none.
+     * It never contains the password.
+     */
+    private static String errorOf(HttpClientErrorException e) {
+        try {
+            AdminError error = e.getResponseBodyAs(AdminError.class);
+            if (error == null) {
+                return "";
+            }
+            return Stream.of(error.errorMessage(), error.errorDescription(), error.error())
+                    .filter(text -> text != null && !text.isBlank())
+                    .findFirst().orElse("");
+        } catch (RuntimeException unreadable) {
+            return "";
+        }
+    }
+
     private static boolean isInvalidGrant(HttpClientErrorException e) {
         try {
             OAuthError error = e.getResponseBodyAs(OAuthError.class);
@@ -149,5 +165,11 @@ public class KeycloakIdentityProvider implements IdentityProvider {
 
     /** An OAuth error answer, such as {@code {"error": "invalid_grant", ...}}. */
     record OAuthError(String error) {
+    }
+
+    /** An error answer of the Admin API, such as {@code {"errorMessage": "...", ...}}. */
+    record AdminError(String errorMessage,
+                      @JsonProperty("error_description") String errorDescription,
+                      String error) {
     }
 }

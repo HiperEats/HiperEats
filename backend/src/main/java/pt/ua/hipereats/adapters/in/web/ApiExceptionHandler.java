@@ -10,8 +10,10 @@ import pt.ua.hipereats.application.AccountDeactivatedException;
 import pt.ua.hipereats.application.AccountNotFoundException;
 import pt.ua.hipereats.application.CannotDeactivateLastAdminException;
 import pt.ua.hipereats.application.CannotDeactivateOwnAccountException;
+import pt.ua.hipereats.application.EmailAlreadyUsedException;
 import pt.ua.hipereats.application.IdentityProviderUnavailableException;
 import pt.ua.hipereats.application.InvalidCredentialsException;
+import pt.ua.hipereats.application.PasswordRejectedException;
 import pt.ua.hipereats.domain.fleet.ScooterCodeAlreadyUsedException;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
 import pt.ua.hipereats.domain.fleet.ScooterStateChangeRefusedException;
@@ -45,6 +47,19 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         logger.error("Identity provider unavailable", exception);
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "Logging in is not available right now. Try again in a few seconds.");
+    }
+
+    /** The email is the login name, so two accounts cannot share it (HE-35). */
+    @ExceptionHandler(EmailAlreadyUsedException.class)
+    ProblemDetail emailAlreadyUsed(EmailAlreadyUsedException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    /** Invalid input, like any other field (HE-35); the detail says what the password needs. */
+    @ExceptionHandler(PasswordRejectedException.class)
+    ProblemDetail passwordRejected(PasswordRejectedException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+                "The password must have at least 8 characters and must not be the email.");
     }
 
     @ExceptionHandler(AccountNotFoundException.class)
