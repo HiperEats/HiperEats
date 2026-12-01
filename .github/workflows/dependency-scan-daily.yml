@@ -11,9 +11,6 @@ on:
   schedule:
     - cron: "0 6 * * *"
   workflow_dispatch:
-  # TEMPORARY, removed before the merge: lets the pull request of HE-66 show the scan failing on a
-  # vulnerable dependency and passing again, and the issue being opened and closed.
-  pull_request:
 
 # Two runs at once would both look for the issue and could open it twice.
 concurrency:
