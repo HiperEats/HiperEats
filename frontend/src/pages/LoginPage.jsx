@@ -1,0 +1,57 @@
+import { useState } from 'react'
+import { Navigate, useNavigate } from 'react-router'
+import { useAuth } from '../auth/authContext'
+import BackendStatus from '../components/BackendStatus'
+import { homeOf } from '../roles'
+
+/**
+ * Logging in (HE-184, API of HE-28). On success the user lands on the home page of their role; on
+ * failure the message of the backend is shown and the user stays here.
+ */
+export default function LoginPage() {
+  const { session, logIn } = useAuth()
+  const navigate = useNavigate()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  if (session) {
+    return <Navigate to={homeOf(session.role)} replace />
+  }
+
+  async function submit(event) {
+    event.preventDefault()
+    if (!email.trim() || !password) {
+      setError('Enter your email and password.')
+      return
+    }
+    setError(null)
+    setBusy(true)
+    try {
+      const newSession = await logIn(email.trim(), password)
+      navigate(homeOf(newSession.role), { replace: true })
+    } catch (failure) {
+      setError(failure.message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <main className="login">
+      <h1>HiperEats</h1>
+      <form onSubmit={submit} noValidate>
+        <h2>Log in</h2>
+        <label htmlFor="login-email">Email</label>
+        <input id="login-email" type="email" autoComplete="username" required
+               value={email} onChange={(event) => setEmail(event.target.value)} data-testid="login-email" />
+        <label htmlFor="login-password">Password</label>
+        <input id="login-password" type="password" autoComplete="current-password" required
+               value={password} onChange={(event) => setPassword(event.target.value)} data-testid="login-password" />
+        {error && <p role="alert" className="error" data-testid="login-error">{error}</p>}
+        <button type="submit" disabled={busy} data-testid="login-submit">Log in</button>
+      </form>
+      <BackendStatus />
+    </main>
+  )
+}
