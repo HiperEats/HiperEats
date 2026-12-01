@@ -26,6 +26,7 @@ class TokenValidatorTest {
         Instant now = Instant.now();
         return Jwt.withTokenValue("token").header("alg", "RS256")
                 .issuer(ISSUER).claim("azp", "hipereats-backend").claim("email", "sofia@example.test")
+                .claim("email_verified", true)
                 .issuedAt(now.minusSeconds(60)).expiresAt(now.plusSeconds(600));
     }
 
@@ -58,6 +59,23 @@ class TokenValidatorTest {
         Jwt otherClient = tokenOfSofia().claim("azp", "account-console").build();
 
         assertThat(validator.validate(otherClient).hasErrors()).isTrue();
+    }
+
+    /** The email is how the platform finds the account, so Keycloak must have verified it. */
+    @Test
+    @Requirement("HE-28")
+    void whenTheEmailIsNotVerified_thenItIsRefused() {
+        Jwt notVerified = tokenOfSofia().claim("email_verified", false).build();
+
+        assertThat(validator.validate(notVerified).hasErrors()).isTrue();
+    }
+
+    @Test
+    @Requirement("HE-28")
+    void whenTheTokenDoesNotSayWhetherTheEmailIsVerified_thenItIsRefused() {
+        Jwt unknown = tokenOfSofia().claims(claims -> claims.remove("email_verified")).build();
+
+        assertThat(validator.validate(unknown).hasErrors()).isTrue();
     }
 
     @Test

@@ -21,7 +21,9 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -151,5 +153,33 @@ class UserControllerTest {
 
         assertThat(result).hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
                 .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+    }
+
+    @Test
+    @Requirement("HE-28")
+    void whenTheKeysOfTheRealmCannotBeFetchedFromKeycloak_thenServiceUnavailableWithAProblemDetail() {
+        // What NimbusJwtDecoder throws when Keycloak is down while it fetches the realm keys.
+        given(jwtDecoder.decode("sofia-token")).willThrow(
+                new JwtException("An error occurred while attempting to decode the Jwt: Couldn't retrieve remote JWK set"));
+
+        MvcTestResult result = mvc.get().uri("/api/v1/users")
+                .header("Authorization", "Bearer sofia-token")
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(result).headers().containsHeader("Retry-After");
+    }
+
+    @Test
+    @Requirement("HE-28")
+    void whenTheTokenIsInvalid_thenUnauthorizedAndNotServiceUnavailable() {
+        given(jwtDecoder.decode("forged-token")).willThrow(new BadJwtException("Signed JWT rejected: Invalid signature"));
+
+        MvcTestResult result = mvc.get().uri("/api/v1/users")
+                .header("Authorization", "Bearer forged-token")
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
     }
 }

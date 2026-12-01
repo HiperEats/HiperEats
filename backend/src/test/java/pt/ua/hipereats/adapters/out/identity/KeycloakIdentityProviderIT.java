@@ -2,6 +2,7 @@ package pt.ua.hipereats.adapters.out.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
@@ -18,6 +19,7 @@ import pt.ua.hipereats.TestAccounts;
 import pt.ua.hipereats.application.EmailAlreadyUsedException;
 import pt.ua.hipereats.application.IdentityProviderUnavailableException;
 import pt.ua.hipereats.application.InvalidCredentialsException;
+import pt.ua.hipereats.application.PasswordRejectedException;
 import pt.ua.hipereats.application.port.out.IssuedToken;
 
 /** The Keycloak adapter against the real Keycloak of the tests, with the realm of the repository (HE-195). */
@@ -71,6 +73,32 @@ class KeycloakIdentityProviderIT {
 
         assertThatThrownBy(() -> keycloak.register("rita@example.test", "Other-456"))
                 .isInstanceOf(EmailAlreadyUsedException.class);
+    }
+
+    /** The password policy of the realm (assumption, HE-35): at least 8 characters, and not the email. */
+    @Test
+    @Requirement("HE-35")
+    void whenThePasswordHasSevenCharacters_thenItIsRejectedAndTheIdentityIsNotCreated() {
+        assertThatThrownBy(() -> keycloak.register("rita@example.test", "Short-1"))
+                .isInstanceOf(PasswordRejectedException.class);
+
+        // Nothing was created, so the same email can still be registered.
+        assertThatNoException().isThrownBy(() -> keycloak.register("rita@example.test", "Secret-123"));
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenThePasswordHasEightCharacters_thenTheIdentityIsCreated() {
+        keycloak.register("rita@example.test", "Short-12");
+
+        assertThat(keycloak.authenticate("rita@example.test", "Short-12").value()).isNotBlank();
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenThePasswordIsTheEmail_thenItIsRejected() {
+        assertThatThrownBy(() -> keycloak.register("tiago@example.test", "tiago@example.test"))
+                .isInstanceOf(PasswordRejectedException.class);
     }
 
     @Test

@@ -44,6 +44,7 @@ class KeycloakPropertiesTest {
     }
 
     @Test
+    @Requirement("HE-28")
     void whenTheRealmOrClientIsMissing_thenThePropertiesAreRefused() {
         URI url = URI.create("http://keycloak:8080");
         assertThatIllegalArgumentException().isThrownBy(() -> new KeycloakProperties(url, " ", "hipereats-backend", SECRET));

@@ -1,11 +1,14 @@
 package pt.ua.hipereats;
 
+import static org.awaitility.Awaitility.await;
+
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -112,6 +115,7 @@ class AuthenticationIT {
     }
 
     @Test
+    @Requirement("HE-28")
     void whenNoTokenIsSent_thenTheApiAnswers401WithAProblemDetail() {
         client.get().uri("/api/v1/users").exchange()
                 .expectStatus().isUnauthorized()
@@ -169,18 +173,20 @@ class AuthenticationIT {
 
     @Test
     @Requirement("HE-36")
-    void whenTheAccountIsActivatedAgain_thenTheTokenFromBeforeTheDeactivationStaysRefused() throws Exception {
+    void whenTheAccountIsActivatedAgain_thenTheTokenFromBeforeTheDeactivationStaysRefused() {
         String oldToken = testAccounts.tokenOf(sofia);
         accounts.save(sofia.deactivate(Instant.now()).activate());
-        // A token states its issue time in whole seconds: the next one must come from a later second.
-        Thread.sleep(1100);
+
+        // A token states its issue time in whole seconds, so one from the same second as the
+        // deactivation is still refused: log in again until a token from a later second is accepted.
+        await().atMost(Duration.ofSeconds(5)).pollInterval(Duration.ofMillis(250)).untilAsserted(() -> {
+            String newToken = logIn("sofia@example.test", TestAccounts.PASSWORD)
+                    .expectStatus().isOk()
+                    .returnResult(SessionBody.class).getResponseBody().accessToken();
+            listUsersWith(newToken).expectStatus().isOk();
+        });
 
         listUsersWith(oldToken).expectStatus().isUnauthorized();
-
-        String newToken = logIn("sofia@example.test", TestAccounts.PASSWORD)
-                .expectStatus().isOk()
-                .returnResult(SessionBody.class).getResponseBody().accessToken();
-        listUsersWith(newToken).expectStatus().isOk();
     }
 
     record SessionBody(String accessToken) {

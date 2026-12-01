@@ -1,6 +1,7 @@
 package pt.ua.hipereats.adapters.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -54,5 +56,18 @@ class AccountRolesConverterTest {
         Jwt jwt = token().claim("email", "stranger@example.test").build();
 
         assertThat(converter.convert(jwt).getAuthorities()).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-36")
+    void whenTheDatabaseIsDown_thenTheAccountCheckIsUnavailable() {
+        AccountRolesConverter withDatabaseDown = new AccountRolesConverter(email -> {
+            throw new DataAccessResourceFailureException("Connection refused");
+        });
+        Jwt jwt = token().claim("email", "rita@example.test").build();
+
+        assertThatThrownBy(() -> withDatabaseDown.convert(jwt))
+                .isInstanceOf(AccountCheckUnavailableException.class)
+                .hasCauseInstanceOf(DataAccessResourceFailureException.class);
     }
 }
