@@ -89,9 +89,10 @@ public class ScooterController {
 
     /**
      * The courier sees the scooters of a store that can serve a delivery at this distance (HE-31,
-     * BR1). The store is a parameter until login (HE-28) tells which store the courier works at.
+     * BR1). The store is a parameter until the courier's account tells which store they work at.
      */
     @GetMapping
+    @PreAuthorize("hasRole('COURIER')")
     public List<AvailableScooterResponse> available(@RequestParam long storeId,
                                                     @RequestParam BigDecimal deliveryDistanceKm) {
         if (deliveryDistanceKm.signum() <= 0) {
