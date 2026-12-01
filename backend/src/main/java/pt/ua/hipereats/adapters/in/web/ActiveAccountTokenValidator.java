@@ -11,7 +11,9 @@ import pt.ua.hipereats.application.port.in.AccountStatusQuery;
 
 /**
  * Refuses the token of an account that was deactivated after logging in (HE-36), so a person who
- * leaves loses access at once instead of keeping it until the token expires. A token issued before
+ * leaves loses access at once instead of keeping it until the token expires. Also refuses a token
+ * whose email has no account on the platform: Keycloak knows the person, but the platform does not
+ * let them in (HE-195). A token issued before
  * the deactivation stays refused if the account is activated again. When the account cannot be
  * checked, the request fails with {@link AccountCheckUnavailableException} (503).
  */
@@ -28,7 +30,7 @@ public class ActiveAccountTokenValidator implements OAuth2TokenValidator<Jwt> {
     public OAuth2TokenValidatorResult validate(Jwt token) {
         boolean accepted;
         try {
-            accepted = accountStatus.acceptsToken(token.getSubject(), token.getIssuedAt());
+            accepted = accountStatus.acceptsToken(TokenClaims.email(token), token.getIssuedAt());
         } catch (DataAccessException e) {
             throw new AccountCheckUnavailableException(e);
         }

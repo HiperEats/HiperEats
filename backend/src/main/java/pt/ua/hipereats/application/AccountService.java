@@ -6,55 +6,51 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pt.ua.hipereats.application.port.in.AccountRoleQuery;
 import pt.ua.hipereats.application.port.in.AccountStatusQuery;
 import pt.ua.hipereats.application.port.in.ChangeAccountStatusUseCase;
 import pt.ua.hipereats.application.port.in.ListAccountsQuery;
 import pt.ua.hipereats.application.port.in.LogInUseCase;
 import pt.ua.hipereats.application.port.in.Session;
+import pt.ua.hipereats.application.port.out.IdentityProvider;
 import pt.ua.hipereats.application.port.out.IssuedToken;
-import pt.ua.hipereats.application.port.out.PasswordHasher;
-import pt.ua.hipereats.application.port.out.TokenIssuer;
 import pt.ua.hipereats.application.port.out.UserAccountRepository;
 import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.account.UserAccount;
 
-/** Use cases of the accounts: logging in (HE-28), listing them, and deactivating them (HE-36). */
+/**
+ * Use cases of the accounts: logging in (HE-28), listing them, and deactivating them (HE-36).
+ *
+ * <p>Who the person is is checked by the identity provider (Keycloak, HE-195); what they can do is
+ * decided here, from the platform's own accounts: their role, and whether they are still active.
+ */
 @Service
 public class AccountService
-        implements LogInUseCase, ListAccountsQuery, ChangeAccountStatusUseCase, AccountStatusQuery {
+        implements LogInUseCase, ListAccountsQuery, ChangeAccountStatusUseCase, AccountStatusQuery, AccountRoleQuery {
 
     private final UserAccountRepository accounts;
-    private final PasswordHasher passwordHasher;
-    private final TokenIssuer tokenIssuer;
+    private final IdentityProvider identityProvider;
     private final Clock clock;
-    /**
-     * Checked when the email has no account, so that the answer takes as long as a wrong password:
-     * otherwise the time of the 401 would tell which emails have an account.
-     */
-    private final String dummyHash;
 
-    public AccountService(UserAccountRepository accounts, PasswordHasher passwordHasher, TokenIssuer tokenIssuer,
-                          Clock clock) {
+    public AccountService(UserAccountRepository accounts, IdentityProvider identityProvider, Clock clock) {
         this.accounts = accounts;
-        this.passwordHasher = passwordHasher;
-        this.tokenIssuer = tokenIssuer;
+        this.identityProvider = identityProvider;
         this.clock = clock;
-        this.dummyHash = passwordHasher.hash("no-account-has-this-password");
     }
 
+    /**
+     * The identity provider checks the email and password first, so a deactivated account is only
+     * reported as such to someone who knows its password. An identity with no account on the
+     * platform is refused like a wrong password.
+     */
     @Override
     public Session logIn(String email, String password) {
-        if (password == null) {
-            throw new InvalidCredentialsException();
-        }
-        Optional<UserAccount> found = accounts.findByEmail(UserAccount.normalizeEmail(email));
-        String hash = found.map(UserAccount::passwordHash).orElse(dummyHash);
-        boolean passwordMatches = passwordHasher.matches(password, hash);
-        UserAccount account = found.filter(a -> passwordMatches).orElseThrow(InvalidCredentialsException::new);
+        String normalized = UserAccount.normalizeEmail(email);
+        IssuedToken token = identityProvider.authenticate(normalized, password);
+        UserAccount account = accounts.findByEmail(normalized).orElseThrow(InvalidCredentialsException::new);
         if (!account.active()) {
             throw new AccountDeactivatedException();
         }
-        IssuedToken token = tokenIssuer.issue(account);
         return new Session(token.value(), token.expiresAt(), account.email(), account.role());
     }
 
@@ -92,5 +88,10 @@ public class AccountService
         return accounts.findByEmail(UserAccount.normalizeEmail(email))
                 .map(account -> account.acceptsTokenIssuedAt(issuedAt))
                 .orElse(false);
+    }
+
+    @Override
+    public Optional<Role> roleOf(String email) {
+        return accounts.findByEmail(UserAccount.normalizeEmail(email)).map(UserAccount::role);
     }
 }

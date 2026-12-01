@@ -26,6 +26,7 @@ The meeting minutes in `docs/Minutes/` record why and when the team decided some
 - `backend/`: Spring Boot, Java 21, Maven, with PostgreSQL 18 as the database (being added in HE-45)
 - `frontend/`: web UI in React
 - `simulator/`: fleet telemetry simulator and order generator, own container (fleet simulator in HE-50; the order generator is not done yet); talks to the backend only through the telemetry integration interface (MQTT)
+- `infra/`: configuration of the other containers: the Mosquitto broker and the Keycloak realm (`infra/keycloak/hipereats-realm.json`, HE-195)
 - `docs/`: reports in PDF (Product Specification, QA Manual), architecture diagrams and the meeting minutes (`docs/Minutes/`)
 - `.github/`: CI workflows, pull request template, Dependabot
 
@@ -41,11 +42,13 @@ pt.ua.hipereats/
   adapters/out/persistence/  JPA entities and repositories
   adapters/out/telemetry/    MQTT subscriber, telemetry message mapping
   adapters/out/payments/     Stripe client
+  adapters/out/identity/     Keycloak client (log-in and Admin API)
 ```
 
 - Business rules live in `domain/` and `application/`, never in controllers, DTOs or adapters.
 - Controllers are thin: validate input, call a use case, map the result. Never expose JPA entities in the API.
 - The fleet simulator and Stripe are reached **only** through their port interfaces. A different simulator, or a fake Stripe in tests, must be pluggable with no change to business logic. Never call the Stripe SDK outside `adapters/out/payments`.
+- **Authentication and authorization (HE-195):** Keycloak checks who the user is (password, access tokens); the backend decides what the user can do. Keycloak is reached only through the `IdentityProvider` port (`adapters/out/identity`). The backend accepts only tokens signed by the realm `hipereats` for its client `hipereats-backend`, finds the account by the token's `email`, and takes the role and the active status from its own `user_accounts` table. Never read roles from Keycloak, never store passwords in the backend, and never sign tokens in the backend. The token must also have `email_verified` true; when it has no `email`, the account is found by `preferred_username` (in the realm, the username is the email). Trusting the email is safe only because users cannot edit their own email or username in the realm (only admins can): never allow it, or a user could take over another platform account by changing their email.
 - Two couriers may book the same scooter at once: bookings must be transactional and safe under concurrency (one wins, the other gets a clear error).
 
 ## 4. Domain rules
@@ -69,7 +72,7 @@ pt.ua.hipereats/
 - **Time:** inject a `java.time.Clock`; never call `now()` directly in domain or application code. Boundary tests depend on it. Time zone `Europe/Lisbon`.
 - **Money:** `BigDecimal`, never `double`.
 - **Database schema:** PostgreSQL 18, created only by Flyway migrations in `backend/src/main/resources/db/migration`. Hibernate validates the entities against the schema (`ddl-auto=validate`) and never changes it. Each story adds the tables it needs in a **new** migration; a migration already merged into `dev` is never edited. Name new migrations with a timestamp so that parallel branches do not collide: `V<yyyyMMddHHmm>__<what_it_does>.sql`, for example `V202611241030__create_stores_and_scooters.sql`. A branch merged later can bring a migration older than the last one applied, so Flyway runs with `spring.flyway.out-of-order=true`: it applies the missing one instead of refusing to start.
-- **Integration tests that start the whole application** are annotated with `@IntegrationTest` (in `backend/src/test/java/pt/ua/hipereats`): the backend on a random port, a `RestTestClient` and a real PostgreSQL 18 in Testcontainers. Every `*IT` and the Cucumber configuration use it, so `./mvnw verify` starts one application context and one PostgreSQL. Do not add another `@SpringBootTest` configuration, and never use an embedded database (H2).
+- **Integration tests that start the whole application** are annotated with `@IntegrationTest` (in `backend/src/test/java/pt/ua/hipereats`): the backend on a random port, a `RestTestClient`, a real PostgreSQL 18 and a real Keycloak with the realm of `infra/keycloak` in Testcontainers, and `TestAccounts` to create accounts (on the platform and in Keycloak) and get real tokens. Every `*IT` and the Cucumber configuration use it, so `./mvnw verify` starts one application context, one PostgreSQL and one Keycloak. Do not add another `@SpringBootTest` configuration, and never use an embedded database (H2).
 - **Do not invent business rules.** If a story needs a rule the specification does not define, ask, or state the assumption in the pull request.
 
 ## 5. REST API conventions
@@ -96,7 +99,7 @@ pt.ua.hipereats/
 - **Every change comes with tests.** Business rules get unit tests that cover their boundary values (for example, for BR1 and a delivery at 3 km: a range of 7.2 km accepted, 7.1 km refused).
 - **Test first (TDD) is a team rule, mandatory at least for the business rules (BR).** Write the test, see it fail for the expected reason, then write the code. The failing tests are committed before the code, in a separate commit.
 - **Unit tests** are named `*Test` and run with Surefire; **integration tests** are named `*IT` and run with Failsafe, separately **(proposal)**.
-- **Integration tests** cover persistence, the adapters (telemetry, payments) and the REST API. They use Testcontainers for the database (PostgreSQL 18, the same engine as production) and the MQTT broker (Mosquitto). Tests never call the real Stripe API in CI; use a simulated Stripe.
+- **Integration tests** cover persistence, the adapters (telemetry, payments) and the REST API. They use Testcontainers for the database (PostgreSQL 18, the same engine as production), the MQTT broker (Mosquitto) and Keycloak (the same image and realm as Docker Compose). Tests never call the real Stripe API in CI; use a simulated Stripe.
 - **Acceptance tests:** Gherkin features with Cucumber, tagged with the rule they cover (`@BR1`) and the story key (`@HE-12`).
 - **Traceability:** link JUnit tests to their Jira story with `@Requirement("HE-12")` from `xray-junit-extensions`; Gherkin scenarios are linked by the story tag of their feature (`@HE-12`). The key must be an existing Story or Epic, never a task. CI imports the results of `dev` into Xray.
 - **End-to-end tests** (Playwright) do not run on every build. Load tests (k6) check the SLO thresholds.
@@ -115,7 +118,7 @@ pt.ua.hipereats/
 ## 9. Security and data
 
 - Never write secrets, credentials or real personal data in code, tests, fixtures or commits. Use synthetic data only.
-- Stripe test keys and other secrets come from environment variables, set from GitHub Secrets in CI. `.env` files are not committed (see `.gitignore`).
+- Stripe test keys, the Keycloak client secret and admin password, and other secrets come from environment variables, set from GitHub Secrets in CI. The realm file reads the client secret from `KEYCLOAK_CLIENT_SECRET`; never write it in the file. `.env` files are not committed (see `.gitignore`).
 
 ## 10. Git and pull requests
 
@@ -154,10 +157,10 @@ Frontend (in `frontend/`, Node 22):
 
 Whole stack (repository root):
 
-- First time only: `cp .env.example .env` and set your own `POSTGRES_PASSWORD` in `.env` (never committed). Every `docker compose` command needs it, even for a service that does not use the database, so that the database never starts without a password.
-- `docker compose up --build`: web UI on `localhost:3000`, backend on `localhost:8080`, PostgreSQL on `localhost:5432`, MQTT broker on `localhost:1883`
-- `docker compose down`: stop it (the database data stays in the `db-data` volume; `docker compose down -v` erases it)
+- First time only: `cp .env.example .env` and set your own `POSTGRES_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD` and `KEYCLOAK_CLIENT_SECRET` (at least 32 characters) in `.env` (never committed). Every `docker compose` command needs it, even for a service that does not use the database, so that the database never starts without a password.
+- `docker compose up --build`: web UI on `localhost:3000`, backend on `localhost:8080`, PostgreSQL on `localhost:5432`, Keycloak admin console on `localhost:8081`, MQTT broker on `localhost:1883`
+- `docker compose down`: stop it (the data stays in the `db-data` and `keycloak-data` volumes; `docker compose down -v` erases them)
 
-Backend alone with `./mvnw spring-boot:run` needs a database: start it with `docker compose up -d db` and pass the values of `.env` as `DB_URL`, `DB_USER` and `DB_PASSWORD` (the command is in `CONTRIBUTING.md`). The password is stored in the `db-data` volume the first time the database starts: after changing `POSTGRES_PASSWORD` (or `POSTGRES_USER`, `POSTGRES_DB`), run `docker compose down -v`, which erases the local data. Integration tests (`./mvnw verify`) need Docker running, because Testcontainers starts PostgreSQL.
+Backend alone with `./mvnw spring-boot:run` needs a database and Keycloak: start them with `docker compose up -d db keycloak` and pass the values of `.env` as `DB_URL`, `DB_USER`, `DB_PASSWORD` and `KEYCLOAK_CLIENT_SECRET` (the command is in `CONTRIBUTING.md`). The password is stored in the `db-data` volume the first time the database starts: after changing `POSTGRES_PASSWORD` (or `POSTGRES_USER`, `POSTGRES_DB`), run `docker compose down -v`, which erases the local data. Integration tests (`./mvnw verify`) need Docker running, because Testcontainers starts PostgreSQL and Keycloak.
 
 Run the tests of every part you changed before opening a pull request.

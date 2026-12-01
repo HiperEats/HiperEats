@@ -16,8 +16,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.client.RestTestClient;
-import pt.ua.hipereats.application.port.out.TokenIssuer;
-import pt.ua.hipereats.application.port.out.UserAccountRepository;
 import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.account.UserAccount;
 
@@ -29,17 +27,14 @@ class AccountDeactivationIT {
     private RestTestClient client;
 
     @Autowired
-    private UserAccountRepository accounts;
-
-    @Autowired
-    private TokenIssuer tokenIssuer;
+    private TestAccounts accounts;
 
     @Autowired
     private JdbcClient jdbc;
 
     @BeforeEach
-    void emptyTheTable() {
-        jdbc.sql("DELETE FROM user_accounts").update();
+    void deleteTheAccounts() {
+        accounts.deleteAll();
     }
 
     private int deactivate(UserAccount target, String token) {
@@ -61,11 +56,11 @@ class AccountDeactivationIT {
     void whenTwoAdminsDeactivateEachOtherAtOnce_thenOneAdminStaysActive() throws Exception {
         // Repeated, because a single race may happen to run one request after the other.
         for (int round = 0; round < 5; round++) {
-            jdbc.sql("DELETE FROM user_accounts").update();
-            UserAccount sofia = accounts.save(UserAccount.newAccount("sofia@example.test", "{noop}x", Role.ADMIN));
-            UserAccount ana = accounts.save(UserAccount.newAccount("ana@example.test", "{noop}x", Role.ADMIN));
-            String sofiaToken = tokenIssuer.issue(sofia).value();
-            String anaToken = tokenIssuer.issue(ana).value();
+            accounts.deleteAll();
+            UserAccount sofia = accounts.create("sofia@example.test", Role.ADMIN);
+            UserAccount ana = accounts.create("ana@example.test", Role.ADMIN);
+            String sofiaToken = accounts.tokenOf(sofia);
+            String anaToken = accounts.tokenOf(ana);
             CountDownLatch start = new CountDownLatch(1);
 
             ExecutorService pool = Executors.newFixedThreadPool(2);

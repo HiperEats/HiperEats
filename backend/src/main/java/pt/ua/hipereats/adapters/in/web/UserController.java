@@ -46,13 +46,13 @@ public class UserController {
         if (change.active() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Send {\"active\": true} or {\"active\": false}");
         }
-        return UserResponse.from(changeStatus.setActive(id, change.active(), admin.getSubject()));
+        return UserResponse.from(changeStatus.setActive(id, change.active(), TokenClaims.email(admin)));
     }
 
     public record StatusChange(Boolean active) {
     }
 
-    /** An account as the API shows it: never the password hash. */
+    /** An account as the API shows it. */
     public record UserResponse(Long id, String email, Role role, boolean active) {
         static UserResponse from(UserAccount account) {
             return new UserResponse(account.id(), account.email(), account.role(), account.active());
