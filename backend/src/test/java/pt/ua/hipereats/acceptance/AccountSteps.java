@@ -12,24 +12,20 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
-import pt.ua.hipereats.application.port.out.PasswordHasher;
-import pt.ua.hipereats.application.port.out.UserAccountRepository;
+import pt.ua.hipereats.TestAccounts;
 import pt.ua.hipereats.domain.account.Role;
-import pt.ua.hipereats.domain.account.UserAccount;
 
 /**
  * Steps about accounts and logging in (HE-28, reused by HE-35 and HE-36). Accounts are created
- * directly through the repository port; logging in and every request go through the REST API.
+ * directly, on the platform and in Keycloak ({@link TestAccounts}); logging in and every request go
+ * through the REST API.
  */
 public class AccountSteps {
 
     private final RestTestClient client;
-    private final UserAccountRepository accounts;
-    private final PasswordHasher passwordHasher;
-    private final JdbcClient jdbc;
+    private final TestAccounts accounts;
 
     private ResponseSpec response;
     private String accessToken;
@@ -38,18 +34,15 @@ public class AccountSteps {
     /** Tokens of the named users who logged in during the scenario. */
     private final Map<String, String> tokensByEmail = new HashMap<>();
 
-    public AccountSteps(RestTestClient client, UserAccountRepository accounts, PasswordHasher passwordHasher,
-                        JdbcClient jdbc) {
+    public AccountSteps(RestTestClient client, TestAccounts accounts) {
         this.client = client;
         this.accounts = accounts;
-        this.passwordHasher = passwordHasher;
-        this.jdbc = jdbc;
     }
 
-    /** Every scenario starts without accounts: the database is shared by the whole test run. */
+    /** Every scenario starts without accounts: the database and Keycloak are shared by the whole run. */
     @Before
     public void deleteAllAccounts() {
-        jdbc.sql("DELETE FROM user_accounts").update();
+        accounts.deleteAll();
     }
 
     /** "courier", "chain manager", ... as written in the features. */
@@ -59,7 +52,7 @@ public class AccountSteps {
     }
 
     private void createAccount(String email, String password, Role role) {
-        accounts.save(UserAccount.newAccount(email, passwordHasher.hash(password), role));
+        accounts.create(email, password, role);
     }
 
     private ResponseSpec logIn(String email, String password) {

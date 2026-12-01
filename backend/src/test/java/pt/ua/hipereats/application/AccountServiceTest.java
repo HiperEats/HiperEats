@@ -8,13 +8,14 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import pt.ua.hipereats.application.port.in.Session;
+import pt.ua.hipereats.application.port.out.IdentityProvider;
 import pt.ua.hipereats.application.port.out.IssuedToken;
-import pt.ua.hipereats.application.port.out.PasswordHasher;
-import pt.ua.hipereats.application.port.out.TokenIssuer;
 import pt.ua.hipereats.application.port.out.UserAccountRepository;
 import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.account.UserAccount;
@@ -45,7 +46,7 @@ class AccountServiceTest {
                 return account;
             }
             UserAccount saved = new UserAccount((long) accounts.size() + 1, account.email(),
-                    account.passwordHash(), account.role(), account.active(), account.deactivatedAt());
+                    account.role(), account.active(), account.deactivatedAt());
             accounts.add(saved);
             return saved;
         }
@@ -61,37 +62,39 @@ class AccountServiceTest {
         }
     }
 
-    /** Fake hasher: the "hash" of a password is the password with a prefix. Counts the checks. */
-    private static class FakeHasher implements PasswordHasher {
-        private int checks;
+    /**
+     * Fake of the identity provider port (Keycloak in the application): it knows the password of
+     * each identity and issues a token that names the email.
+     */
+    private static class FakeIdentityProvider implements IdentityProvider {
+        final Map<String, String> passwords = new HashMap<>();
+        boolean down;
 
         @Override
-        public String hash(String rawPassword) {
-            return "hashed:" + rawPassword;
+        public IssuedToken authenticate(String email, String password) {
+            if (down) {
+                throw new IdentityProviderUnavailableException("Keycloak could not be reached");
+            }
+            if (password == null || !password.equals(passwords.get(email))) {
+                throw new InvalidCredentialsException();
+            }
+            return new IssuedToken("token-of-" + email, EXPIRES_AT);
         }
 
         @Override
-        public boolean matches(String rawPassword, String hash) {
-            checks++;
-            return hash.equals("hashed:" + rawPassword);
-        }
-    }
-
-    /** Fake token issuer: the token names the account and its role. */
-    private static class FakeTokens implements TokenIssuer {
-        @Override
-        public IssuedToken issue(UserAccount account) {
-            return new IssuedToken("token-of-" + account.email() + "-" + account.role(), EXPIRES_AT);
+        public void register(String email, String password) {
+            passwords.put(email, password);
         }
     }
 
     private final FakeAccounts accounts = new FakeAccounts();
-    private final FakeHasher hasher = new FakeHasher();
-    private final AccountService service = new AccountService(accounts, hasher, new FakeTokens(),
-            Clock.fixed(NOW, ZoneOffset.UTC));
+    private final FakeIdentityProvider identities = new FakeIdentityProvider();
+    private final AccountService service = new AccountService(accounts, identities, Clock.fixed(NOW, ZoneOffset.UTC));
 
+    /** An account on the platform and its identity, with this password, in the identity provider. */
     private UserAccount givenAccount(String email, String password, Role role) {
-        return accounts.save(UserAccount.newAccount(email, "hashed:" + password, role));
+        identities.register(email, password);
+        return accounts.save(UserAccount.newAccount(email, role));
     }
 
     @Test
@@ -102,7 +105,7 @@ class AccountServiceTest {
 
         assertThat(session.role()).isEqualTo(Role.COURIER);
         assertThat(session.email()).isEqualTo("rita@example.test");
-        assertThat(session.accessToken()).isEqualTo("token-of-rita@example.test-COURIER");
+        assertThat(session.accessToken()).isEqualTo("token-of-rita@example.test");
         assertThat(session.expiresAt()).isEqualTo(EXPIRES_AT);
     }
 
@@ -121,13 +124,41 @@ class AccountServiceTest {
                 .hasMessage(new InvalidCredentialsException().getMessage());
     }
 
-    /** Checking a password is slow on purpose (bcrypt): skipping it would tell by the time which emails exist. */
     @Test
-    void whenEmailIsUnknown_thenAPasswordIsStillChecked() {
-        assertThatThrownBy(() -> service.logIn("nobody@example.test", "Secret-123"))
-                .isInstanceOf(InvalidCredentialsException.class);
+    @Requirement("HE-28")
+    void whenTheIdentityExistsButHasNoAccountOnThePlatform_thenLogInIsRefusedLikeAWrongPassword() {
+        identities.register("stranger@example.test", "Secret-123");
 
-        assertThat(hasher.checks).isEqualTo(1);
+        assertThatThrownBy(() -> service.logIn("stranger@example.test", "Secret-123"))
+                .isInstanceOf(InvalidCredentialsException.class);
+    }
+
+    @Test
+    @Requirement("HE-28")
+    void whenTheRoleIsChangedOnThePlatform_thenTheSessionHasTheNewRole() {
+        UserAccount rita = givenAccount("rita@example.test", "Secret-123", Role.COURIER);
+        accounts.save(new UserAccount(rita.id(), rita.email(), Role.TECHNICIAN, true, null));
+
+        assertThat(service.logIn("rita@example.test", "Secret-123").role()).isEqualTo(Role.TECHNICIAN);
+    }
+
+    @Test
+    @Requirement("HE-28")
+    void whenTheIdentityProviderIsDown_thenLogInFailsAsUnavailable() {
+        givenAccount("rita@example.test", "Secret-123", Role.COURIER);
+        identities.down = true;
+
+        assertThatThrownBy(() -> service.logIn("rita@example.test", "Secret-123"))
+                .isInstanceOf(IdentityProviderUnavailableException.class);
+    }
+
+    @Test
+    @Requirement("HE-28")
+    void whenTheRoleOfAnEmailIsAsked_thenItComesFromTheAccount() {
+        givenAccount("rita@example.test", "Secret-123", Role.COURIER);
+
+        assertThat(service.roleOf(" Rita@Example.test")).contains(Role.COURIER);
+        assertThat(service.roleOf("nobody@example.test")).isEmpty();
     }
 
     @Test

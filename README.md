@@ -35,9 +35,11 @@ Every member is also a developer.
 
 ## Architecture
 
-The backend is one deployable built with ports and adapters: the domain and services never call the fleet simulator, Stripe or the database directly, only through their ports.
+The backend is one deployable built with ports and adapters: the domain and services never call the fleet simulator, Stripe, Keycloak or the database directly, only through their ports.
 
 **Logical view:** modules, ports and adapters, the main technology of each building block and where it runs: the web UI in the user's browser, the backend, database, MQTT broker and fleet simulator each in its own container, and Stripe as an external service.
+
+**Authentication (HE-195):** Keycloak, in its own container, checks who the user is and issues the access tokens; the backend keeps deciding what each user can do (role and active account) from its own database. The diagrams below do not show Keycloak yet.
 
 ![HiperEats logical view](docs/architecture/logical-view.png)
 

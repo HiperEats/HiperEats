@@ -6,18 +6,19 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * A person's account: they log in with the email and password and get the access of their role.
- * The email is the login name, stored trimmed and in lower case, so "Rita@Example.test" and
+ * A person's account on the platform: what they can do (their role) and whether they still can.
+ * Who they are is checked by the identity provider (Keycloak, HE-195), which keeps the password;
+ * the platform links the two by the email.
+ *
+ * <p>The email is the login name, stored trimmed and in lower case, so "Rita@Example.test" and
  * "rita@example.test" are the same account.
  *
- * @param id           null until the account is saved
- * @param passwordHash the password hashed by the password hasher; never the password itself
+ * @param id            null until the account is saved
  * @param active        false once an admin deactivates the account: it can no longer log in (HE-36)
  * @param deactivatedAt when the account was last deactivated, kept after it is activated again;
  *                      null if it never was
  */
-public record UserAccount(Long id, String email, String passwordHash, Role role, boolean active,
-                          Instant deactivatedAt) {
+public record UserAccount(Long id, String email, Role role, boolean active, Instant deactivatedAt) {
 
     /** Something before and after one "@"; the real check is that the person receives mail there. */
     private static final Pattern EMAIL_FORMAT = Pattern.compile("[^@\\s]+@[^@\\s]+");
@@ -27,27 +28,24 @@ public record UserAccount(Long id, String email, String passwordHash, Role role,
         if (!EMAIL_FORMAT.matcher(email).matches()) {
             throw new IllegalArgumentException("Not an email address: " + email);
         }
-        if (passwordHash == null || passwordHash.isBlank()) {
-            throw new IllegalArgumentException("passwordHash is required");
-        }
         if (role == null) {
             throw new IllegalArgumentException("role is required");
         }
     }
 
     /** A new account, not saved yet. It starts active. */
-    public static UserAccount newAccount(String email, String passwordHash, Role role) {
-        return new UserAccount(null, email, passwordHash, role, true, null);
+    public static UserAccount newAccount(String email, Role role) {
+        return new UserAccount(null, email, role, true, null);
     }
 
     /** The same account, deactivated at the given time. */
     public UserAccount deactivate(Instant at) {
-        return new UserAccount(id, email, passwordHash, role, false, at);
+        return new UserAccount(id, email, role, false, at);
     }
 
     /** The same account, active again. The tokens issued before its deactivation stay refused. */
     public UserAccount activate() {
-        return new UserAccount(id, email, passwordHash, role, true, deactivatedAt);
+        return new UserAccount(id, email, role, true, deactivatedAt);
     }
 
     /**
@@ -74,11 +72,5 @@ public record UserAccount(Long id, String email, String passwordHash, Role role,
     /** Trims and lower-cases an email, as it is stored; null becomes "". */
     public static String normalizeEmail(String email) {
         return email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
-    }
-
-    /** Never prints the password hash (it would end up in logs). */
-    @Override
-    public String toString() {
-        return "UserAccount[id=" + id + ", email=" + email + ", role=" + role + ", active=" + active + "]";
     }
 }
