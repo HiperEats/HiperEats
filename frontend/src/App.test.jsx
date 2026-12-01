@@ -1,49 +1,17 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import App from './App'
 import { apiFetch } from './api/client'
-import { loadSession, saveSession } from './auth/session'
-
-const IN_ONE_HOUR = new Date(Date.now() + 3_600_000).toISOString()
+import { loadSession } from './auth/session'
+import { IN_ONE_HOUR, json, loggedInAs, renderAt, stubApi } from './test/helpers'
 
 /** The home page and the only menu entry of each role (HE-184). */
 const ROLES = [
-  { role: 'ADMIN', home: '/accounts', page: 'Accounts' },
-  { role: 'OPERATOR', home: '/scooters', page: 'Scooters' },
-  { role: 'COURIER', home: '/available-scooters', page: 'Available scooters' },
-  { role: 'TECHNICIAN', home: '/tickets', page: 'Tickets' },
-  { role: 'CHAIN_MANAGER', home: '/reports', page: 'Reports' },
+  { role: 'ADMIN', page: 'Accounts' },
+  { role: 'OPERATOR', page: 'Scooters' },
+  { role: 'COURIER', page: 'Available scooters' },
+  { role: 'TECHNICIAN', page: 'Tickets' },
+  { role: 'CHAIN_MANAGER', page: 'Reports' },
 ]
-
-function json(status, body) {
-  return { ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) }
-}
-
-/** Answers the log-in with this response; the status of the backend is always up. */
-function stubApi(logInResponse) {
-  vi.stubGlobal('fetch', vi.fn((url) => {
-    if (url === '/api/v1/sessions') {
-      return Promise.resolve(logInResponse)
-    }
-    if (url === '/api/status') {
-      return Promise.resolve(json(200, { status: 'UP' }))
-    }
-    return Promise.resolve(json(401, { status: 401 }))
-  }))
-}
-
-function loggedInAs(role) {
-  saveSession({ accessToken: `token-of-${role}`, expiresAt: IN_ONE_HOUR, email: 'user@example.test', role })
-}
-
-function renderAt(path) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <App />
-    </MemoryRouter>,
-  )
-}
 
 function logInWith(email, password) {
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: email } })
@@ -53,7 +21,7 @@ function logInWith(email, password) {
 
 function menuEntries() {
   return within(screen.getByRole('navigation', { name: 'Main' }))
-    .getAllByRole('link').map((link) => link.textContent)
+    .queryAllByRole('link').map((link) => link.textContent)
 }
 
 describe('App', () => {
@@ -63,8 +31,8 @@ describe('App', () => {
   })
 
   describe('log-in page', () => {
-    it('asks for the email and the password, both required', () => {
-      stubApi(json(500, {}))
+    it('when it opens, asks for the email and the password, both required', () => {
+      stubApi()
       renderAt('/login')
 
       expect(screen.getByLabelText('Email')).toBeRequired()
@@ -73,20 +41,26 @@ describe('App', () => {
       expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password')
     })
 
-    it('when a field is empty, asks for both and does not call the API', () => {
-      stubApi(json(500, {}))
+    it.each([
+      { email: '', password: 'Secret-123', missing: 'the email' },
+      { email: '   ', password: 'Secret-123', missing: 'only spaces as the email' },
+      { email: 'rita@example.test', password: '', missing: 'the password' },
+    ])('when $missing is missing, asks for both and does not call the API', ({ email, password }) => {
+      stubApi()
       renderAt('/login')
 
-      logInWith('rita@example.test', '')
+      logInWith(email, password)
 
       expect(screen.getByRole('alert')).toHaveTextContent('Enter your email and password.')
       expect(fetch).not.toHaveBeenCalledWith('/api/v1/sessions', expect.anything())
     })
 
     it.each(ROLES)('when the password of a user with role $role is right, lands on $page', async ({ role, page }) => {
-      stubApi(json(200, {
-        accessToken: 'token', tokenType: 'Bearer', expiresAt: IN_ONE_HOUR, email: 'user@example.test', role,
-      }))
+      stubApi({
+        '/api/v1/sessions': json(200, {
+          accessToken: 'token', tokenType: 'Bearer', expiresAt: IN_ONE_HOUR, email: 'user@example.test', role,
+        }),
+      })
       renderAt('/login')
 
       logInWith('user@example.test', 'Secret-123')
@@ -95,8 +69,22 @@ describe('App', () => {
       expect(loadSession().role).toBe(role)
     })
 
+    it('when the form is sent twice while logging in, logs in only once', async () => {
+      let answer
+      stubApi({ '/api/v1/sessions': () => new Promise((resolve) => { answer = resolve }) })
+      renderAt('/login')
+
+      logInWith('rita@example.test', 'Secret-123')
+      const button = screen.getByRole('button', { name: 'Log in' })
+      expect(button).toBeDisabled()
+      fireEvent.submit(button.closest('form'))
+      await act(async () => answer(json(401, { status: 401, detail: 'Wrong email or password' })))
+
+      expect(fetch.mock.calls.filter(([url]) => url === '/api/v1/sessions')).toHaveLength(1)
+    })
+
     it('when the password is wrong, shows the message of the backend and stays on the page', async () => {
-      stubApi(json(401, { status: 401, detail: 'Wrong email or password' }))
+      stubApi({ '/api/v1/sessions': json(401, { status: 401, detail: 'Wrong email or password' }) })
       renderAt('/login')
 
       logInWith('rita@example.test', 'wrong')
@@ -107,7 +95,7 @@ describe('App', () => {
     })
 
     it('when the account is deactivated, says so (only after the right password, HE-36)', async () => {
-      stubApi(json(401, { status: 401, detail: 'This account has been deactivated' }))
+      stubApi({ '/api/v1/sessions': json(401, { status: 401, detail: 'This account has been deactivated' }) })
       renderAt('/login')
 
       logInWith('rita@example.test', 'Secret-123')
@@ -116,7 +104,11 @@ describe('App', () => {
     })
 
     it('when Keycloak is down, says that logging in is not available right now', async () => {
-      stubApi(json(503, { status: 503, detail: 'Logging in is not available right now. Try again in a few seconds.' }))
+      stubApi({
+        '/api/v1/sessions': json(503, {
+          status: 503, detail: 'Logging in is not available right now. Try again in a few seconds.',
+        }),
+      })
       renderAt('/login')
 
       logInWith('rita@example.test', 'Secret-123')
@@ -125,15 +117,15 @@ describe('App', () => {
         .toHaveTextContent('Logging in is not available right now. Try again in a few seconds.')
     })
 
-    it('shows whether the backend can be reached', async () => {
-      stubApi(json(500, {}))
+    it('when it opens, shows whether the backend can be reached', async () => {
+      stubApi()
       renderAt('/login')
 
       expect(await screen.findByText('Backend is up')).toBeInTheDocument()
     })
 
     it('when the user is already logged in, goes to the home page of the role', () => {
-      stubApi(json(500, {}))
+      stubApi()
       loggedInAs('COURIER')
       renderAt('/login')
 
@@ -142,8 +134,8 @@ describe('App', () => {
   })
 
   describe('pages and menus', () => {
-    it.each(ROLES)('a user with role $role sees only the menu entry $page', ({ role, page }) => {
-      stubApi(json(500, {}))
+    it.each(ROLES)('when a user with role $role is logged in, the menu has only $page', ({ role, page }) => {
+      stubApi()
       loggedInAs(role)
       renderAt('/')
 
@@ -152,14 +144,14 @@ describe('App', () => {
     })
 
     it('when nobody is logged in, a page sends the user to the log-in page', () => {
-      stubApi(json(500, {}))
+      stubApi()
       renderAt('/accounts')
 
       expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument()
     })
 
     it('when a user opens the page of another role, shows the forbidden page', () => {
-      stubApi(json(500, {}))
+      stubApi()
       loggedInAs('COURIER')
       renderAt('/accounts')
 
@@ -167,26 +159,35 @@ describe('App', () => {
       expect(screen.queryByRole('heading', { name: 'Accounts' })).not.toBeInTheDocument()
     })
 
+    it('when the role is unknown, shows an empty menu and the forbidden page', () => {
+      stubApi()
+      loggedInAs('PILOT')
+      renderAt('/')
+
+      expect(menuEntries()).toEqual([])
+      expect(screen.getByRole('heading', { name: 'Forbidden' })).toBeInTheDocument()
+    })
+
     it('when the path is unknown, goes to the home page of the role', () => {
-      stubApi(json(500, {}))
+      stubApi()
       loggedInAs('ADMIN')
       renderAt('/no-such-page')
 
       expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
     })
 
-    it('shows who is logged in', () => {
-      stubApi(json(500, {}))
+    it('when a user is logged in, the header says who', () => {
+      stubApi()
       loggedInAs('ADMIN')
       renderAt('/accounts')
 
-      expect(screen.getByTestId('current-user')).toHaveTextContent('user@example.test')
+      expect(screen.getByTestId('current-user')).toHaveTextContent('Logged in as user@example.test')
     })
   })
 
   describe('leaving the session', () => {
-    it('"Log out" clears the token and goes back to the log-in page', () => {
-      stubApi(json(500, {}))
+    it('when the user clicks "Log out", clears the token and goes back to the log-in page', () => {
+      stubApi()
       loggedInAs('ADMIN')
       renderAt('/accounts')
 
@@ -197,7 +198,7 @@ describe('App', () => {
     })
 
     it('when an API call answers 401, clears the token and goes back to the log-in page', async () => {
-      stubApi(json(500, {}))
+      stubApi({ '/api/v1/users': json(401, { status: 401 }) })
       loggedInAs('ADMIN')
       renderAt('/accounts')
 
