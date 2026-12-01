@@ -1,6 +1,6 @@
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/authContext'
-import { pagesOf } from '../roles'
+import { menuOf } from '../roles'
 
 /** The frame of every page after logging in: the menu of the user's role and "Log out". */
 export default function Layout() {
@@ -12,14 +12,14 @@ export default function Layout() {
         <span className="brand">HiperEats</span>
         <nav aria-label="Main">
           <ul>
-            {pagesOf(session.role).map((page) => (
-              <li key={page.path}>
-                <NavLink to={page.path} data-testid={`menu-${page.path.slice(1)}`}>{page.title}</NavLink>
+            {menuOf(session.role).map((page) => (
+              <li key={page.id}>
+                <NavLink to={page.path} data-testid={`menu-${page.id}`}>{page.title}</NavLink>
               </li>
             ))}
           </ul>
         </nav>
-        <span className="current-user" data-testid="current-user">{session.email}</span>
+        <span className="current-user" data-testid="current-user">Logged in as {session.email}</span>
         <button type="button" onClick={logOut} data-testid="logout">Log out</button>
       </header>
       <main>

@@ -1,21 +1,41 @@
-// The pages of each role (HE-184). The menu shows only the pages of the user's role, and the first
-// one is the home page of the role. The backend still checks the role on every endpoint; this only
-// decides what the UI shows. The frontend tasks of each story (HE-179 to HE-183) fill these pages
-// and add their own.
+import PlaceholderPage from './pages/PlaceholderPage'
+
+// The pages of each role (HE-184). The menu shows only the pages of the user's role; HOME is where
+// each role lands after logging in. The backend still checks the role on every endpoint: this only
+// decides what the UI shows. Each frontend task (HE-179 to HE-183) replaces the component of its
+// page, or adds a page here with its roles; a page with inMenu: false (for example the details of
+// one scooter) is reachable but not listed in the menu.
 
 export const PAGES = [
-  { path: '/accounts', title: 'Accounts', roles: ['ADMIN'] },
-  { path: '/scooters', title: 'Scooters', roles: ['OPERATOR'] },
-  { path: '/available-scooters', title: 'Available scooters', roles: ['COURIER'] },
-  { path: '/tickets', title: 'Tickets', roles: ['TECHNICIAN'] },
-  { path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER'] },
+  { id: 'accounts', path: '/accounts', title: 'Accounts', roles: ['ADMIN'], component: PlaceholderPage },
+  { id: 'scooters', path: '/scooters', title: 'Scooters', roles: ['OPERATOR'], component: PlaceholderPage },
+  {
+    id: 'available-scooters', path: '/available-scooters', title: 'Available scooters', roles: ['COURIER'],
+    component: PlaceholderPage,
+  },
+  { id: 'tickets', path: '/tickets', title: 'Tickets', roles: ['TECHNICIAN'], component: PlaceholderPage },
+  { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER'], component: PlaceholderPage },
 ]
 
-export function pagesOf(role) {
-  return PAGES.filter((page) => page.roles.includes(role))
+export const HOME = {
+  ADMIN: '/accounts',
+  OPERATOR: '/scooters',
+  COURIER: '/available-scooters',
+  TECHNICIAN: '/tickets',
+  CHAIN_MANAGER: '/reports',
 }
 
-/** The page a user lands on after logging in. */
+/** The pages the role can open. */
+export function pagesOf(role, pages = PAGES) {
+  return pages.filter((page) => page.roles.includes(role))
+}
+
+/** The pages of the role listed in the menu. */
+export function menuOf(role, pages = PAGES) {
+  return pagesOf(role, pages).filter((page) => page.inMenu !== false)
+}
+
+/** The page a user lands on after logging in; the forbidden page for a role with no pages. */
 export function homeOf(role) {
-  return pagesOf(role)[0]?.path ?? '/forbidden'
+  return Object.hasOwn(HOME, role) ? HOME[role] : '/forbidden'
 }

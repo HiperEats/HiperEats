@@ -22,6 +22,9 @@ export default function LoginPage() {
 
   async function submit(event) {
     event.preventDefault()
+    if (busy) {
+      return
+    }
     if (!email.trim() || !password) {
       setError('Enter your email and password.')
       return

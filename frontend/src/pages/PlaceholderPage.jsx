@@ -3,7 +3,7 @@ export default function PlaceholderPage({ title }) {
   return (
     <section>
       <h2>{title}</h2>
-      <p>Coming in this iteration.</p>
+      <p>This page is not available yet.</p>
     </section>
   )
 }

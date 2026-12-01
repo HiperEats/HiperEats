@@ -6,7 +6,6 @@ import Layout from './components/Layout'
 import RequireRole from './components/RequireRole'
 import ForbiddenPage from './pages/ForbiddenPage'
 import LoginPage from './pages/LoginPage'
-import PlaceholderPage from './pages/PlaceholderPage'
 import { homeOf, PAGES } from './roles'
 
 /** "/" and unknown paths: the home page of the user's role. */
@@ -22,9 +21,8 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route element={<RequireRole><Layout /></RequireRole>}>
-          {PAGES.map((page) => (
-            <Route key={page.path} path={page.path}
-                   element={<RequireRole roles={page.roles}><PlaceholderPage title={page.title} /></RequireRole>} />
+          {PAGES.map(({ id, path, title, roles, component: Page }) => (
+            <Route key={id} path={path} element={<RequireRole roles={roles}><Page title={title} /></RequireRole>} />
           ))}
           <Route path="/forbidden" element={<ForbiddenPage />} />
           <Route path="*" element={<Home />} />

@@ -12,7 +12,7 @@ export default function BackendStatus() {
 
   useEffect(() => {
     fetch('/api/status')
-      .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))))
       .then((body) => setStatus(body.status === 'UP' ? 'up' : 'down'))
       .catch(() => setStatus('down'))
   }, [])

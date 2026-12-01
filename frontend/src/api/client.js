@@ -14,21 +14,47 @@ export function setUnauthorizedHandler(handler) {
 }
 
 /**
- * fetch with the access token of the session. A 401 means the token is no longer accepted
- * (expired, or the account was deactivated): the session is cleared and the handler called.
+ * fetch with the access token of the session, sent only to the API (/api/...), never to another
+ * site. A 401 means the token is no longer accepted (expired, or the account was deactivated): the
+ * session is cleared and the handler called, unless another log-in replaced the token meanwhile.
  */
 export async function apiFetch(path, options = {}) {
   const headers = new Headers(options.headers)
-  const session = loadSession()
-  if (session) {
-    headers.set('Authorization', `Bearer ${session.accessToken}`)
+  const token = path.startsWith('/api/') ? loadSession()?.accessToken : undefined
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`)
   }
   const response = await fetch(path, { ...options, headers })
-  if (response.status === 401) {
+  if (response.status === 401 && loadSession()?.accessToken === token) {
     clearSession()
     onUnauthorized()
   }
   return response
+}
+
+/** Sends a body as JSON, with the token, for example PATCH /api/v1/users/7 with {active: false}. */
+export function sendJson(path, method, body) {
+  return apiFetch(path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+/**
+ * The message to show for an error answer: the detail of the backend's ProblemDetail (which names
+ * the business rule, when one applies), or the fallback when there is none.
+ */
+export async function problemMessage(response, fallback) {
+  try {
+    const problem = await response.json()
+    if (problem?.detail) {
+      return problem.detail
+    }
+  } catch {
+    // no readable body: use the fallback
+  }
+  return fallback
 }
 
 /**
@@ -47,23 +73,10 @@ export async function logIn(email, password) {
     throw new Error(UNAVAILABLE)
   }
   if (!response.ok) {
-    throw new Error(await messageOf(response))
+    throw new Error(await problemMessage(response, response.status === 401 ? WRONG_CREDENTIALS : UNAVAILABLE))
   }
   const body = await response.json()
   const session = { accessToken: body.accessToken, expiresAt: body.expiresAt, email: body.email, role: body.role }
   saveSession(session)
   return session
-}
-
-/** The detail of the backend's ProblemDetail, or a general message when there is none. */
-async function messageOf(response) {
-  try {
-    const problem = await response.json()
-    if (problem?.detail) {
-      return problem.detail
-    }
-  } catch {
-    // no readable body: fall back to the general message below
-  }
-  return response.status === 401 ? WRONG_CREDENTIALS : UNAVAILABLE
 }
