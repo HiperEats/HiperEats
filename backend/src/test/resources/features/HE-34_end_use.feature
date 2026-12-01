@@ -21,15 +21,17 @@ Feature: End use
     And scooter "AV-01" is still in use
 
   @BR12
-  Scenario Outline: The scooter must be locked within the parking area of its store
-    Given scooter "AV-01" reports that it is locked <distance> m from store "Aveiro" with battery 60 %
+  Scenario: A scooter locked at the edge of the parking area of its store ends the use
+    Given scooter "AV-01" reports that it is locked 50 m from store "Aveiro" with battery 60 %
     When the courier ends the use
-    Then the use <result>
+    Then the use ends
 
-    Examples:
-      | distance | result      |
-      | 50       | ends        |
-      | 51       | is refused  |
+  @BR12
+  Scenario: A scooter locked just outside the parking area of its store cannot end the use
+    Given scooter "AV-01" reports that it is locked 51 m from store "Aveiro" with battery 60 %
+    When the courier ends the use
+    Then the end of the use is refused
+    And scooter "AV-01" is still in use
 
   @BR12
   Scenario: A use cannot end while the scooter is unlocked

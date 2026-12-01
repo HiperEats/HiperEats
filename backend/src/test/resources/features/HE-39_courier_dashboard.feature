@@ -17,6 +17,7 @@ Feature: Courier dashboard
     Then the dashboard lists the uses of "AV-03", "AV-02" and "AV-01" in this order
     And the dashboard does not list the use of "AV-04"
 
+  @BR7 @BR10
   Scenario: Each use shows its duration, distance and overtime charged to the chain
     Given the courier has a past use of 40 min and 12.5 km that ended 16 minutes after the end of their shift
     When the courier opens the dashboard

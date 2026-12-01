@@ -30,15 +30,18 @@ Feature: Reserve scooter
   @BR1
   Scenario Outline: The battery must cover the round trip plus a 20 % margin
     Given the time is 19:00
-    And store "Aveiro" has an available long-range scooter "AV-08" with an estimated range of <range> km
-    When the courier reserves "AV-08" for a delivery 3 km away
+    And store "Aveiro" has an available long-range scooter "AV-08" with battery <battery> %
+    When the courier reserves "AV-08" for a delivery <distance> km away
     Then the reservation <result>
 
-    # Required range = 2 x 3 km x 1.2 = 7.2 km.
+    # Long range is 50 km at full battery (1 % = 0.5 km); the required range is 2 x distance x 1.2:
+    # 7.2 km for 3 km (15 % gives 7.5 km, 14 % gives 7.0 km) and exactly 6.0 km for 2.5 km (12 %).
     Examples:
-      | range | result                                       |
-      | 7.2   | is accepted                                  |
-      | 7.1   | is refused because the battery is not enough |
+      | distance | battery | result                                       |
+      | 3        | 15      | is accepted                                  |
+      | 3        | 14      | is refused because the battery is not enough |
+      | 2.5      | 12      | is accepted                                  |
+      | 2.5      | 11      | is refused because the battery is not enough |
 
   @BR2
   Scenario Outline: The delivery address must be within the delivery radius of the store
@@ -75,15 +78,21 @@ Feature: Reserve scooter
       | time  | result                                     |
       | 17:59 | is refused because it is outside the shift |
       | 18:00 | is accepted                                |
+      | 21:59 | is accepted                                |
       | 22:00 | is refused because it is outside the shift |
 
   @BR4
-  Scenario: A courier with another active booking cannot reserve
+  Scenario Outline: A courier with another active booking cannot reserve
     Given the time is 19:00
-    And the courier already has an active use of another scooter
+    And the courier already has an active <booking> of another scooter
     When the courier reserves "AV-01" for a delivery 1 km away
     Then the reservation is refused because the courier already has an active booking
     And scooter "AV-01" is still available
+
+    Examples:
+      | booking     |
+      | use         |
+      | reservation |
 
   Scenario: A scooter that is not available cannot be reserved
     Given the time is 19:00
@@ -94,9 +103,21 @@ Feature: Reserve scooter
   Scenario: Two couriers reserve the same scooter at the same time
     Given the time is 19:00
     And another courier of store "Aveiro" is on shift
-    When both couriers reserve "AV-01" at the same time
+    When both couriers reserve "AV-01" for a delivery 1 km away at the same time
     Then exactly one reservation is accepted
     And the other courier is told that the scooter is not available
+
+  @BR6
+  Scenario: A courier cannot reserve a scooter of another store
+    Given the time is 19:00
+    And store "Ílhavo" has an available standard scooter "IL-01" with battery 80 %
+    When the courier reserves "IL-01" for a delivery 1 km away
+    Then the reservation is refused because the scooter belongs to another store
+
+  Scenario: An unknown scooter cannot be reserved
+    Given the time is 19:00
+    When the courier reserves "XX-99" for a delivery 1 km away
+    Then the reservation is refused because the scooter does not exist
 
   Scenario: Only a courier can reserve a scooter
     Given a user logged in with the role operator
