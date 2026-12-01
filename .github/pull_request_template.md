@@ -11,6 +11,7 @@ HE-<n>: <story title>
 - [ ] Unit tests
 - [ ] Integration tests
 - [ ] Acceptance tests (Gherkin)
+- [ ] Component tests (frontend)
 - [ ] Manual check (describe below)
 
 ## AI use
@@ -28,5 +29,6 @@ HE-<n>: <story title>
 - [ ] Branch and title carry the story key
 - [ ] Acceptance criteria of the story are met
 - [ ] Business rules tested, including boundary values
+- [ ] User-facing flow: its page comes in this pull request, works against the API and has component tests (or the story has no user-facing flow)
 - [ ] CI and quality gate pass
 - [ ] No secrets, credentials or personal data

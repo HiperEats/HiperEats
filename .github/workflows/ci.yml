@@ -1,8 +1,8 @@
 name: CI
 
 # Build and test every part of the project on every pull request and on every push to dev and
-# main, and analyse the backend with SonarCloud on the same events. Feature branches run CI in
-# their pull request only, so each commit of a pull request runs once.
+# main, and analyse the backend, the simulator and the frontend with SonarCloud on the same events.
+# Feature branches run CI in their pull request only, so each commit of a pull request runs once.
 on:
   push:
     branches: [dev, main]
@@ -105,6 +105,21 @@ jobs:
       - name: Build and test
         run: ./mvnw -B -ntp verify
 
+      # As in the backend job: compiled classes, test results and JaCoCo coverage for SonarCloud.
+      - name: Upload build for SonarCloud
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: simulator-sonar
+          path: |
+            simulator/target/classes/
+            simulator/target/test-classes/
+            simulator/target/surefire-reports/
+            simulator/target/failsafe-reports/
+            simulator/target/site/jacoco/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v7
@@ -137,8 +152,18 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Unit tests
-        run: npm test
+      # Vitest with coverage: coverage/lcov.info, with paths from the repository root.
+      - name: Unit tests and coverage
+        run: npm run coverage
+
+      - name: Upload coverage for SonarCloud
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-sonar
+          path: frontend/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Build
         run: npm run build
@@ -147,10 +172,15 @@ jobs:
   # that name: the push run of a merge to dev or main must never report a result under the required
   # name. A feature branch is analysed once, in its pull request. dev and main are analysed on push
   # because SonarCloud compares each pull request with the last analysis of its target branch.
+  # One SonarCloud project and one analysis cover the backend, the simulator and the frontend
+  # (HE-187): the SonarScanner runs from the repository root with sonar-project.properties, on the
+  # classes, test results and coverage that the three build jobs uploaded. (A second analysis of
+  # the same project and pull request would replace the first, and the Maven scanner of the
+  # backend only sees files under backend/.)
   quality-gate:
     name: ${{ github.event_name == 'pull_request' && 'Quality gate (SonarCloud)' || 'SonarCloud analysis of the branch' }}
-    needs: backend
-    # !cancelled(): without it a failing backend job skips this job, and a skipped job counts as
+    needs: [backend, simulator, frontend]
+    # !cancelled(): without it a failing build job skips this job, and a skipped job counts as
     # passed on a required check. The first step fails it instead.
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-latest
@@ -160,10 +190,10 @@ jobs:
       # would fail for good on a required check; the push to dev analyses them after the merge.
       HAS_SECRETS: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
-      - name: Fail when the backend job did not pass
-        if: needs.backend.result != 'success'
+      - name: Fail when a build job did not pass
+        if: needs.backend.result != 'success' || needs.simulator.result != 'success' || needs.frontend.result != 'success'
         run: |
-          echo "::error::The backend job did not pass (${{ needs.backend.result }}), so there is no build to analyse."
+          echo "::error::A build job did not pass (backend: ${{ needs.backend.result }}, simulator: ${{ needs.simulator.result }}, frontend: ${{ needs.frontend.result }}), so there is no complete build to analyse."
           exit 1
 
       - name: Explain the skipped analysis
@@ -176,6 +206,8 @@ jobs:
           # SonarCloud needs the history to find the new code.
           fetch-depth: 0
 
+      # Java 21 for the Maven step below and for the Java analysis (sonar.java.jdkHome). Same cache
+      # key as the dependency job, which resolves the dependencies of both Maven projects.
       - name: Set up Java 21
         if: env.HAS_SECRETS == 'true'
         uses: actions/setup-java@v6
@@ -183,7 +215,9 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-          cache-dependency-path: backend/pom.xml
+          cache-dependency-path: |
+            backend/pom.xml
+            simulator/pom.xml
 
       - name: Download the backend build
         if: env.HAS_SECRETS == 'true'
@@ -192,7 +226,34 @@ jobs:
           name: backend-sonar
           path: backend/target
 
-      # The analyzers SonarCloud downloads; the Maven cache of the backend job does not keep them.
+      - name: Download the simulator build
+        if: env.HAS_SECRETS == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: simulator-sonar
+          path: simulator/target
+
+      - name: Download the frontend coverage
+        if: env.HAS_SECRETS == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: frontend-sonar
+          path: frontend/coverage
+
+      # The Java analysis needs the dependencies of the backend and the simulator
+      # (sonar.java.libraries): copied into target/sonar-libraries. The plugin is named by
+      # groupId:artifactId (version from the Spring Boot parent), not by the prefix "dependency:":
+      # resolving a prefix downloads the plugin-group metadata from Maven Central, which answers
+      # HTTP 429 under load and fails with "No plugin found for prefix".
+      - name: Copy the Maven dependencies for the analysis
+        if: env.HAS_SECRETS == 'true'
+        run: |
+          for part in backend simulator; do
+            (cd "$part" && ./mvnw -B -ntp -q org.apache.maven.plugins:maven-dependency-plugin:copy-dependencies \
+              -DoutputDirectory=target/sonar-libraries)
+          done
+
+      # The analyzers SonarCloud downloads; the Maven cache does not keep them.
       - name: Cache the SonarCloud analyzers
         if: env.HAS_SECRETS == 'true'
         uses: actions/cache@v6
@@ -201,20 +262,25 @@ jobs:
           key: ${{ runner.os }}-sonar
           restore-keys: ${{ runner.os }}-sonar
 
-      # In a pull request, waits for the quality gate (up to 5 minutes) and fails when it fails.
-      # Not on dev and main: the gate of a branch is not computed in its first analysis.
-      # The plugin is named by groupId:artifactId (version from pluginManagement in pom.xml), not by
-      # the prefix "sonar:": resolving a prefix downloads the plugin-group metadata from Maven
-      # Central, which answers HTTP 429 under load and fails with "No plugin found for prefix".
-      - name: SonarCloud analysis and quality gate
+      - name: Check the SonarCloud token
         if: env.HAS_SECRETS == 'true'
-        working-directory: backend
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: |
-          : "${SONAR_TOKEN:?The SONAR_TOKEN secret is missing}"
-          ./mvnw -B -ntp org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+        run: ': "${SONAR_TOKEN:?The SONAR_TOKEN secret is missing}"'
+
+      # In a pull request, waits for the quality gate (up to 5 minutes) and fails when it fails.
+      # Not on dev and main: the gate of a branch is not computed in its first analysis.
+      # The action is pinned to a full commit SHA, as trivy-action below (third-party action);
+      # Dependabot updates it.
+      - name: SonarCloud analysis and quality gate
+        if: env.HAS_SECRETS == 'true'
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
             -Dsonar.qualitygate.wait=${{ github.event_name == 'pull_request' }}
+            -Dsonar.java.jdkHome=${{ env.JAVA_HOME }}
 
   dependencies:
     name: Dependencies (vulnerability scan)
