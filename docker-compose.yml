@@ -1,5 +1,5 @@
-# HiperEats: web UI, backend, PostgreSQL and MQTT broker.
-# First time: cp .env.example .env   (then set your own password in .env)
+# HiperEats: web UI, backend, PostgreSQL, Keycloak and MQTT broker.
+# First time: cp .env.example .env   (then set your own passwords and secret in .env)
 # Start with: docker compose up --build   then open http://localhost:3000
 services:
   db:
@@ -29,14 +29,18 @@ services:
       DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-hipereats}
       DB_USER: ${POSTGRES_USER:-hipereats}
       DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
-      # Signs the access tokens of logged-in users (HE-28).
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}
+      # Keycloak checks the passwords and signs the access tokens (HE-195). The backend reaches it
+      # at this address, which is also the issuer of the tokens it accepts.
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?Set KEYCLOAK_CLIENT_SECRET in .env (see .env.example)}
       # Telemetry adapter (HE-51): broker that carries the scooters' telemetry.
       HIPEREATS_TELEMETRY_BROKERURL: tcp://mosquitto:1883
     ports:
       - "8080:8080"
     depends_on:
       db:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
       mosquitto:
         condition: service_started
@@ -54,6 +58,34 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+
+  # Keycloak (HE-195): knows who each user is (email and password) and issues the access tokens.
+  # What each user can do (role, store, active account) stays in the backend's database.
+  # The realm "hipereats" is imported from infra/keycloak the first time Keycloak starts.
+  # Admin console: http://localhost:8081 (this machine only), user admin, password from .env.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env (see .env.example)}
+      # Read by the realm file: the secret of the backend's client.
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?Set KEYCLOAK_CLIENT_SECRET in .env (see .env.example)}
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      # The whole data folder, so the volume keeps the owner the image gives it; the realm file is
+      # mounted inside it, read-only.
+      - keycloak-data:/opt/keycloak/data
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
+    healthcheck:
+      # The image has no curl: ask the management port with bash.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/9000 && printf \"GET /health/ready HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
 
   # Fleet simulator (HE-50): publishes the telemetry of 30 scooters and answers unlock commands.
   # Parameters (Product Specification 4.3) can be overridden here, e.g. SIMULATOR_TELEMETRYINTERVAL: 1s
@@ -76,3 +108,5 @@ services:
 volumes:
   # PostgreSQL data survives "docker compose down"; "docker compose down -v" erases it.
   db-data:
+  # Keycloak's users (identities and passwords) survive "docker compose down" the same way.
+  keycloak-data:
