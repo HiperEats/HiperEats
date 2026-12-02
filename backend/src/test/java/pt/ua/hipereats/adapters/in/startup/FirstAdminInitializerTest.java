@@ -12,8 +12,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import pt.ua.hipereats.application.EmailAlreadyUsedException;
 import pt.ua.hipereats.application.IdentityProviderUnavailableException;
 import pt.ua.hipereats.application.port.in.FirstAdminUseCase;
+import pt.ua.hipereats.domain.account.InvalidAccountException;
 
 /** The first admin of a new installation, from FIRST_ADMIN_EMAIL and FIRST_ADMIN_PASSWORD (HE-35). */
 class FirstAdminInitializerTest {
@@ -66,5 +68,20 @@ class FirstAdminInitializerTest {
         String text = new FirstAdminProperties("admin@example.test", "First-admin-1").toString();
 
         org.assertj.core.api.Assertions.assertThat(text).contains("admin@example.test").doesNotContain("First-admin-1");
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.MethodSource("badConfigurations")
+    @Requirement("HE-35")
+    void whenTheFirstAdminConfigurationIsWrong_thenTheBackendStillStarts(RuntimeException refusal) {
+        given(firstAdmin.createFirstAdminIfNone(anyString(), anyString())).willThrow(refusal);
+
+        assertThatNoException().isThrownBy(() -> startWith("admin", "First-admin-1"));
+    }
+
+    static java.util.stream.Stream<RuntimeException> badConfigurations() {
+        return java.util.stream.Stream.of(
+                new InvalidAccountException("Not an email address: admin"),
+                new EmailAlreadyUsedException("admin@example.test"));
     }
 }

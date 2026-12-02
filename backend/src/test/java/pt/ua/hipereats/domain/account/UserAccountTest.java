@@ -157,4 +157,14 @@ class UserAccountTest {
         assertThat(again.name()).isEqualTo("Rita Silva");
         assertThat(again.storeId()).isEqualTo(3L);
     }
+
+    @Test
+    @Requirement("HE-35")
+    void whenTheEmailHas254Characters_thenItIsAcceptedAnd255AreRefused() {
+        String local254 = "r".repeat(254 - "@example.test".length());
+
+        assertThat(UserAccount.newAccount(local254 + "@example.test", "Rita", Role.COURIER, 3L).email()).hasSize(254);
+        assertThatThrownBy(() -> UserAccount.newAccount("r" + local254 + "@example.test", "Rita", Role.COURIER, 3L))
+                .isInstanceOf(InvalidAccountException.class);
+    }
 }

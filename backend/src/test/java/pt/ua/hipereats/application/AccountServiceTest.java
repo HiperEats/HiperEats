@@ -96,6 +96,8 @@ class AccountServiceTest {
     private static class FakeIdentityProvider implements IdentityProvider {
         final Map<String, String> passwords = new HashMap<>();
         boolean down;
+        /** Creates the identity but its answer is lost, as after a read timeout. */
+        boolean answerLost;
 
         @Override
         public IssuedToken authenticate(String email, String password) {
@@ -120,6 +122,14 @@ class AccountServiceTest {
                 throw new PasswordRejectedException("invalidPasswordMinLengthMessage");
             }
             passwords.put(email, password);
+            if (answerLost) {
+                throw new IdentityProviderUnavailableException("Keycloak did not answer");
+            }
+        }
+
+        @Override
+        public void remove(String email) {
+            passwords.remove(email);
         }
     }
 
@@ -434,5 +444,21 @@ class AccountServiceTest {
 
         assertThat(created).isTrue();
         assertThat(service.logIn("admin@example.test", "Older-password-1").role()).isEqualTo(Role.ADMIN);
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenTheIdentityIsCreatedButTheAnswerIsLost_thenItIsRemovedAndTheEmailCanBeCreatedAgain() {
+        identities.answerLost = true;
+
+        assertThatThrownBy(() -> service.createAccount(newAccount("rita@example.test", Role.COURIER, AVEIRO, "Secret-123")))
+                .isInstanceOf(IdentityProviderUnavailableException.class);
+        assertThat(identities.passwords).isEmpty();
+
+        // The transaction rolls the account back (AccountCreationIT); this fake repository does not.
+        accounts.accounts.clear();
+        identities.answerLost = false;
+        assertThat(service.createAccount(newAccount("rita@example.test", Role.COURIER, AVEIRO, "Secret-123")).id())
+                .isNotNull();
     }
 }
