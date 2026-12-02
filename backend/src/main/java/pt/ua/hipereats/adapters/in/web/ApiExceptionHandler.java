@@ -1,5 +1,6 @@
 package pt.ua.hipereats.adapters.in.web;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -44,10 +45,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
      * client can try again in a few seconds.
      */
     @ExceptionHandler(IdentityProviderUnavailableException.class)
-    ProblemDetail identityProviderUnavailable(IdentityProviderUnavailableException exception) {
+    ProblemDetail identityProviderUnavailable(IdentityProviderUnavailableException exception,
+                                              HttpServletRequest request) {
         logger.error("Identity provider unavailable", exception);
+        String what = request.getRequestURI().startsWith("/api/v1/users")
+                ? "Accounts cannot be created" : "Logging in is not available";
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
-                "Logging in is not available right now. Try again in a few seconds.");
+                what + " right now. Try again in a few seconds.");
     }
 
     /** The email is the login name, so two accounts cannot share it (HE-35). */

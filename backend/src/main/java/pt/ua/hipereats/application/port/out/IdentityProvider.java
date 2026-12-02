@@ -25,8 +25,21 @@ public interface IdentityProvider {
      *
      * @throws pt.ua.hipereats.application.EmailAlreadyUsedException when an identity already has
      *         this email
+     * @throws pt.ua.hipereats.application.PasswordRejectedException when the password does not meet
+     *         the password policy
+     * @throws pt.ua.hipereats.domain.account.InvalidAccountException when the identity provider
+     *         refuses the data for another reason, for example an email it does not accept
      * @throws pt.ua.hipereats.application.IdentityProviderUnavailableException when the identity
      *         provider cannot be reached
      */
     void register(String email, String password);
+
+    /**
+     * Deletes the identity with this email, if there is one (HE-35). Used to undo a registration
+     * whose answer was lost, so that no identity is left without its account on the platform.
+     *
+     * @throws pt.ua.hipereats.application.IdentityProviderUnavailableException when the identity
+     *         provider cannot be reached
+     */
+    void remove(String email);
 }

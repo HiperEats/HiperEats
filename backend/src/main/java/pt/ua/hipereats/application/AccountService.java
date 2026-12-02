@@ -113,7 +113,13 @@ public class AccountService implements LogInUseCase, ListAccountsQuery, ChangeAc
     /**
      * The account is saved first and its identity created after, in the same transaction: when the
      * identity provider refuses the identity or cannot be reached, the account is rolled back, so no
-     * account is left on the platform without its identity.
+     * account is left on the platform without its identity. When the answer of the identity provider
+     * is lost (a timeout), the identity may exist all the same: it is removed, so the email can be
+     * created again and no identity is left without its account.
+     *
+     * <p>The transaction, with the lock on the new email, stays open during the calls to the identity
+     * provider (at most a few seconds, see KeycloakHttp). Creating accounts is rare and done by an
+     * admin, so this is accepted to keep "both or neither" simple.
      */
     @Override
     @Transactional
@@ -129,8 +135,22 @@ public class AccountService implements LogInUseCase, ListAccountsQuery, ChangeAc
             throw new EmailAlreadyUsedException(account.email());
         }
         UserAccount saved = accounts.save(account);
-        identityProvider.register(saved.email(), request.password());
+        try {
+            identityProvider.register(saved.email(), request.password());
+        } catch (IdentityProviderUnavailableException e) {
+            removeIdentityIfCreated(saved.email(), e);
+            throw e;
+        }
         return saved;
+    }
+
+    private void removeIdentityIfCreated(String email, IdentityProviderUnavailableException failure) {
+        try {
+            identityProvider.remove(email);
+        } catch (RuntimeException e) {
+            failure.addSuppressed(e);
+            LOG.error("The identity of {} may be left in the identity provider without its account", email, e);
+        }
     }
 
     /**
