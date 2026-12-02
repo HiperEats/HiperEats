@@ -18,6 +18,7 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import pt.ua.hipereats.application.port.in.NewAccount;
 import pt.ua.hipereats.application.port.in.Session;
+import pt.ua.hipereats.application.port.in.StoreSummary;
 import pt.ua.hipereats.application.port.out.IdentityProvider;
 import pt.ua.hipereats.application.port.out.IssuedToken;
 import pt.ua.hipereats.application.port.out.StoreRepository;
@@ -86,6 +87,11 @@ class AccountServiceTest {
         @Override
         public boolean exists(long storeId) {
             return storeId == AVEIRO;
+        }
+
+        @Override
+        public List<StoreSummary> listAll() {
+            return List.of(new StoreSummary(AVEIRO, "Aveiro"));
         }
     }
 

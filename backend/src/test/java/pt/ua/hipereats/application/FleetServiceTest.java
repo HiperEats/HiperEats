@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.OptimisticLockingFailureException;
 import pt.ua.hipereats.application.port.in.RegisterScooterCommand;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
+import pt.ua.hipereats.application.port.in.StoreSummary;
 import pt.ua.hipereats.application.port.out.StoreRepository;
 import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
@@ -38,6 +39,11 @@ class FleetServiceTest {
         @Override
         public boolean exists(long storeId) {
             return stores.containsKey(storeId);
+        }
+
+        @Override
+        public List<StoreSummary> listAll() {
+            return stores.values().stream().map(s -> new StoreSummary(s.id(), "Store " + s.id())).toList();
         }
     }
 
@@ -231,5 +237,13 @@ class FleetServiceTest {
     void whenScooterToRetireDoesNotExist_thenNotFound() {
         assertThatThrownBy(() -> service.retire("XX-99"))
                 .isInstanceOf(ScooterNotFoundException.class);
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenTheStoresAreListed_thenTheyComeFromTheRepository() {
+        stores.stores.put(1L, new Store(1L, 10, 0));
+
+        assertThat(service.listStores()).containsExactly(new StoreSummary(1L, "Store 1"));
     }
 }
