@@ -45,7 +45,7 @@ export default function AccountsPage({ title }) {
         }
       }
     }
-    load()
+    void load()
     return () => {
       current = false
     }
