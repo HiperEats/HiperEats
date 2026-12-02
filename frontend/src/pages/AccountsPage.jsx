@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiFetch, problemMessage, sendJson } from '../api/client'
+import CreateAccountForm from './CreateAccountForm'
 
 const LOAD_FAILED = 'The accounts could not be loaded. Try again.'
 const CHANGE_FAILED = 'The account could not be changed. Try again.'
@@ -13,7 +14,8 @@ const ROLE_NAMES = {
 }
 
 /**
- * The accounts of the platform, for the admin (HE-182, API of HE-36): each one with its email, role
+ * The accounts of the platform, for the admin (HE-182, API of HE-36), with the form to create one
+ * (HE-267): each account with its email, role
  * and status, and a button to deactivate or activate it after a confirmation. The rules (not your
  * own account, not the last active admin) are checked by the backend; the page shows its refusal.
  */
@@ -45,7 +47,7 @@ export default function AccountsPage({ title }) {
         }
       }
     }
-    load()
+    void load()
     return () => {
       current = false
     }
@@ -73,6 +75,7 @@ export default function AccountsPage({ title }) {
   return (
     <section>
       <h2>{title}</h2>
+      <CreateAccountForm onCreated={(account) => setAccounts((list) => [...(list ?? []), account])} />
       {error && <p role="alert" className="error" data-testid="accounts-error">{error}</p>}
       {accounts === null && !error && <p>Loading the accounts…</p>}
       {accounts !== null && (

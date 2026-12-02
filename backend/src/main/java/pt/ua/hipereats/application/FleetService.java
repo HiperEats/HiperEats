@@ -1,11 +1,14 @@
 package pt.ua.hipereats.application;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.hipereats.application.port.in.ChangeScooterStateUseCase;
 import pt.ua.hipereats.application.port.in.RegisterScooterCommand;
+import pt.ua.hipereats.application.port.in.StoreQuery;
+import pt.ua.hipereats.application.port.in.StoreSummary;
 import pt.ua.hipereats.application.port.in.RegisterScooterUseCase;
 import pt.ua.hipereats.application.port.in.RetireScooterUseCase;
 import pt.ua.hipereats.application.port.in.ScooterQuery;
@@ -19,7 +22,7 @@ import pt.ua.hipereats.domain.fleet.StoreNotFoundException;
 /** Fleet management use cases. */
 @Service
 public class FleetService
-        implements RegisterScooterUseCase, ChangeScooterStateUseCase, RetireScooterUseCase,
+        implements StoreQuery, RegisterScooterUseCase, ChangeScooterStateUseCase, RetireScooterUseCase,
         ScooterQuery {
 
     private final StoreRepository stores;
@@ -78,5 +81,10 @@ public class FleetService
         Scooter changed = change.apply(scooter);
         scooters.update(changed, scooter.state());
         return changed;
+    }
+
+    @Override
+    public List<StoreSummary> listStores() {
+        return stores.listAll();
     }
 }

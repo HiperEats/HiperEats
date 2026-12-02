@@ -1,11 +1,13 @@
 package pt.ua.hipereats.adapters.out.persistence;
 
+import java.util.List;
 import java.util.Optional;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
+import pt.ua.hipereats.application.port.in.StoreSummary;
 import pt.ua.hipereats.application.port.out.StoreRepository;
 import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.fleet.ScooterCodeAlreadyUsedException;
@@ -42,6 +44,13 @@ class FleetPersistenceAdapter implements StoreRepository, ScooterRepository {
     @Override
     public boolean exists(long storeId) {
         return stores.existsById(storeId);
+    }
+
+    @Override
+    public List<StoreSummary> listAll() {
+        return stores.findAllByOrderByName().stream()
+                .map(store -> new StoreSummary(store.getId(), store.getName()))
+                .toList();
     }
 
     @Override
