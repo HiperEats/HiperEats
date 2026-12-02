@@ -13,17 +13,26 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
+import pt.ua.hipereats.application.port.in.NewAccount;
 import pt.ua.hipereats.application.port.in.Session;
 import pt.ua.hipereats.application.port.out.IdentityProvider;
 import pt.ua.hipereats.application.port.out.IssuedToken;
+import pt.ua.hipereats.application.port.out.StoreRepository;
 import pt.ua.hipereats.application.port.out.UserAccountRepository;
+import pt.ua.hipereats.domain.account.InvalidAccountException;
 import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.account.UserAccount;
+import pt.ua.hipereats.domain.fleet.Store;
+import pt.ua.hipereats.domain.fleet.StoreNotFoundException;
 
 class AccountServiceTest {
 
     private static final Instant EXPIRES_AT = Instant.parse("2026-11-26T18:00:00Z");
     private static final Instant NOW = Instant.parse("2026-11-26T10:00:00Z");
+    private static final long AVEIRO = 1L;
 
     /** Fake of the repository port, in memory. */
     private static class FakeAccounts implements UserAccountRepository {
@@ -45,8 +54,8 @@ class AccountServiceTest {
                 accounts.replaceAll(a -> a.id().equals(account.id()) ? account : a);
                 return account;
             }
-            UserAccount saved = new UserAccount((long) accounts.size() + 1, account.email(),
-                    account.role(), account.active(), account.deactivatedAt());
+            UserAccount saved = new UserAccount((long) accounts.size() + 1, account.email(), account.name(),
+                    account.role(), account.storeId(), account.active(), account.deactivatedAt());
             accounts.add(saved);
             return saved;
         }
@@ -59,6 +68,24 @@ class AccountServiceTest {
         @Override
         public List<UserAccount> findAll() {
             return List.copyOf(accounts);
+        }
+
+        @Override
+        public boolean anyAdmin() {
+            return accounts.stream().anyMatch(a -> a.role() == Role.ADMIN);
+        }
+    }
+
+    /** Fake of the store port: only the store 1 (Aveiro) exists. */
+    private static class FakeStores implements StoreRepository {
+        @Override
+        public Optional<Store> findAndLock(long storeId) {
+            throw new UnsupportedOperationException("not used by the accounts");
+        }
+
+        @Override
+        public boolean exists(long storeId) {
+            return storeId == AVEIRO;
         }
     }
 
@@ -83,13 +110,27 @@ class AccountServiceTest {
 
         @Override
         public void register(String email, String password) {
+            if (down) {
+                throw new IdentityProviderUnavailableException("Keycloak could not be reached");
+            }
+            if (passwords.containsKey(email)) {
+                throw new EmailAlreadyUsedException(email);
+            }
+            if (password.length() < 8) {
+                throw new PasswordRejectedException("invalidPasswordMinLengthMessage");
+            }
             passwords.put(email, password);
         }
     }
 
     private final FakeAccounts accounts = new FakeAccounts();
     private final FakeIdentityProvider identities = new FakeIdentityProvider();
-    private final AccountService service = new AccountService(accounts, identities, Clock.fixed(NOW, ZoneOffset.UTC));
+    private final AccountService service =
+            new AccountService(accounts, identities, new FakeStores(), Clock.fixed(NOW, ZoneOffset.UTC));
+
+    private static NewAccount newAccount(String email, Role role, Long storeId, String password) {
+        return new NewAccount(email, "New user", role, storeId, password);
+    }
 
     /** An account on the platform and its identity, with this password, in the identity provider. */
     private UserAccount givenAccount(String email, String password, Role role) {
@@ -303,5 +344,95 @@ class AccountServiceTest {
 
         assertThat(service.listAccounts()).extracting(UserAccount::email)
                 .containsExactly("rita@example.test", "sofia@example.test");
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenAnAdminCreatesACourierAtAStore_thenTheAccountIsSavedAndItsIdentityCreated() {
+        UserAccount rita = service.createAccount(newAccount(" Rita@Example.test", Role.COURIER, AVEIRO, "Secret-123"));
+
+        assertThat(rita.id()).isNotNull();
+        assertThat(rita.email()).isEqualTo("rita@example.test");
+        assertThat(rita.storeId()).isEqualTo(AVEIRO);
+        assertThat(accounts.findByEmail("rita@example.test")).isPresent();
+        assertThat(service.logIn("rita@example.test", "Secret-123").role()).isEqualTo(Role.COURIER);
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenTheStoreDoesNotExist_thenTheAccountIsRefusedAndNothingIsCreated() {
+        assertThatThrownBy(() -> service.createAccount(newAccount("rita@example.test", Role.COURIER, 99L, "Secret-123")))
+                .isInstanceOf(StoreNotFoundException.class);
+        assertThat(accounts.accounts).isEmpty();
+        assertThat(identities.passwords).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenTheEmailIsAlreadyUsedOnThePlatform_thenTheAccountIsRefused() {
+        givenAccount("rita@example.test", "Secret-123", Role.COURIER);
+
+        assertThatThrownBy(() -> service.createAccount(newAccount("RITA@example.test", Role.COURIER, AVEIRO, "Other-456")))
+                .isInstanceOf(EmailAlreadyUsedException.class);
+        assertThat(accounts.accounts).hasSize(1);
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenTheEmailIsAlreadyUsedInTheIdentityProvider_thenTheAccountIsRefused() {
+        identities.passwords.put("rita@example.test", "Secret-123");
+
+        assertThatThrownBy(() -> service.createAccount(newAccount("rita@example.test", Role.COURIER, AVEIRO, "Other-456")))
+                .isInstanceOf(EmailAlreadyUsedException.class);
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenTheIdentityProviderIsDown_thenTheAccountCreationFailsAsUnavailable() {
+        identities.down = true;
+
+        assertThatThrownBy(() -> service.createAccount(newAccount("rita@example.test", Role.COURIER, AVEIRO, "Secret-123")))
+                .isInstanceOf(IdentityProviderUnavailableException.class);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = "   ")
+    @Requirement("HE-35")
+    void whenTheInitialPasswordIsMissing_thenTheAccountIsRefusedAndNothingIsCreated(String password) {
+        assertThatThrownBy(() -> service.createAccount(newAccount("rita@example.test", Role.COURIER, AVEIRO, password)))
+                .isInstanceOf(InvalidAccountException.class);
+        assertThat(accounts.accounts).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenThePlatformHasNoAdmin_thenTheFirstAdminIsCreatedAndCanLogIn() {
+        boolean created = service.createFirstAdminIfNone("Admin@Example.test", "First-admin-1");
+
+        assertThat(created).isTrue();
+        assertThat(service.logIn("admin@example.test", "First-admin-1").role()).isEqualTo(Role.ADMIN);
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenThePlatformAlreadyHasAnAdmin_thenNoFirstAdminIsCreated() {
+        givenAccount("sofia@example.test", "Secret-456", Role.ADMIN);
+
+        boolean created = service.createFirstAdminIfNone("admin@example.test", "First-admin-1");
+
+        assertThat(created).isFalse();
+        assertThat(accounts.findByEmail("admin@example.test")).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenTheIdentityOfTheFirstAdminAlreadyExists_thenTheAccountIsCreatedAndThePasswordKept() {
+        identities.passwords.put("admin@example.test", "Older-password-1");
+
+        boolean created = service.createFirstAdminIfNone("admin@example.test", "First-admin-1");
+
+        assertThat(created).isTrue();
+        assertThat(service.logIn("admin@example.test", "Older-password-1").role()).isEqualTo(Role.ADMIN);
     }
 }

@@ -40,6 +40,11 @@ class FleetPersistenceAdapter implements StoreRepository, ScooterRepository {
     }
 
     @Override
+    public boolean exists(long storeId) {
+        return stores.existsById(storeId);
+    }
+
+    @Override
     public void add(Scooter scooter) {
         try {
             scooters.saveAndFlush(ScooterEntity.from(scooter));

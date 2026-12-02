@@ -13,7 +13,12 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -31,11 +36,18 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.hipereats.application.AccountNotFoundException;
 import pt.ua.hipereats.application.CannotDeactivateLastAdminException;
 import pt.ua.hipereats.application.CannotDeactivateOwnAccountException;
+import pt.ua.hipereats.application.EmailAlreadyUsedException;
+import pt.ua.hipereats.application.IdentityProviderUnavailableException;
+import pt.ua.hipereats.application.PasswordRejectedException;
 import pt.ua.hipereats.application.port.in.AccountStatusQuery;
 import pt.ua.hipereats.application.port.in.ChangeAccountStatusUseCase;
+import pt.ua.hipereats.application.port.in.CreateAccountUseCase;
 import pt.ua.hipereats.application.port.in.ListAccountsQuery;
+import pt.ua.hipereats.application.port.in.NewAccount;
+import pt.ua.hipereats.domain.account.InvalidAccountException;
 import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.account.UserAccount;
+import pt.ua.hipereats.domain.fleet.StoreNotFoundException;
 
 /**
  * Deactivating accounts through {@code PATCH /api/v1/users/{id}} (HE-36). Requests carry a mock
@@ -63,6 +75,21 @@ class UserControllerTest {
 
     @MockitoBean
     private AccountStatusQuery accountStatus;
+
+    @MockitoBean
+    private CreateAccountUseCase createAccount;
+
+    private static final String RITA_AT_AVEIRO = """
+            {"email": "rita@example.test", "name": "Rita Silva", "role": "COURIER", "storeId": 1,
+             "password": "Secret-123"}""";
+
+    private MvcTestResult create(String json, JwtRequestPostProcessor user) {
+        return mvc.post().uri("/api/v1/users")
+                .with(user)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json)
+                .exchange();
+    }
 
     /** A request from Sofia with this role, without signing a real token. */
     private static JwtRequestPostProcessor sofiaAs(String role) {
@@ -181,5 +208,80 @@ class UserControllerTest {
                 .exchange();
 
         assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenAdminCreatesAnAccount_thenCreatedWithItsLocation() {
+        given(createAccount.createAccount(new NewAccount("rita@example.test", "Rita Silva", Role.COURIER, 1L, "Secret-123")))
+                .willReturn(new UserAccount(12L, "rita@example.test", "Rita Silva", Role.COURIER, 1L, true, null));
+
+        MvcTestResult result = create(RITA_AT_AVEIRO, sofiaAs("ADMIN"));
+
+        assertThat(result).hasStatus(HttpStatus.CREATED).hasHeader("Location", "http://localhost/api/v1/users/12");
+        assertThat(result).bodyJson().extractingPath("$.id").isEqualTo(12);
+        assertThat(result).bodyJson().extractingPath("$.name").isEqualTo("Rita Silva");
+        assertThat(result).bodyJson().extractingPath("$.storeId").isEqualTo(1);
+        assertThat(result).bodyJson().doesNotHavePath("$.password");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PILOT", "", "courier "})
+    @Requirement("HE-35")
+    void whenTheRoleIsUnknown_thenBadRequestAndNothingIsCreated(String role) {
+        MvcTestResult result = create(RITA_AT_AVEIRO.replace("\"COURIER\"", "\"" + role + "\""), sofiaAs("ADMIN"));
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        then(createAccount).should(never()).createAccount(any());
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenTheRoleIsWrittenInLowerCase_thenItIsAccepted() {
+        given(createAccount.createAccount(any()))
+                .willReturn(new UserAccount(12L, "rita@example.test", "Rita Silva", Role.COURIER, 1L, true, null));
+
+        assertThat(create(RITA_AT_AVEIRO.replace("\"COURIER\"", "\"courier\""), sofiaAs("ADMIN")))
+                .hasStatus(HttpStatus.CREATED);
+        then(createAccount).should().createAccount(new NewAccount("rita@example.test", "Rita Silva", Role.COURIER, 1L, "Secret-123"));
+    }
+
+    static Stream<Arguments> refusals() {
+        return Stream.of(
+                Arguments.of(new InvalidAccountException("A COURIER account needs a store"), HttpStatus.BAD_REQUEST),
+                Arguments.of(new PasswordRejectedException("invalidPasswordMinLengthMessage"), HttpStatus.BAD_REQUEST),
+                Arguments.of(new StoreNotFoundException(99L), HttpStatus.NOT_FOUND),
+                Arguments.of(new EmailAlreadyUsedException("rita@example.test"), HttpStatus.CONFLICT),
+                Arguments.of(new IdentityProviderUnavailableException("Keycloak could not be reached"),
+                        HttpStatus.SERVICE_UNAVAILABLE));
+    }
+
+    @ParameterizedTest
+    @MethodSource("refusals")
+    @Requirement("HE-35")
+    void whenTheAccountIsRefused_thenTheStatusOfTheRefusalWithAProblemDetail(RuntimeException refusal, HttpStatus status) {
+        given(createAccount.createAccount(any())).willThrow(refusal);
+
+        assertThat(create(RITA_AT_AVEIRO, sofiaAs("ADMIN"))).hasStatus(status)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenUserIsNotAnAdmin_thenCreatingAnAccountIsForbidden() {
+        assertThat(create(RITA_AT_AVEIRO, sofiaAs("OPERATOR"))).hasStatus(HttpStatus.FORBIDDEN);
+        then(createAccount).should(never()).createAccount(any());
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenNoTokenIsSent_thenCreatingAnAccountIsUnauthorized() {
+        MvcTestResult result = mvc.post().uri("/api/v1/users")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(RITA_AT_AVEIRO)
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
+        then(createAccount).should(never()).createAccount(any());
     }
 }

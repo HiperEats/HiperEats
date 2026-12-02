@@ -14,6 +14,7 @@ import pt.ua.hipereats.application.EmailAlreadyUsedException;
 import pt.ua.hipereats.application.IdentityProviderUnavailableException;
 import pt.ua.hipereats.application.InvalidCredentialsException;
 import pt.ua.hipereats.application.PasswordRejectedException;
+import pt.ua.hipereats.domain.account.InvalidAccountException;
 import pt.ua.hipereats.domain.fleet.ScooterCodeAlreadyUsedException;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
 import pt.ua.hipereats.domain.fleet.ScooterStateChangeRefusedException;
@@ -53,6 +54,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(EmailAlreadyUsedException.class)
     ProblemDetail emailAlreadyUsed(EmailAlreadyUsedException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    /** Invalid data of a new account (HE-35): the detail says which. */
+    @ExceptionHandler(InvalidAccountException.class)
+    ProblemDetail invalidAccount(InvalidAccountException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
     /** Invalid input, like any other field (HE-35); the detail says what the password needs. */
