@@ -1,9 +1,10 @@
-@HE-35 @wip
+@HE-35
 Feature: Create account
   As an admin, I want to create an account with a role, so that each person gets only the access their job needs.
 
   Background:
     Given a user logged in with the role admin
+    And a store "Aveiro"
 
   Scenario: A courier account belongs to one store
     When the admin creates an account for "rita@example.test" with the role courier at store "Aveiro"

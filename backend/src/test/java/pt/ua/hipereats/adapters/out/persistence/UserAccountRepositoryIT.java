@@ -8,10 +8,10 @@ import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 import pt.ua.hipereats.IntegrationTest;
+import pt.ua.hipereats.application.EmailAlreadyUsedException;
 import pt.ua.hipereats.application.port.out.UserAccountRepository;
 import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.account.UserAccount;
@@ -43,12 +43,17 @@ class UserAccountRepositoryIT {
                 .extracting(UserAccount::role).isEqualTo(Role.COURIER);
     }
 
+    /**
+     * The unique constraint of the database refuses the second account; the adapter reports it as
+     * the email already used (409), for two admins who create the same email at once (HE-35).
+     */
     @Test
+    @Requirement("HE-35")
     void whenEmailIsAlreadyUsed_thenTheDatabaseRefusesTheSecondAccount() {
         accounts.save(UserAccount.newAccount("rita@example.test", Role.COURIER));
 
         assertThatThrownBy(() -> accounts.save(UserAccount.newAccount("rita@example.test", Role.ADMIN)))
-                .isInstanceOf(DataIntegrityViolationException.class);
+                .isInstanceOf(EmailAlreadyUsedException.class);
     }
 
     @Test

@@ -21,6 +21,7 @@ import pt.ua.hipereats.application.IdentityProviderUnavailableException;
 import pt.ua.hipereats.application.InvalidCredentialsException;
 import pt.ua.hipereats.application.PasswordRejectedException;
 import pt.ua.hipereats.application.port.out.IssuedToken;
+import pt.ua.hipereats.domain.account.InvalidAccountException;
 
 /** The Keycloak adapter against the real Keycloak of the tests, with the realm of the repository (HE-195). */
 @IntegrationTest
@@ -99,6 +100,32 @@ class KeycloakIdentityProviderIT {
     void whenThePasswordIsTheEmail_thenItIsRejected() {
         assertThatThrownBy(() -> keycloak.register("tiago@example.test", "tiago@example.test"))
                 .isInstanceOf(PasswordRejectedException.class);
+    }
+
+    /** An email the backend's own check lets through, but Keycloak's user profile refuses. */
+    @Test
+    @Requirement("HE-35")
+    void whenKeycloakRefusesTheEmail_thenTheAccountIsInvalidAndNotUnavailable() {
+        assertThatThrownBy(() -> keycloak.register("ri<ta>@example.test", "Secret-123"))
+                .isInstanceOf(InvalidAccountException.class);
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenAnIdentityIsRemoved_thenItCanNoLongerLogInAndItsEmailCanBeRegisteredAgain() {
+        keycloak.register("rita@example.test", "Secret-123");
+
+        keycloak.remove("rita@example.test");
+
+        assertThatThrownBy(() -> keycloak.authenticate("rita@example.test", "Secret-123"))
+                .isInstanceOf(InvalidCredentialsException.class);
+        assertThatNoException().isThrownBy(() -> keycloak.register("rita@example.test", "Other-456"));
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenTheIdentityToRemoveDoesNotExist_thenNothingHappens() {
+        assertThatNoException().isThrownBy(() -> keycloak.remove("nobody@example.test"));
     }
 
     @Test

@@ -2,11 +2,13 @@ package pt.ua.hipereats.domain.account;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class UserAccountTest {
@@ -96,5 +98,73 @@ class UserAccountTest {
                 .deactivate(DEACTIVATED_AT).activate();
 
         assertThat(rita.acceptsTokenIssuedAt(null)).isFalse();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"COURIER", "TECHNICIAN"})
+    @Requirement("HE-35")
+    void whenACourierOrTechnicianAccountHasAStore_thenItIsCreatedInThatStore(Role role) {
+        UserAccount account = UserAccount.newAccount("rita@example.test", "Rita Silva", role, 3L);
+
+        assertThat(account.storeId()).isEqualTo(3L);
+        assertThat(account.name()).isEqualTo("Rita Silva");
+        assertThat(account.active()).isTrue();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"COURIER", "TECHNICIAN"})
+    @Requirement("HE-35")
+    void whenACourierOrTechnicianAccountHasNoStore_thenItIsRefused(Role role) {
+        assertThatThrownBy(() -> UserAccount.newAccount("rita@example.test", "Rita Silva", role, null))
+                .isInstanceOf(InvalidAccountException.class)
+                .hasMessageContaining("needs a store");
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"OPERATOR", "CHAIN_MANAGER", "ADMIN"})
+    @Requirement("HE-35")
+    void whenAnOperatorChainManagerOrAdminAccountIsCreated_thenItHasNoStore(Role role) {
+        assertThat(UserAccount.newAccount("op@example.test", "Op", role, null).storeId()).isNull();
+        assertThatThrownBy(() -> UserAccount.newAccount("op@example.test", "Op", role, 3L))
+                .isInstanceOf(InvalidAccountException.class)
+                .hasMessageContaining("has no store");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   "})
+    @Requirement("HE-35")
+    void whenTheNameIsMissing_thenTheAccountIsRefused(String name) {
+        assertThatThrownBy(() -> UserAccount.newAccount("rita@example.test", name, Role.COURIER, 3L))
+                .isInstanceOf(InvalidAccountException.class);
+        assertThatThrownBy(() -> UserAccount.newAccount("rita@example.test", null, Role.COURIER, 3L))
+                .isInstanceOf(InvalidAccountException.class);
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenTheEmailIsNotValid_thenTheRefusalIsAnInvalidAccount() {
+        assertThatThrownBy(() -> UserAccount.newAccount("not-an-email", "Rita Silva", Role.COURIER, 3L))
+                .isInstanceOf(InvalidAccountException.class);
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenTheAccountIsDeactivatedAndActivatedAgain_thenItKeepsItsNameAndStore() {
+        UserAccount rita = UserAccount.newAccount("rita@example.test", "Rita Silva", Role.COURIER, 3L);
+
+        UserAccount again = rita.deactivate(DEACTIVATED_AT).activate();
+
+        assertThat(again.name()).isEqualTo("Rita Silva");
+        assertThat(again.storeId()).isEqualTo(3L);
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenTheEmailHas254Characters_thenItIsAcceptedAnd255AreRefused() {
+        String local254 = "r".repeat(254 - "@example.test".length());
+
+        assertThat(UserAccount.newAccount(local254 + "@example.test", "Rita", Role.COURIER, 3L).email()).hasSize(254);
+        assertThatThrownBy(() -> UserAccount.newAccount("r" + local254 + "@example.test", "Rita", Role.COURIER, 3L))
+                .isInstanceOf(InvalidAccountException.class);
     }
 }

@@ -23,11 +23,11 @@ You need Git, **Java 21**, **Node 22** (22.22.2 or newer, with npm) and **Docker
 ```bash
 git clone https://github.com/HiperEats/HiperEats.git
 cd HiperEats
-cp .env.example .env      # once; then set your own passwords and KEYCLOAK_CLIENT_SECRET in .env
+cp .env.example .env      # once; then set your own passwords, KEYCLOAK_CLIENT_SECRET and the first admin in .env
 docker compose up --build
 ```
 
-`.env` holds the database credentials, the Keycloak admin password and the secret of the backend's Keycloak client, and is never committed. Every `docker compose` command needs it.
+`.env` holds the database credentials, the Keycloak admin password, the secret of the backend's Keycloak client and the first admin (`FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD`, HE-35), and is never committed. Every `docker compose` command needs it. On a new installation the backend creates that admin at start-up, when the platform has no admin yet: log in with it and create the other accounts.
 
 Open <http://localhost:3000>: the page shows the status of the backend. The backend answers on <http://localhost:8080/api/status>, PostgreSQL listens on `localhost:5432` (this machine only), the Keycloak admin console on <http://localhost:8081> (this machine only; user `admin`, password `KEYCLOAK_ADMIN_PASSWORD`) and the MQTT broker on port 1883. Stop everything with `docker compose down`; the data stays in the `db-data` and `keycloak-data` volumes, and `docker compose down -v` erases it.
 
