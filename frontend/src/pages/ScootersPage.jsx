@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { problemMessage, sendJson, apiFetch } from '../api/client'
 import ScooterDetails from '../components/ScooterDetails'
 
@@ -31,7 +31,37 @@ async function readScooter(code) {
   }
 }
 
+/**
+ * The names of the stores by id (GET /api/v1/stores). Empty when they cannot be read: the store is
+ * then shown by its id.
+ */
+function useStoreNames() {
+  const [names, setNames] = useState(new Map())
+  useEffect(() => {
+    let current = true
+    async function load() {
+      try {
+        const response = await apiFetch('/api/v1/stores')
+        if (response.ok) {
+          const list = await response.json()
+          if (current) {
+            setNames(new Map(list.map(({ id, name }) => [id, name])))
+          }
+        }
+      } catch {
+        // the store is shown by its id
+      }
+    }
+    void load()
+    return () => {
+      current = false
+    }
+  }, [])
+  return names
+}
+
 export default function ScootersPage({ title }) {
+  const storeNames = useStoreNames()
   const [code, setCode] = useState('')
   const [codeError, setCodeError] = useState(null)
   const [scooter, setScooter] = useState(null)
@@ -100,7 +130,7 @@ export default function ScootersPage({ title }) {
 
       {scooter && (
         <section aria-label={`Scooter ${scooter.code}`} data-testid="scooter">
-          <ScooterDetails scooter={scooter} />
+          <ScooterDetails scooter={scooter} storeName={storeNames.get(scooter.storeId)} />
           {scooter.state !== 'RETIRED' && (
             <div className="actions">
               <button type="button" disabled={busy || !CAN_ACTIVATE.includes(scooter.state)}
