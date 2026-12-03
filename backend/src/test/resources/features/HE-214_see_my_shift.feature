@@ -45,6 +45,30 @@ Feature: See my shift
       | 21:59 | is on shift      |
       | 22:00 | is not on shift  |
 
+  Scenario: The courier sees today's date with the shifts
+    Given the time is 12:00
+    And a user logged in with the role courier
+    When the courier asks for their shift
+    Then the courier sees today's date
+
+  @BR3
+  Scenario Outline: The courier sees which shifts are over, in progress and still to come
+    Given the time is <time>
+    And a user logged in with the role courier
+    And the courier has a shift today from 11:00 to 15:00
+    And the courier has a shift today from 18:00 to 22:00
+    When the courier asks for their shift
+    Then the shift from 11:00 to 15:00 is <first>
+    And the shift from 18:00 to 22:00 is <second>
+
+    Examples:
+      | time  | first         | second        |
+      | 10:59 | still to come | still to come |
+      | 11:00 | in progress   | still to come |
+      | 16:00 | over          | still to come |
+      | 19:00 | over          | in progress   |
+      | 22:00 | over          | over          |
+
   Scenario Outline: A user who is not a courier cannot see a shift
     Given a user logged in with the role <role>
     When the user asks for their shift

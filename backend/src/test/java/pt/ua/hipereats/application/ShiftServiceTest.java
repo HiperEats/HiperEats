@@ -24,6 +24,7 @@ import pt.ua.hipereats.application.port.out.UserAccountRepository;
 import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.account.UserAccount;
 import pt.ua.hipereats.domain.shift.Shift;
+import pt.ua.hipereats.domain.shift.ShiftStatus;
 
 class ShiftServiceTest {
 
@@ -117,8 +118,49 @@ class ShiftServiceTest {
 
         assertThat(today.onShift()).isFalse();
         assertThat(today.shifts()).containsExactly(
-                new CourierShift(OffsetDateTime.parse("2026-12-03T11:00:00Z"), OffsetDateTime.parse("2026-12-03T15:00:00Z")),
-                new CourierShift(OffsetDateTime.parse("2026-12-03T18:00:00Z"), OffsetDateTime.parse("2026-12-03T22:00:00Z")));
+                new CourierShift(OffsetDateTime.parse("2026-12-03T11:00:00Z"), OffsetDateTime.parse("2026-12-03T15:00:00Z"),
+                        ShiftStatus.UPCOMING),
+                new CourierShift(OffsetDateTime.parse("2026-12-03T18:00:00Z"), OffsetDateTime.parse("2026-12-03T22:00:00Z"),
+                        ShiftStatus.UPCOMING));
+    }
+
+    @Test
+    @Requirement("HE-214")
+    @DisplayName("BR3: at 16:00, the shift 11:00 to 15:00 is over and the shift 18:00 to 22:00 is still to come")
+    void whenTheClockIsBetweenTwoShifts_thenTheFirstIsPastAndTheSecondUpcoming() {
+        shift(RITA_ID, "2026-12-03", "11:00", "15:00");
+        shift(RITA_ID, "2026-12-03", "18:00", "22:00");
+
+        TodayShifts today = serviceAt("2026-12-03", "16:00").todayFor(RITA);
+
+        assertThat(today.shifts()).extracting(CourierShift::status)
+                .containsExactly(ShiftStatus.PAST, ShiftStatus.UPCOMING);
+    }
+
+    @Test
+    @Requirement("HE-214")
+    @DisplayName("BR3: at 19:00, the shift 11:00 to 15:00 is over and the shift 18:00 to 22:00 is in progress")
+    void whenTheClockIsInsideTheSecondShift_thenTheFirstIsPastAndTheSecondCurrent() {
+        shift(RITA_ID, "2026-12-03", "11:00", "15:00");
+        shift(RITA_ID, "2026-12-03", "18:00", "22:00");
+
+        TodayShifts today = serviceAt("2026-12-03", "19:00").todayFor(RITA);
+
+        assertThat(today.shifts()).extracting(CourierShift::status)
+                .containsExactly(ShiftStatus.PAST, ShiftStatus.CURRENT);
+    }
+
+    @Test
+    @Requirement("HE-214")
+    void whenTheCourierAsks_thenTheAnswerCarriesTodaysDate() {
+        assertThat(serviceAt("2026-12-03", "12:00").todayFor(RITA).date()).isEqualTo(LocalDate.of(2026, 12, 3));
+    }
+
+    /** At 00:30 in Lisbon in summer it is still the day before in UTC: the date is Lisbon's. */
+    @Test
+    @Requirement("HE-214")
+    void whenItIsJustAfterMidnightInLisbonInSummer_thenTheDateIsTheDayInLisbon() {
+        assertThat(serviceAt("2026-07-15", "00:30").todayFor(RITA).date()).isEqualTo(LocalDate.of(2026, 7, 15));
     }
 
     @Test
@@ -154,7 +196,8 @@ class ShiftServiceTest {
         TodayShifts today = serviceAt("2026-07-15", "12:00").todayFor(RITA);
 
         assertThat(today.shifts()).containsExactly(new CourierShift(
-                OffsetDateTime.parse("2026-07-15T00:30:00+01:00"), OffsetDateTime.parse("2026-07-15T04:00:00+01:00")));
+                OffsetDateTime.parse("2026-07-15T00:30:00+01:00"), OffsetDateTime.parse("2026-07-15T04:00:00+01:00"),
+                ShiftStatus.PAST));
     }
 
     @Test

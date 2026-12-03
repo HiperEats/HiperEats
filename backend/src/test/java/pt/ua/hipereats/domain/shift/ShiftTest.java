@@ -53,6 +53,34 @@ class ShiftTest {
 
     @Test
     @Requirement("HE-214")
+    @DisplayName("BR3: one minute before the shift starts, the shift is still to come")
+    void whenItIs17Point59_thenTheShiftIsUpcoming() {
+        assertThat(evening.statusAt(at("17:59"))).isEqualTo(ShiftStatus.UPCOMING);
+    }
+
+    @Test
+    @Requirement("HE-214")
+    @DisplayName("BR3: at the start of the shift, the shift is in progress")
+    void whenItIs18Point00_thenTheShiftIsCurrent() {
+        assertThat(evening.statusAt(at("18:00"))).isEqualTo(ShiftStatus.CURRENT);
+    }
+
+    @Test
+    @Requirement("HE-214")
+    @DisplayName("BR3: one minute before the shift ends, the shift is in progress")
+    void whenItIs21Point59_thenTheShiftIsCurrent() {
+        assertThat(evening.statusAt(at("21:59"))).isEqualTo(ShiftStatus.CURRENT);
+    }
+
+    @Test
+    @Requirement("HE-214")
+    @DisplayName("BR3: at the end of the shift, the shift is over")
+    void whenItIs22Point00_thenTheShiftIsPast() {
+        assertThat(evening.statusAt(at("22:00"))).isEqualTo(ShiftStatus.PAST);
+    }
+
+    @Test
+    @Requirement("HE-214")
     void whenTheShiftEndsBeforeItStarts_thenItIsRefused() {
         Instant start = at("18:00");
         Instant end = at("17:00");

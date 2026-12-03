@@ -22,41 +22,76 @@ describe('MyShiftPage (HE-214)', () => {
   it('when the courier has shifts today, lists each with its start and end in Lisbon time', async () => {
     // Summer: Lisbon is UTC+1, so 10:00 UTC is 11:00 in Lisbon.
     await openMyShift(json(200, {
+      date: '2026-07-15',
       onShift: false,
       shifts: [
-        { startsAt: '2026-07-15T10:00:00Z', endsAt: '2026-07-15T14:00:00Z' },
-        { startsAt: '2026-07-15T18:00:00+01:00', endsAt: '2026-07-15T22:00:00+01:00' },
+        { startsAt: '2026-07-15T10:00:00Z', endsAt: '2026-07-15T14:00:00Z', status: 'UPCOMING' },
+        { startsAt: '2026-07-15T18:00:00+01:00', endsAt: '2026-07-15T22:00:00+01:00', status: 'UPCOMING' },
       ],
     }))
 
     const list = await screen.findByRole('list', { name: 'Shifts today' })
-    expect(within(list).getAllByRole('listitem').map((item) => item.textContent))
+    expect(within(list).getAllByTestId('shift-time').map((time) => time.textContent))
       .toEqual(['11:00–15:00', '18:00–22:00'])
   })
 
+  it("shows today's date, the one the API gives, whatever the time zone of the browser", async () => {
+    // The tests run in America/New_York: reading "2026-12-03" as a moment there would give 2 December.
+    await openMyShift(json(200, { date: '2026-12-03', onShift: false, shifts: [] }))
+
+    expect(await screen.findByText('Thursday, 3 December')).toBeInTheDocument()
+  })
+
   it('when the courier has no shift today, says so', async () => {
-    await openMyShift(json(200, { onShift: false, shifts: [] }))
+    await openMyShift(json(200, { date: '2026-12-03', onShift: false, shifts: [] }))
 
     expect(await screen.findByText('You have no shift today.')).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Shifts today' })).not.toBeInTheDocument()
   })
 
-  it('when the courier is on shift now, says so', async () => {
+  it('when the courier is on shift now, says so and marks the shift in progress as now', async () => {
     await openMyShift(json(200, {
+      date: '2026-12-03',
       onShift: true,
-      shifts: [{ startsAt: '2026-12-03T18:00:00Z', endsAt: '2026-12-03T22:00:00Z' }],
+      shifts: [
+        { startsAt: '2026-12-03T11:00:00Z', endsAt: '2026-12-03T15:00:00Z', status: 'CURRENT' },
+        { startsAt: '2026-12-03T18:00:00Z', endsAt: '2026-12-03T22:00:00Z', status: 'UPCOMING' },
+      ],
     }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('You are on shift now.')
+    expect(await screen.findByRole('status')).toHaveTextContent('On shift now')
+    const [current, upcoming] = within(screen.getByRole('list', { name: 'Shifts today' })).getAllByRole('listitem')
+    expect(within(current).getByText('Now')).toBeInTheDocument()
+    expect(within(upcoming).queryByText('Now')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Next shift/)).not.toBeInTheDocument()
   })
 
-  it('when the courier has a shift but is not on it now, says so', async () => {
+  it('when the courier is between two shifts, says when the next one starts and marks the first as over', async () => {
     await openMyShift(json(200, {
+      date: '2026-12-03',
       onShift: false,
-      shifts: [{ startsAt: '2026-12-03T18:00:00Z', endsAt: '2026-12-03T22:00:00Z' }],
+      shifts: [
+        { startsAt: '2026-12-03T11:00:00Z', endsAt: '2026-12-03T15:00:00Z', status: 'PAST' },
+        { startsAt: '2026-12-03T18:00:00Z', endsAt: '2026-12-03T22:00:00Z', status: 'UPCOMING' },
+      ],
     }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('You are not on shift now.')
+    expect(await screen.findByRole('status')).toHaveTextContent('Off shift')
+    expect(screen.getByText('Next shift at 18:00')).toBeInTheDocument()
+    const [past] = within(screen.getByRole('list', { name: 'Shifts today' })).getAllByRole('listitem')
+    expect(within(past).getByText('Over')).toBeInTheDocument()
+  })
+
+  it("when all of today's shifts are over, says so", async () => {
+    await openMyShift(json(200, {
+      date: '2026-12-03',
+      onShift: false,
+      shifts: [{ startsAt: '2026-12-03T18:00:00Z', endsAt: '2026-12-03T22:00:00Z', status: 'PAST' }],
+    }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Off shift')
+    expect(screen.getByText("Today's shifts are over.")).toBeInTheDocument()
+    expect(screen.queryByText(/Next shift/)).not.toBeInTheDocument()
   })
 
   it('when the shift cannot be loaded, says so', async () => {
@@ -75,7 +110,7 @@ describe('MyShiftPage (HE-214)', () => {
   })
 
   it('when the page opens, calls the API with the token of the courier', async () => {
-    await openMyShift(json(200, { onShift: false, shifts: [] }))
+    await openMyShift(json(200, { date: '2026-12-03', onShift: false, shifts: [] }))
 
     const [, request] = fetch.mock.calls.find(([url]) => url === MY_SHIFT)
     expect(request.headers.get('Authorization')).toBe('Bearer token-of-COURIER')

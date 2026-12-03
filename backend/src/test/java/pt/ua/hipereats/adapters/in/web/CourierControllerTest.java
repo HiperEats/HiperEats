@@ -7,6 +7,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import pt.ua.hipereats.application.port.in.CourierShift;
 import pt.ua.hipereats.application.port.in.CourierShiftQuery;
 import pt.ua.hipereats.application.port.in.TodayShifts;
+import pt.ua.hipereats.domain.shift.ShiftStatus;
 
 @WebMvcTest(CourierController.class)
 @Import(SecurityConfiguration.class)
@@ -61,31 +63,34 @@ class CourierControllerTest {
 
     @Test
     @Requirement("HE-214")
-    void whenCourierHasShiftsToday_thenEachShowsItsStartAndEndWithTheLisbonOffset() {
-        given(shifts.todayFor(RITA)).willReturn(new TodayShifts(true, List.of(
+    void whenCourierHasShiftsToday_thenEachShowsItsStartEndAndStatusWithTheLisbonOffset() {
+        given(shifts.todayFor(RITA)).willReturn(new TodayShifts(LocalDate.of(2026, 7, 15), true, List.of(
                 new CourierShift(OffsetDateTime.parse("2026-07-15T11:00:00+01:00"),
-                        OffsetDateTime.parse("2026-07-15T15:00:00+01:00")),
+                        OffsetDateTime.parse("2026-07-15T15:00:00+01:00"), ShiftStatus.CURRENT),
                 new CourierShift(OffsetDateTime.parse("2026-07-15T18:00:00+01:00"),
-                        OffsetDateTime.parse("2026-07-15T22:00:00+01:00")))));
+                        OffsetDateTime.parse("2026-07-15T22:00:00+01:00"), ShiftStatus.UPCOMING))));
 
         MvcTestResult result = mvc.get().uri(MY_SHIFT).with(courier()).exchange();
 
         assertThat(result).hasStatusOk().bodyJson().isStrictlyEqualTo("""
-                {"onShift": true,
-                 "shifts": [{"startsAt": "2026-07-15T11:00:00+01:00", "endsAt": "2026-07-15T15:00:00+01:00"},
-                            {"startsAt": "2026-07-15T18:00:00+01:00", "endsAt": "2026-07-15T22:00:00+01:00"}]}
+                {"date": "2026-07-15",
+                 "onShift": true,
+                 "shifts": [{"startsAt": "2026-07-15T11:00:00+01:00", "endsAt": "2026-07-15T15:00:00+01:00",
+                             "status": "CURRENT"},
+                            {"startsAt": "2026-07-15T18:00:00+01:00", "endsAt": "2026-07-15T22:00:00+01:00",
+                             "status": "UPCOMING"}]}
                 """);
     }
 
     @Test
     @Requirement("HE-214")
     void whenCourierHasNoShiftToday_thenOkWithNoShift() {
-        given(shifts.todayFor(RITA)).willReturn(new TodayShifts(false, List.of()));
+        given(shifts.todayFor(RITA)).willReturn(new TodayShifts(LocalDate.of(2026, 12, 3), false, List.of()));
 
         MvcTestResult result = mvc.get().uri(MY_SHIFT).with(courier()).exchange();
 
         assertThat(result).hasStatusOk().bodyJson().isStrictlyEqualTo("""
-                {"onShift": false, "shifts": []}
+                {"date": "2026-12-03", "onShift": false, "shifts": []}
                 """);
         then(shifts).should().todayFor(RITA);
     }

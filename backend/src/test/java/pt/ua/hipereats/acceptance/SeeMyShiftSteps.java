@@ -2,6 +2,7 @@ package pt.ua.hipereats.acceptance;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.cucumber.java.ParameterType;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -10,6 +11,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import javax.sql.DataSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -109,15 +111,38 @@ public class SeeMyShiftSteps {
         assertThat(shifts().onShift()).isFalse();
     }
 
+    @Then("the courier sees today's date")
+    public void theCourierSeesTodaysDate() {
+        assertThat(shifts().date()).isEqualTo(clock.today());
+    }
+
+    /** The words of the feature for each status of a shift. */
+    private static final Map<String, String> STATUS = Map.of(
+            "over", "PAST", "in progress", "CURRENT", "still to come", "UPCOMING");
+
+    @ParameterType("over|in progress|still to come")
+    public String shiftStatus(String words) {
+        return STATUS.get(words);
+    }
+
+    @Then("the shift from {time} to {time} is {shiftStatus}")
+    public void theShiftIs(LocalTime from, LocalTime to, String status) {
+        assertThat(shifts().shifts())
+                .filteredOn(shift -> inLisbon(shift.startsAt()).equals(from) && inLisbon(shift.endsAt()).equals(to))
+                .singleElement()
+                .extracting(ShiftBody::status)
+                .isEqualTo(status);
+    }
+
     @Then("the shift is refused because the user is not a courier")
     public void theShiftIsRefusedBecauseTheUserIsNotACourier() {
         response.expectStatus().isEqualTo(HttpStatus.FORBIDDEN);
     }
 
     /** The answer of GET /api/v1/couriers/me/shift. */
-    record ShiftsBody(boolean onShift, List<ShiftBody> shifts) {
+    record ShiftsBody(LocalDate date, boolean onShift, List<ShiftBody> shifts) {
     }
 
-    record ShiftBody(OffsetDateTime startsAt, OffsetDateTime endsAt) {
+    record ShiftBody(OffsetDateTime startsAt, OffsetDateTime endsAt, String status) {
     }
 }
