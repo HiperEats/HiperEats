@@ -1,7 +1,9 @@
 package pt.ua.hipereats.application.port.out;
 
+import java.util.List;
 import java.util.Optional;
 import pt.ua.hipereats.domain.fleet.Store;
+import pt.ua.hipereats.domain.fleet.StoreSummary;
 
 /** Outbound port: the stores and the size of their fleets. */
 public interface StoreRepository {
@@ -14,4 +16,7 @@ public interface StoreRepository {
 
     /** Whether a store with this id exists (HE-35: the store of a new account). */
     boolean exists(long storeId);
+
+    /** Every store with its id and name, ordered by name (HE-267). */
+    List<StoreSummary> listAll();
 }

@@ -1,3 +1,4 @@
+import AccountsPage from './pages/AccountsPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 
 // The pages of each role (HE-184). The menu shows only the pages of the user's role; HOME is where
@@ -7,7 +8,7 @@ import PlaceholderPage from './pages/PlaceholderPage'
 // one scooter) is reachable but not listed in the menu.
 
 export const PAGES = [
-  { id: 'accounts', path: '/accounts', title: 'Accounts', roles: ['ADMIN'], component: PlaceholderPage },
+  { id: 'accounts', path: '/accounts', title: 'Accounts', roles: ['ADMIN'], component: AccountsPage },
   { id: 'scooters', path: '/scooters', title: 'Scooters', roles: ['OPERATOR'], component: PlaceholderPage },
   {
     id: 'available-scooters', path: '/available-scooters', title: 'Available scooters', roles: ['COURIER'],
