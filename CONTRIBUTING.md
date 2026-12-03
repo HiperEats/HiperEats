@@ -31,6 +31,8 @@ docker compose up --build
 
 Open <http://localhost:3000>: the page shows the status of the backend. The backend answers on <http://localhost:8080/api/status>, PostgreSQL listens on `localhost:5432` (this machine only), the Keycloak admin console on <http://localhost:8081> (this machine only; user `admin`, password `KEYCLOAK_ADMIN_PASSWORD`) and the MQTT broker on port 1883. Stop everything with `docker compose down`; the data stays in the `db-data` and `keycloak-data` volumes, and `docker compose down -v` erases it.
 
+**Demo shifts (HE-214).** With Docker Compose (here and on the deployment server), Flyway also runs `backend/src/main/resources/db/demo` at every start of the backend: every courier account gets two shifts a day, 11:00–15:00 and 18:00–22:00 (Europe/Lisbon), for the next 60 days, without touching the shifts it already has. A courier created while the backend runs gets them at the next start (`docker compose restart backend`). The tests never load them.
+
 Keycloak (HE-195) checks who the user is: it keeps the passwords and signs the access tokens. The backend still decides what each user can do, from the role and status of the account in its own database. A user needs both: an identity in Keycloak and an account in the backend with the same email.
 
 To work on one part without rebuilding the containers, run the backend and the frontend in separate terminals. Start only the database and Keycloak in Docker; the backend container must be stopped, because both use port 8080:

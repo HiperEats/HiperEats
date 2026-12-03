@@ -29,6 +29,10 @@ services:
       DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-hipereats}
       DB_USER: ${POSTGRES_USER:-hipereats}
       DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
+      # Demo data (HE-214): db/demo gives every courier 60 days of shifts at each start of the
+      # backend, wherever the stack runs with Docker Compose (also the deployment, which shows
+      # representative data); see CONTRIBUTING.md. The tests never load it.
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/demo
       # Keycloak checks the passwords and signs the access tokens (HE-195). The backend reaches it
       # at this address, which is also the issuer of the tokens it accepts.
       KEYCLOAK_URL: http://keycloak:8080

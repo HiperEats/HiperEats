@@ -1,3 +1,4 @@
+import MyShiftPage from './pages/MyShiftPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 
 // The pages of each role (HE-184). The menu shows only the pages of the user's role; HOME is where
@@ -13,6 +14,7 @@ export const PAGES = [
     id: 'available-scooters', path: '/available-scooters', title: 'Available scooters', roles: ['COURIER'],
     component: PlaceholderPage,
   },
+  { id: 'my-shift', path: '/my-shift', title: 'My shift', roles: ['COURIER'], component: MyShiftPage },
   { id: 'tickets', path: '/tickets', title: 'Tickets', roles: ['TECHNICIAN'], component: PlaceholderPage },
   { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER'], component: PlaceholderPage },
 ]
