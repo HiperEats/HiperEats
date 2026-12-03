@@ -9,6 +9,7 @@ import { SCOOTER_TYPES } from '../scooters'
 const EMPTY = { code: '', type: '', storeId: '' }
 const NOT_REGISTERED = 'The scooter could not be registered. Try again.'
 const STORES_FAILED = 'The stores could not be loaded.'
+const NO_STORES = 'There are no stores to register a scooter at.'
 // The format the API accepts (RegisterScooterRequest): it is part of the scooter's URL.
 const CODE_FORMAT = /^[A-Za-z0-9-]{1,32}$/
 
@@ -48,7 +49,8 @@ export default function RegisterScooterPage({ title }) {
   const [failure, setFailure] = useState(null)
   const [registered, setRegistered] = useState(null)
   const [busy, setBusy] = useState(false)
-  const [stores, setStores] = useState([])
+  const [stores, setStores] = useState(null) // null until the list arrives
+  const [storesError, setStoresError] = useState(null)
 
   useEffect(() => {
     let current = true
@@ -67,7 +69,7 @@ export default function RegisterScooterPage({ title }) {
         }
       } catch {
         if (current) {
-          setFailure(STORES_FAILED)
+          setStoresError(STORES_FAILED)
         }
       }
     }
@@ -132,9 +134,11 @@ export default function RegisterScooterPage({ title }) {
         <select id="register-storeId" name="storeId" required value={values.storeId} onChange={change}
                 data-testid="register-store" {...errorProps('storeId', errors)}>
           <option value="">Choose a store</option>
-          {stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
+          {(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
         </select>
         <FieldError name="storeId" errors={errors} />
+        {storesError && <p role="alert" className="error" data-testid="register-stores-failure">{storesError}</p>}
+        {stores?.length === 0 && <p data-testid="register-no-stores">{NO_STORES}</p>}
 
         {failure && <p role="alert" className="error" data-testid="register-failure">{failure}</p>}
         <button type="submit" disabled={busy} data-testid="register-submit">Register</button>
@@ -144,7 +148,7 @@ export default function RegisterScooterPage({ title }) {
         <section aria-labelledby="registered-heading">
           <h3 id="registered-heading">Scooter registered</h3>
           <ScooterDetails scooter={registered} testId="registered-scooter"
-                          storeName={stores.find((store) => store.id === registered.storeId)?.name} />
+                          storeName={stores?.find((store) => store.id === registered.storeId)?.name} />
         </section>
       )}
     </section>
