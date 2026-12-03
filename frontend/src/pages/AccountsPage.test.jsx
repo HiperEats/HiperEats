@@ -19,7 +19,7 @@ function rowOf(email) {
 }
 
 async function openAccounts(responses = {}) {
-  stubApi({ '/api/v1/users': json(200, [SOFIA, RITA, TIAGO]), ...responses })
+  stubApi({ '/api/v1/users': json(200, [SOFIA, RITA, TIAGO]), '/api/v1/stores': json(200, []), ...responses })
   loggedInAs('ADMIN')
   renderAt('/accounts')
   await screen.findByRole('row', { name: /rita@example.test/ })
@@ -106,7 +106,7 @@ describe('AccountsPage (HE-182)', () => {
   })
 
   it('when the list cannot be loaded, says so', async () => {
-    stubApi({ '/api/v1/users': json(500, { status: 500 }) })
+    stubApi({ '/api/v1/users': json(500, { status: 500 }), '/api/v1/stores': json(200, []) })
     loggedInAs('ADMIN')
     renderAt('/accounts')
 
@@ -114,7 +114,7 @@ describe('AccountsPage (HE-182)', () => {
   })
 
   it('when the API answers 401, goes back to the log-in page', async () => {
-    stubApi({ '/api/v1/users': json(401, { status: 401 }) })
+    stubApi({ '/api/v1/users': json(401, { status: 401 }), '/api/v1/stores': json(401, { status: 401 }) })
     loggedInAs('ADMIN')
     renderAt('/accounts')
 

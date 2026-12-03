@@ -111,3 +111,17 @@ td {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.create-account {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 20rem;
+  margin-bottom: 2rem;
+}
+
+.create-account input,
+.create-account select {
+  padding: 0.5rem;
+  font: inherit;
+}
