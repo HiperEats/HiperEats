@@ -33,6 +33,9 @@ services:
       # at this address, which is also the issuer of the tokens it accepts.
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?Set KEYCLOAK_CLIENT_SECRET in .env (see .env.example)}
+      # First admin, created at start-up when the platform has no admin yet (HE-35).
+      FIRST_ADMIN_EMAIL: ${FIRST_ADMIN_EMAIL:-}
+      FIRST_ADMIN_PASSWORD: ${FIRST_ADMIN_PASSWORD:-}
       # Telemetry adapter (HE-51): broker that carries the scooters' telemetry.
       HIPEREATS_TELEMETRY_BROKERURL: tcp://mosquitto:1883
     ports:

@@ -157,7 +157,7 @@ Frontend (in `frontend/`, Node 22):
 
 Whole stack (repository root):
 
-- First time only: `cp .env.example .env` and set your own `POSTGRES_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD` and `KEYCLOAK_CLIENT_SECRET` (at least 32 characters) in `.env` (never committed). Every `docker compose` command needs it, even for a service that does not use the database, so that the database never starts without a password.
+- First time only: `cp .env.example .env` and set your own `POSTGRES_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_CLIENT_SECRET` (at least 32 characters) and the first admin (`FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD`: at least 8 characters, not the email) in `.env` (never committed). Every `docker compose` command needs it, even for a service that does not use the database, so that the database never starts without a password.
 - `docker compose up --build`: web UI on `localhost:3000`, backend on `localhost:8080`, PostgreSQL on `localhost:5432`, Keycloak admin console on `localhost:8081`, MQTT broker on `localhost:1883`
 - `docker compose down`: stop it (the data stays in the `db-data` and `keycloak-data` volumes; `docker compose down -v` erases them)
 

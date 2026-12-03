@@ -17,7 +17,18 @@ Feature: Courier dashboard
     Then the dashboard lists the uses of "AV-03", "AV-02" and "AV-01" in this order
     And the dashboard does not list the use of "AV-04"
 
+  @BR7 @BR10
   Scenario: Each use shows its duration, distance and overtime charged to the chain
     Given the courier has a past use of 40 min and 12.5 km that ended 16 minutes after the end of their shift
     When the courier opens the dashboard
     Then the use shows a duration of 40 min, a distance of 12.5 km and an overtime charge of € 2 to the chain
+
+  Scenario: A courier with no uses sees an empty list
+    Given the courier has no uses
+    When the courier opens the dashboard
+    Then the dashboard lists no uses
+
+  Scenario: Only a courier can open the courier dashboard
+    Given a user logged in with the role operator
+    When the user opens the courier dashboard
+    Then the request is forbidden
