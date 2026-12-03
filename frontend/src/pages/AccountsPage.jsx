@@ -35,7 +35,7 @@ export default function AccountsPage({ title }) {
           return
         }
         if (!response.ok) {
-          throw new Error(await problemMessage(response, LOAD_FAILED))
+          throw new Error(LOAD_FAILED)
         }
         const list = await response.json()
         if (current) {
