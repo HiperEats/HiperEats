@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.context.PropertyPlaceholderAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import pt.ua.hipereats.domain.fleet.LowBatteryRule;
 import pt.ua.hipereats.domain.fleet.ScooterType;
 import pt.ua.hipereats.domain.fleet.ScooterTypeRule;
 
@@ -24,7 +25,8 @@ class RulesConfigurationTest {
             .withPropertyValues(
                     "hipereats.rules.range.standard-full-km=25",
                     "hipereats.rules.range.long-range-full-km=50",
-                    "hipereats.rules.range.margin=1.2");
+                    "hipereats.rules.range.margin=1.2",
+                    "hipereats.rules.low-battery.alert-level-percent=15");
 
     @Test
     @Requirement("HE-31")
@@ -44,5 +46,34 @@ class RulesConfigurationTest {
     void whenStandardLimitIsNotConfigured_thenApplicationDoesNotStart() {
         application.run(context -> assertThat(context).getFailure()
                 .hasStackTraceContaining("hipereats.rules.scooter-type.standard-max-km"));
+    }
+
+    @Test
+    @Requirement("HE-61")
+    @DisplayName("BR8: the low-battery alert level is read from hipereats.rules.low-battery.alert-level-percent")
+    void whenAlertLevelIsConfiguredAt20Percent_thenTheRuleUsesIt() {
+        application.withPropertyValues("hipereats.rules.scooter-type.standard-max-km=2",
+                        "hipereats.rules.low-battery.alert-level-percent=20")
+                .run(context -> {
+                    LowBatteryRule rule = context.getBean(LowBatteryRule.class);
+
+                    assertThat(rule.isLow(20)).isTrue();
+                    assertThat(rule.isLow(21)).isFalse();
+                });
+    }
+
+    @Test
+    @Requirement("HE-61")
+    void whenAlertLevelIsNotConfigured_thenApplicationDoesNotStart() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(PropertyPlaceholderAutoConfiguration.class))
+                .withUserConfiguration(RulesConfiguration.class)
+                .withPropertyValues(
+                        "hipereats.rules.range.standard-full-km=25",
+                        "hipereats.rules.range.long-range-full-km=50",
+                        "hipereats.rules.range.margin=1.2",
+                        "hipereats.rules.scooter-type.standard-max-km=2")
+                .run(context -> assertThat(context).getFailure()
+                        .hasStackTraceContaining("hipereats.rules.low-battery.alert-level-percent"));
     }
 }
