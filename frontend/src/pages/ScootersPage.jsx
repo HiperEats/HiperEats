@@ -3,8 +3,8 @@ import { problemMessage, sendJson, apiFetch } from '../api/client'
 import ScooterDetails from '../components/ScooterDetails'
 
 // The operator finds a scooter by its code and changes its state: activates and deactivates it
-// (HE-180, API of HE-30) and retires it (HE-181, API of HE-37). There is no endpoint that lists the scooters of a store, so the page
-// works on one scooter at a time.
+// (HE-180, API of HE-30) and retires it (HE-181, API of HE-37). There is no endpoint that lists
+// the scooters of a store, so the page works on one scooter at a time.
 
 const NOT_FOUND = 'Scooter not found'
 const READ_FAILED = 'The scooter could not be read. Try again.'
@@ -121,14 +121,17 @@ export default function ScootersPage({ title }) {
           )}
           {confirmingRetire && canRetire && (
             // Retiring cannot be undone, so the operator confirms it with the scooter's code in view.
+            // The focus starts on Cancel, the safe choice, and Escape cancels too.
             <div role="alertdialog" aria-labelledby="retire-title" aria-describedby="retire-text"
-                 className="confirmation" data-testid="retire-confirmation">
+                 className="confirmation" data-testid="retire-confirmation"
+                 onKeyDown={(event) => event.key === 'Escape' && setConfirmingRetire(false)}>
               <h3 id="retire-title">Retire scooter {scooter.code}?</h3>
               <p id="retire-text">This cannot be undone: a retired scooter never changes state again.</p>
               <div className="actions">
                 <button type="button" disabled={busy} onClick={() => changeState('RETIRED')}
                         data-testid="retire-confirm">Yes, retire {scooter.code}</button>
-                <button type="button" onClick={() => setConfirmingRetire(false)} data-testid="retire-cancel">Cancel</button>
+                <button type="button" autoFocus onClick={() => setConfirmingRetire(false)}
+                        data-testid="retire-cancel">Cancel</button>
               </div>
             </div>
           )}
