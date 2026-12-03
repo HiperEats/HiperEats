@@ -1,3 +1,4 @@
+import AccountsPage from './pages/AccountsPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import RegisterScooterPage from './pages/RegisterScooterPage'
 
@@ -8,7 +9,7 @@ import RegisterScooterPage from './pages/RegisterScooterPage'
 // one scooter) is reachable but not listed in the menu.
 
 export const PAGES = [
-  { id: 'accounts', path: '/accounts', title: 'Accounts', roles: ['ADMIN'], component: PlaceholderPage },
+  { id: 'accounts', path: '/accounts', title: 'Accounts', roles: ['ADMIN'], component: AccountsPage },
   { id: 'scooters', path: '/scooters', title: 'Scooters', roles: ['OPERATOR'], component: PlaceholderPage },
   {
     id: 'register-scooter', path: '/scooters/new', title: 'Register scooter', roles: ['OPERATOR'],

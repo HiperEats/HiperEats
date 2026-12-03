@@ -27,6 +27,7 @@ import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.account.UserAccount;
 import pt.ua.hipereats.domain.fleet.Store;
 import pt.ua.hipereats.domain.fleet.StoreNotFoundException;
+import pt.ua.hipereats.domain.fleet.StoreSummary;
 
 class AccountServiceTest {
 
@@ -86,6 +87,11 @@ class AccountServiceTest {
         @Override
         public boolean exists(long storeId) {
             return storeId == AVEIRO;
+        }
+
+        @Override
+        public List<StoreSummary> listAll() {
+            return List.of(new StoreSummary(AVEIRO, "Aveiro"));
         }
     }
 
