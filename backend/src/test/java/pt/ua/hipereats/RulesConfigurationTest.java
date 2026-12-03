@@ -6,14 +6,20 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.autoconfigure.context.PropertyPlaceholderAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import pt.ua.hipereats.domain.fleet.ScooterType;
 import pt.ua.hipereats.domain.fleet.ScooterTypeRule;
 
-/** The rule values come from configuration (AGENTS.md, section 4), not from constants. */
+/**
+ * The rule values come from configuration (AGENTS.md, section 4), not from constants. The placeholder
+ * resolver is the application's own, so a missing value fails as it does at start-up.
+ */
 class RulesConfigurationTest {
 
     private final ApplicationContextRunner application = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(PropertyPlaceholderAutoConfiguration.class))
             .withUserConfiguration(RulesConfiguration.class)
             .withPropertyValues(
                     "hipereats.rules.range.standard-full-km=25",

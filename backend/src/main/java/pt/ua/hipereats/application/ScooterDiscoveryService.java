@@ -10,9 +10,12 @@ import pt.ua.hipereats.application.port.in.AvailableScooter;
 import pt.ua.hipereats.application.port.in.AvailableScootersQuery;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
 import pt.ua.hipereats.application.port.out.TelemetryRepository;
+import pt.ua.hipereats.application.port.out.UserAccountRepository;
+import pt.ua.hipereats.domain.account.UserAccount;
 import pt.ua.hipereats.domain.fleet.RangeRule;
 import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.fleet.ScooterState;
+import pt.ua.hipereats.domain.fleet.ScooterTypeRule;
 
 /** Vehicle discovery: what a courier sees when choosing a scooter (HE-31). */
 @Service
@@ -20,19 +23,29 @@ public class ScooterDiscoveryService implements AvailableScootersQuery {
 
     private final ScooterRepository scooters;
     private final TelemetryRepository telemetry;
+    private final UserAccountRepository accounts;
     private final RangeRule rangeRule;
+    private final ScooterTypeRule typeRule;
 
     public ScooterDiscoveryService(ScooterRepository scooters, TelemetryRepository telemetry,
-                                   RangeRule rangeRule) {
+                                   UserAccountRepository accounts, RangeRule rangeRule,
+                                   ScooterTypeRule typeRule) {
         this.scooters = scooters;
         this.telemetry = telemetry;
+        this.accounts = accounts;
         this.rangeRule = rangeRule;
+        this.typeRule = typeRule;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<AvailableScooter> availableFor(long storeId, BigDecimal deliveryDistanceKm) {
-        return scooters.findByStoreAndState(storeId, ScooterState.AVAILABLE).stream()
+    public List<AvailableScooter> availableFor(String courierEmail, BigDecimal deliveryDistanceKm) {
+        Optional<Long> courierStore = accounts.findByEmail(courierEmail).map(UserAccount::storeId);
+        if (courierStore.isEmpty()) {
+            return List.of();
+        }
+        return scooters.findByStoreAndState(courierStore.get(), ScooterState.AVAILABLE).stream()
+                .filter(scooter -> typeRule.serves(scooter.type(), deliveryDistanceKm))
                 .flatMap(scooter -> withBattery(scooter).stream())
                 .filter(scooter -> rangeRule.covers(scooter.type(), scooter.batteryPercent(),
                         deliveryDistanceKm))

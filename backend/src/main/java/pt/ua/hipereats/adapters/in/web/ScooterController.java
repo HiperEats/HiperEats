@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -88,18 +89,22 @@ public class ScooterController {
     }
 
     /**
-     * The courier sees the scooters of a store that can serve a delivery at this distance (HE-31,
-     * BR1). The store is a parameter until the courier's account tells which store they work at.
+     * The courier sees the available scooters of their own store that can serve a delivery at this
+     * distance (HE-31, BR1, BR14). The store is the one on the courier's account (HE-35); a store sent
+     * in the request is ignored. Each role lists scooters through its own filter on this resource;
+     * without {@code available=true} this method does not answer (400).
+     *
+     * @param courier the logged-in courier, whose name is the email of the account
      */
-    @GetMapping
+    @GetMapping(params = "available=true")
     @PreAuthorize("hasRole('COURIER')")
-    public List<AvailableScooterResponse> available(@RequestParam long storeId,
-                                                    @RequestParam BigDecimal deliveryDistanceKm) {
+    public List<AvailableScooterResponse> available(@RequestParam BigDecimal deliveryDistanceKm,
+                                                    Authentication courier) {
         if (deliveryDistanceKm.signum() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "deliveryDistanceKm must be greater than 0");
         }
-        return availableScooters.availableFor(storeId, deliveryDistanceKm).stream()
+        return availableScooters.availableFor(courier.getName(), deliveryDistanceKm).stream()
                 .map(AvailableScooterResponse::from)
                 .toList();
     }
