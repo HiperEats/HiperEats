@@ -5,9 +5,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,10 +24,15 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import pt.ua.hipereats.application.port.in.AvailableScooter;
+import pt.ua.hipereats.application.port.in.AvailableScootersQuery;
 import pt.ua.hipereats.application.port.in.RegisterScooterCommand;
 import pt.ua.hipereats.application.port.in.RegisterScooterUseCase;
 import pt.ua.hipereats.application.port.in.ChangeScooterStateUseCase;
@@ -55,6 +63,9 @@ class ScooterControllerTest {
 
     @MockitoBean
     private ScooterQuery scooterQuery;
+
+    @MockitoBean
+    private AvailableScootersQuery availableScooters;
 
     @MockitoBean
     private ChangeScooterStateUseCase changeScooterState;
@@ -228,6 +239,122 @@ class ScooterControllerTest {
                 .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
         assertThat(result).bodyJson().extractingPath("$.title").isEqualTo("Scooter not found");
         then(scooterQuery).should().findByCode("XX-99");
+    }
+
+    /** The courier of the requests below; the backend reads the courier's store from the account. */
+    private static final String RITA = "rita@example.test";
+
+    /**
+     * A courier's request, authenticated as in the application ({@code AccountRolesConverter}): the
+     * name of the authentication is the account's email, normalized, while {@code sub} is Keycloak's
+     * own user id, which the platform never uses. The claim is not normalized (it differs in case
+     * from the name), so a controller that uses {@code sub} or the raw claim fails; reading the name,
+     * or the claim through {@code TokenClaims.email}, passes.
+     */
+    private static RequestPostProcessor courier() {
+        Jwt token = Jwt.withTokenValue("token").header("alg", "none")
+                .subject("0b6f6f0e-6c1d-4a51-9d55-2f0d3c1a7e10")
+                .claim("email", "Rita@Example.TEST")
+                .build();
+        return authentication(new JwtAuthenticationToken(token,
+                List.of(new SimpleGrantedAuthority("ROLE_COURIER")), RITA));
+    }
+
+    private MvcTestResult getAvailable(String query) {
+        return getAvailable(query, courier());
+    }
+
+    private MvcTestResult getAvailable(String query, RequestPostProcessor user) {
+        return mvc.get().uri("/api/v1/scooters?" + query).with(user).exchange();
+    }
+
+    @Test
+    @Requirement("HE-31")
+    void whenNoTokenIsSent_thenUnauthorizedAndNoScooterIsListed() {
+        MvcTestResult result = mvc.get().uri("/api/v1/scooters?available=true&deliveryDistanceKm=1").exchange();
+
+        assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
+        then(availableScooters).shouldHaveNoInteractions();
+    }
+
+    /** Choosing a scooter for a delivery is what a courier does. */
+    @ParameterizedTest
+    @ValueSource(strings = {"OPERATOR", "TECHNICIAN", "CHAIN_MANAGER", "ADMIN"})
+    @Requirement("HE-31")
+    void whenUserIsNotACourier_thenForbiddenAndNoScooterIsListed(String role) {
+        MvcTestResult result = getAvailable("available=true&deliveryDistanceKm=1", loggedInAs(role));
+
+        assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
+        then(availableScooters).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @Requirement("HE-31")
+    void whenCourierAsksForAvailableScooters_thenEachShowsItsTypeAndBattery() {
+        given(availableScooters.availableFor(RITA, new BigDecimal("2.5"))).willReturn(List.of(
+                new AvailableScooter("AV-01", ScooterType.STANDARD, 80),
+                new AvailableScooter("AV-LR", ScooterType.LONG_RANGE, 60)));
+
+        MvcTestResult result = getAvailable("available=true&deliveryDistanceKm=2.5");
+
+        assertThat(result).hasStatusOk().bodyJson().isStrictlyEqualTo("""
+                [{"code": "AV-01", "type": "STANDARD", "batteryPercent": 80},
+                 {"code": "AV-LR", "type": "LONG_RANGE", "batteryPercent": 60}]
+                """);
+    }
+
+    /**
+     * The store is the courier's own (HE-35). A {@code storeId} sent next to the filter is ignored on
+     * purpose, not refused: the request still asks for the courier's own available scooters.
+     */
+    @Test
+    @Requirement("HE-31")
+    void whenCourierSendsAStore_thenTheScootersOfTheCouriersOwnStoreAreListed() {
+        given(availableScooters.availableFor(RITA, BigDecimal.ONE)).willReturn(List.of(
+                new AvailableScooter("AV-01", ScooterType.STANDARD, 80)));
+
+        MvcTestResult result = getAvailable("available=true&deliveryDistanceKm=1&storeId=2");
+
+        assertThat(result).hasStatusOk().bodyJson().isStrictlyEqualTo("""
+                [{"code": "AV-01", "type": "STANDARD", "batteryPercent": 80}]
+                """);
+    }
+
+    @Test
+    @Requirement("HE-31")
+    void whenNoScooterIsAvailable_thenEmptyList() {
+        given(availableScooters.availableFor(RITA, BigDecimal.ONE)).willReturn(List.of());
+
+        assertThat(getAvailable("available=true&deliveryDistanceKm=1")).hasStatusOk()
+                .bodyJson().isStrictlyEqualTo("[]");
+        then(availableScooters).should().availableFor(RITA, BigDecimal.ONE);
+    }
+
+    @ParameterizedTest
+    @Requirement("HE-31")
+    @ValueSource(strings = {"available=true", "available=true&deliveryDistanceKm=far",
+            "available=true&deliveryDistanceKm=0", "available=true&deliveryDistanceKm=-1"})
+    void whenDeliveryDistanceIsMissingOrInvalid_thenBadRequest(String query) {
+        MvcTestResult result = getAvailable(query);
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        then(availableScooters).should(never()).availableFor(any(), any());
+    }
+
+    /**
+     * Each role lists scooters only through its own filter (HE-61 and HE-63 add theirs); without
+     * "available=true" this list is not what the courier asked for.
+     */
+    @ParameterizedTest
+    @Requirement("HE-31")
+    @ValueSource(strings = {"deliveryDistanceKm=1", "available=false&deliveryDistanceKm=1"})
+    void whenTheAvailableFilterIsMissing_thenBadRequestAndNoScooterIsListed(String query) {
+        MvcTestResult result = getAvailable(query);
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        then(availableScooters).shouldHaveNoInteractions();
     }
 
     private MvcTestResult patch(String code, String json) {

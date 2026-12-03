@@ -1,16 +1,16 @@
-import { useState } from 'react'
-import { problemMessage, sendJson } from '../api/client'
+import { useEffect, useState } from 'react'
+import { apiFetch, problemMessage, sendJson } from '../api/client'
 import ScooterDetails from '../components/ScooterDetails'
 import { SCOOTER_TYPES } from '../scooters'
 
-// The operator registers a scooter at a store (HE-179, API of HE-29). The store is given by its id
-// until there is an endpoint that lists the stores.
+// The operator registers a scooter at a store (HE-179, API of HE-29), chosen from the list of
+// stores (GET /api/v1/stores, HE-267).
 
 const EMPTY = { code: '', type: '', storeId: '' }
 const NOT_REGISTERED = 'The scooter could not be registered. Try again.'
+const STORES_FAILED = 'The stores could not be loaded.'
 // The format the API accepts (RegisterScooterRequest): it is part of the scooter's URL.
 const CODE_FORMAT = /^[A-Za-z0-9-]{1,32}$/
-const STORE_ID_FORMAT = /^[1-9]\d*$/
 
 /** The message of each invalid field, by field; empty when the form can be sent. */
 function validate({ code, type, storeId }) {
@@ -23,8 +23,8 @@ function validate({ code, type, storeId }) {
   if (!type) {
     errors.type = 'Choose the type.'
   }
-  if (!STORE_ID_FORMAT.test(storeId)) {
-    errors.storeId = 'Enter the id of the store, a whole number from 1.'
+  if (!storeId) {
+    errors.storeId = 'Choose the store.'
   }
   return errors
 }
@@ -48,6 +48,34 @@ export default function RegisterScooterPage({ title }) {
   const [failure, setFailure] = useState(null)
   const [registered, setRegistered] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [stores, setStores] = useState([])
+
+  useEffect(() => {
+    let current = true
+    async function loadStores() {
+      try {
+        const response = await apiFetch('/api/v1/stores')
+        if (response.status === 401) {
+          return // apiFetch already sent the user to the log-in page
+        }
+        if (!response.ok) {
+          throw new Error(STORES_FAILED)
+        }
+        const list = await response.json()
+        if (current) {
+          setStores(list)
+        }
+      } catch {
+        if (current) {
+          setFailure(STORES_FAILED)
+        }
+      }
+    }
+    void loadStores()
+    return () => {
+      current = false
+    }
+  }, [])
 
   function change(event) {
     const { name, value } = event.target
@@ -100,9 +128,12 @@ export default function RegisterScooterPage({ title }) {
         </select>
         <FieldError name="type" errors={errors} />
 
-        <label htmlFor="register-storeId">Store id</label>
-        <input id="register-storeId" name="storeId" type="number" min="1" step="1" inputMode="numeric" required
-               value={values.storeId} onChange={change} data-testid="register-store" {...errorProps('storeId', errors)} />
+        <label htmlFor="register-storeId">Store</label>
+        <select id="register-storeId" name="storeId" required value={values.storeId} onChange={change}
+                data-testid="register-store" {...errorProps('storeId', errors)}>
+          <option value="">Choose a store</option>
+          {stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
+        </select>
         <FieldError name="storeId" errors={errors} />
 
         {failure && <p role="alert" className="error" data-testid="register-failure">{failure}</p>}
@@ -112,7 +143,8 @@ export default function RegisterScooterPage({ title }) {
       {registered && (
         <section aria-labelledby="registered-heading">
           <h3 id="registered-heading">Scooter registered</h3>
-          <ScooterDetails scooter={registered} testId="registered-scooter" />
+          <ScooterDetails scooter={registered} testId="registered-scooter"
+                          storeName={stores.find((store) => store.id === registered.storeId)?.name} />
         </section>
       )}
     </section>

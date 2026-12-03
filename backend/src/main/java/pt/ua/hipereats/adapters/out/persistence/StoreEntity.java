@@ -13,6 +13,9 @@ class StoreEntity {
     @Id
     private Long id;
 
+    @Column(nullable = false)
+    private String name;
+
     @Column(name = "fleet_capacity", nullable = false)
     private int fleetCapacity;
 
@@ -22,6 +25,10 @@ class StoreEntity {
 
     Long getId() {
         return id;
+    }
+
+    String getName() {
+        return name;
     }
 
     int getFleetCapacity() {
