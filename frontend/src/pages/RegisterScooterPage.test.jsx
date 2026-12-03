@@ -89,6 +89,28 @@ describe('Register scooter page', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('The stores could not be loaded.')
     })
 
+    it('when the stores cannot be loaded and the form is sent, still says the stores could not be loaded', async () => {
+      stubApi({ [STORES]: json(500, null) })
+      loggedInAs('OPERATOR')
+      renderAt('/scooters/new')
+      await screen.findByRole('alert')
+
+      fillIn({ storeId: '' })
+      register()
+
+      expect(screen.getByRole('alert')).toHaveTextContent('The stores could not be loaded.')
+      expect(screen.getByLabelText('Store')).toHaveAccessibleDescription('Choose the store.')
+      expect(postsToScooters()).toHaveLength(0)
+    })
+
+    it('when there are no stores, says so', async () => {
+      stubApi({ [STORES]: json(200, []) })
+      loggedInAs('OPERATOR')
+      renderAt('/scooters/new')
+
+      expect(await screen.findByText('There are no stores to register a scooter at.')).toBeInTheDocument()
+    })
+
     it('when the stores cannot be read because the session ended (401), goes back to the log-in page', async () => {
       stubApi({ [STORES]: json(401, { status: 401 }) })
       loggedInAs('OPERATOR')
@@ -136,7 +158,7 @@ describe('Register scooter page', () => {
   })
 
   describe('registering', () => {
-    it('when the API answers 201, sends the scooter with the token and shows it inactive (BR13)', async () => {
+    it('when the API answers 201, sends the scooter with the token and shows it inactive', async () => {
       await openAsOperator({
         [SCOOTERS]: json(201, { code: 'SC-001', type: 'LONG_RANGE', state: 'INACTIVE', storeId: 2 }),
       })
