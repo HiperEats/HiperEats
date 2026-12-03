@@ -92,5 +92,7 @@ class SessionControllerTest {
         assertThat(result).hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
                 .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
         assertThat(result).bodyJson().extractingPath("$.status").isEqualTo(503);
+        assertThat(result).bodyJson().extractingPath("$.detail")
+                .isEqualTo("Logging in is not available right now. Try again in a few seconds.");
     }
 }

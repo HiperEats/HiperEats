@@ -284,4 +284,13 @@ class UserControllerTest {
         assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
         then(createAccount).should(never()).createAccount(any());
     }
+
+    @Test
+    @Requirement("HE-35")
+    void whenKeycloakIsDownWhileCreatingAnAccount_thenTheMessageIsAboutCreatingAccounts() {
+        given(createAccount.createAccount(any())).willThrow(new IdentityProviderUnavailableException("Keycloak could not be reached"));
+
+        assertThat(create(RITA_AT_AVEIRO, sofiaAs("ADMIN"))).bodyJson().extractingPath("$.detail")
+                .isEqualTo("Accounts cannot be created right now. Try again in a few seconds.");
+    }
 }

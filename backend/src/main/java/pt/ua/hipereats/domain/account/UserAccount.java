@@ -24,10 +24,16 @@ public record UserAccount(Long id, String email, String name, Role role, Long st
                           Instant deactivatedAt) {
 
     /** Something before and after one "@"; the real check is that the person receives mail there. */
+    /** The longest email address (RFC 5321), as the column {@code user_accounts.email}. */
+    public static final int MAX_EMAIL_LENGTH = 254;
+
     private static final Pattern EMAIL_FORMAT = Pattern.compile("[^@\\s]+@[^@\\s]+");
 
     public UserAccount {
         email = normalizeEmail(email);
+        if (email.length() > MAX_EMAIL_LENGTH) {
+            throw new InvalidAccountException("The email has more than " + MAX_EMAIL_LENGTH + " characters");
+        }
         if (!EMAIL_FORMAT.matcher(email).matches()) {
             throw new InvalidAccountException("Not an email address: " + email);
         }
