@@ -18,7 +18,6 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import pt.ua.hipereats.application.port.in.NewAccount;
 import pt.ua.hipereats.application.port.in.Session;
-import pt.ua.hipereats.application.port.in.StoreSummary;
 import pt.ua.hipereats.application.port.out.IdentityProvider;
 import pt.ua.hipereats.application.port.out.IssuedToken;
 import pt.ua.hipereats.application.port.out.StoreRepository;
@@ -28,6 +27,7 @@ import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.account.UserAccount;
 import pt.ua.hipereats.domain.fleet.Store;
 import pt.ua.hipereats.domain.fleet.StoreNotFoundException;
+import pt.ua.hipereats.domain.fleet.StoreSummary;
 
 class AccountServiceTest {
 

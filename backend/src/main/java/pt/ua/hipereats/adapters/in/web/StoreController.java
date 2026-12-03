@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import pt.ua.hipereats.application.port.in.StoreQuery;
-import pt.ua.hipereats.application.port.in.StoreSummary;
+import pt.ua.hipereats.domain.fleet.StoreSummary;
 
 /**
  * The stores of the platform (AGENTS.md, section 5: {@code /stores}), for the forms that choose one:

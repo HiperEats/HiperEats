@@ -2,8 +2,8 @@ package pt.ua.hipereats.application.port.out;
 
 import java.util.List;
 import java.util.Optional;
-import pt.ua.hipereats.application.port.in.StoreSummary;
 import pt.ua.hipereats.domain.fleet.Store;
+import pt.ua.hipereats.domain.fleet.StoreSummary;
 
 /** Outbound port: the stores and the size of their fleets. */
 public interface StoreRepository {

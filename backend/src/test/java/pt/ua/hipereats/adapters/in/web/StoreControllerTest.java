@@ -21,7 +21,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import pt.ua.hipereats.application.port.in.AccountStatusQuery;
 import pt.ua.hipereats.application.port.in.StoreQuery;
-import pt.ua.hipereats.application.port.in.StoreSummary;
+import pt.ua.hipereats.domain.fleet.StoreSummary;
 
 /**
  * The stores of the platform, for the forms of the admin (HE-267: the store of a new account) and
