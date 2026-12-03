@@ -1,0 +1,220 @@
+import { act, fireEvent, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { loadSession } from '../auth/session'
+import { json, loggedInAs, renderAt, stubApi } from '../test/helpers'
+
+// The page where the operator finds a scooter by its code and changes its state: activates and
+// deactivates it (HE-180, API of HE-30).
+
+const SCOOTER = '/api/v1/scooters/SC-001'
+
+function scooter(state) {
+  return { code: 'SC-001', type: 'STANDARD', state, storeId: 1 }
+}
+
+function find(code = 'SC-001') {
+  fireEvent.change(screen.getByLabelText('Scooter code'), { target: { value: code } })
+  fireEvent.click(screen.getByRole('button', { name: 'Find' }))
+}
+
+function patches() {
+  return fetch.mock.calls.filter(([url, request]) => url === SCOOTER && request?.method === 'PATCH')
+}
+
+/** Answers GET with the scooter in this state, and PATCH with what `patch` returns. */
+function scooterApi(state, patch = () => json(500, null)) {
+  return { [SCOOTER]: (request) => (request?.method === 'PATCH' ? patch(request) : json(200, scooter(state))) }
+}
+
+function openAsOperator(responses = {}) {
+  stubApi(responses)
+  loggedInAs('OPERATOR')
+  renderAt('/scooters')
+}
+
+async function findScooter(state, patch) {
+  openAsOperator(scooterApi(state, patch))
+  find()
+  return screen.findByTestId('scooter')
+}
+
+describe('Scooters page', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+  })
+
+  describe('who sees it', () => {
+    it.each(['ADMIN', 'COURIER', 'TECHNICIAN', 'CHAIN_MANAGER'])(
+      'when a user with role %s opens it, shows the forbidden page and no state buttons',
+      (role) => {
+        stubApi()
+        loggedInAs(role)
+        renderAt('/scooters')
+
+        expect(screen.getByRole('heading', { name: 'Forbidden' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Activate' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Deactivate' })).not.toBeInTheDocument()
+      },
+    )
+  })
+
+  describe('finding a scooter', () => {
+    it('when the code is known, shows its type, store and state, read with the token', async () => {
+      const found = await findScooter('AVAILABLE')
+
+      const [, request] = fetch.mock.calls.find(([url]) => url === SCOOTER)
+      expect(request.headers.get('Authorization')).toBe('Bearer token-of-OPERATOR')
+      expect(within(found).getByTestId('scooter-code')).toHaveTextContent('SC-001')
+      expect(within(found).getByTestId('scooter-type')).toHaveTextContent('Standard')
+      expect(within(found).getByTestId('scooter-store')).toHaveTextContent('1')
+      expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Available')
+    })
+
+    it('when the code is unknown, says "Scooter not found"', async () => {
+      openAsOperator({ '/api/v1/scooters/NOPE': json(404, { status: 404, detail: 'Scooter NOPE does not exist' }) })
+
+      find('NOPE')
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Scooter not found')
+      expect(screen.queryByTestId('scooter')).not.toBeInTheDocument()
+    })
+
+    it('when the code is empty, asks for it and calls nothing', () => {
+      openAsOperator()
+
+      find('  ')
+
+      expect(screen.getByLabelText('Scooter code')).toHaveAccessibleDescription('Enter the code of the scooter.')
+      expect(fetch.mock.calls.filter(([url]) => url.startsWith('/api/v1/scooters'))).toHaveLength(0)
+    })
+
+    it('when the code has characters a URL reserves, sends it encoded', async () => {
+      openAsOperator({ '/api/v1/scooters/A%2FB': json(404, { status: 404 }) })
+
+      find('A/B')
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Scooter not found')
+    })
+
+    it('when the scooter cannot be read, says so', async () => {
+      openAsOperator({ [SCOOTER]: () => Promise.reject(new TypeError('Failed to fetch')) })
+
+      find()
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('The scooter could not be read. Try again.')
+    })
+  })
+
+  describe('activating and deactivating', () => {
+    it.each([
+      { state: 'INACTIVE', activate: true, deactivate: false },
+      { state: 'AVAILABLE', activate: false, deactivate: true },
+      { state: 'MAINTENANCE', activate: false, deactivate: true },
+      { state: 'RESERVED', activate: false, deactivate: false },
+      { state: 'IN_USE', activate: false, deactivate: false },
+    ])('when the scooter is $state, Activate enabled: $activate, Deactivate enabled: $deactivate', async ({ state, activate, deactivate }) => {
+      const found = await findScooter(state)
+
+      expect(within(found).getByRole('button', { name: 'Activate' }).disabled).toBe(!activate)
+      expect(within(found).getByRole('button', { name: 'Deactivate' }).disabled).toBe(!deactivate)
+    })
+
+    it('when an inactive scooter is activated, sends AVAILABLE and shows the state Available', async () => {
+      const found = await findScooter('INACTIVE', () => json(200, scooter('AVAILABLE')))
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Activate' }))
+
+      await vi.waitFor(() => expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Available'))
+      const [, request] = patches()[0]
+      expect(JSON.parse(request.body)).toEqual({ state: 'AVAILABLE' })
+      expect(request.headers.get('Authorization')).toBe('Bearer token-of-OPERATOR')
+    })
+
+    it.each(['AVAILABLE', 'MAINTENANCE'])('when a scooter %s is deactivated, sends INACTIVE and shows the state Inactive', async (state) => {
+      const found = await findScooter(state, () => json(200, scooter('INACTIVE')))
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Deactivate' }))
+
+      await vi.waitFor(() => expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Inactive'))
+      expect(JSON.parse(patches()[0][1].body)).toEqual({ state: 'INACTIVE' })
+    })
+
+    it('when the API refuses the change (409), shows its message and reads the state again', async () => {
+      let reads = 0
+      openAsOperator({
+        [SCOOTER]: (request) => {
+          if (request?.method === 'PATCH') {
+            return json(409, { status: 409, detail: 'Scooter SC-001 cannot go from IN_USE to INACTIVE' })
+          }
+          reads += 1
+          return json(200, scooter(reads === 1 ? 'AVAILABLE' : 'IN_USE'))
+        },
+      })
+      find()
+      const found = await screen.findByTestId('scooter')
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Deactivate' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Scooter SC-001 cannot go from IN_USE to INACTIVE')
+      await vi.waitFor(() => expect(within(found).getByTestId('scooter-state')).toHaveTextContent('In use'))
+      expect(within(found).getByRole('button', { name: 'Deactivate' })).toBeDisabled()
+    })
+
+    it('when the change fails with no message, says the state was not changed', async () => {
+      const found = await findScooter('INACTIVE', () => json(500, null))
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Activate' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('The state could not be changed. Try again.')
+      expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Inactive')
+    })
+
+    it('when the scooter no longer exists (404), says "Scooter not found"', async () => {
+      const found = await findScooter('INACTIVE', () => json(404, { status: 404, detail: 'Scooter SC-001 does not exist' }))
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Activate' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Scooter not found')
+      expect(screen.queryByTestId('scooter')).not.toBeInTheDocument()
+    })
+
+    it('when the backend cannot be reached, says the state was not changed', async () => {
+      const found = await findScooter('AVAILABLE', () => Promise.reject(new TypeError('Failed to fetch')))
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Deactivate' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('The state could not be changed. Try again.')
+      expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Available')
+    })
+
+    it('when a button is clicked twice while changing, changes the state only once', async () => {
+      let answer
+      const found = await findScooter('INACTIVE', () => new Promise((resolve) => { answer = resolve }))
+
+      const button = within(found).getByRole('button', { name: 'Activate' })
+      fireEvent.click(button)
+      expect(button).toBeDisabled()
+      fireEvent.click(button)
+      await act(async () => answer(json(200, scooter('AVAILABLE'))))
+
+      expect(patches()).toHaveLength(1)
+    })
+
+    it('when the scooter is retired, shows no state buttons', async () => {
+      const found = await findScooter('RETIRED')
+
+      expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Retired')
+      expect(within(found).queryByRole('button')).not.toBeInTheDocument()
+    })
+
+    it('when the API answers 401, goes back to the log-in page', async () => {
+      const found = await findScooter('INACTIVE', () => json(401, { status: 401 }))
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Activate' }))
+
+      expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument()
+      expect(loadSession()).toBeNull()
+    })
+  })
+})
