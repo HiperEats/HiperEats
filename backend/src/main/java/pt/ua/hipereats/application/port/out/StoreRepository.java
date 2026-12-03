@@ -11,4 +11,7 @@ public interface StoreRepository {
      * so that registrations at the same store run one after the other (BR13 under concurrency).
      */
     Optional<Store> findAndLock(long storeId);
+
+    /** Whether a store with this id exists (HE-35: the store of a new account). */
+    boolean exists(long storeId);
 }

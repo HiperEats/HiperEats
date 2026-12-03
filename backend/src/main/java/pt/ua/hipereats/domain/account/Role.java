@@ -6,5 +6,10 @@ public enum Role {
     TECHNICIAN,
     OPERATOR,
     CHAIN_MANAGER,
-    ADMIN
+    ADMIN;
+
+    /** Couriers and technicians work at one store (HE-35); the other roles have no store. */
+    public boolean belongsToStore() {
+        return this == COURIER || this == TECHNICIAN;
+    }
 }

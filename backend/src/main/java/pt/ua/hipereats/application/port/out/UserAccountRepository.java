@@ -12,7 +12,11 @@ public interface UserAccountRepository {
 
     Optional<UserAccount> findById(long id);
 
-    /** Saves a new account, or the changes of an existing one (same id), and returns it with its id. */
+    /**
+     * Saves a new account, or the changes of an existing one (same id), and returns it with its id.
+     *
+     * @throws pt.ua.hipereats.application.EmailAlreadyUsedException when another account has the email
+     */
     UserAccount save(UserAccount account);
 
     /**
@@ -23,4 +27,7 @@ public interface UserAccountRepository {
 
     /** Every account, ordered by email. */
     List<UserAccount> findAll();
+
+    /** Whether any account, active or not, is an admin (HE-35: the first admin). */
+    boolean anyAdmin();
 }

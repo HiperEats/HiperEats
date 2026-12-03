@@ -19,8 +19,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
-import pt.ua.hipereats.application.port.out.TokenIssuer;
-import pt.ua.hipereats.application.port.out.UserAccountRepository;
 import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.account.UserAccount;
 import pt.ua.hipereats.domain.fleet.ScooterState;
@@ -39,10 +37,7 @@ class ScooterActivationIT {
     private DataSource dataSource;
 
     @Autowired
-    private UserAccountRepository accounts;
-
-    @Autowired
-    private TokenIssuer tokenIssuer;
+    private TestAccounts accounts;
 
     private FleetTestData data;
     private long storeId;
@@ -54,9 +49,9 @@ class ScooterActivationIT {
     void setUp() {
         data = new FleetTestData(dataSource);
         storeId = data.createStore(10);
-        UserAccount account = accounts.save(UserAccount.newAccount(
-                "operator-" + UUID.randomUUID() + "@example.test", "{noop}unused", Role.OPERATOR));
-        operator = "Bearer " + tokenIssuer.issue(account).value();
+        UserAccount account = accounts.create(
+                "operator-" + UUID.randomUUID() + "@example.test", Role.OPERATOR);
+        operator = "Bearer " + accounts.tokenOf(account);
     }
 
     private ResponseSpec changeState(String code, ScooterState state) {

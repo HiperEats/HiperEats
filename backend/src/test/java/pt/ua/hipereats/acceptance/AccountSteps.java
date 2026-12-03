@@ -10,26 +10,27 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import javax.sql.DataSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
-import pt.ua.hipereats.application.port.out.PasswordHasher;
-import pt.ua.hipereats.application.port.out.UserAccountRepository;
+import pt.ua.hipereats.FleetTestData;
+import pt.ua.hipereats.TestAccounts;
 import pt.ua.hipereats.domain.account.Role;
-import pt.ua.hipereats.domain.account.UserAccount;
 
 /**
- * Steps about accounts and logging in (HE-28, reused by HE-35 and HE-36). Accounts are created
- * directly through the repository port; logging in and every request go through the REST API.
+ * Steps about accounts and logging in (HE-28, reused by HE-35 and HE-36), and creating accounts (HE-35). Accounts are created
+ * directly, on the platform and in Keycloak ({@link TestAccounts}); logging in and every request go
+ * through the REST API.
  */
 public class AccountSteps {
 
     private final RestTestClient client;
-    private final UserAccountRepository accounts;
-    private final PasswordHasher passwordHasher;
-    private final JdbcClient jdbc;
+    private final TestAccounts accounts;
+    private final FleetTestData fleet;
+    /** The stores of the scenario, by name; a name not here is a store that does not exist. */
+    private final Map<String, Long> stores = new HashMap<>();
 
     private ResponseSpec response;
     private String accessToken;
@@ -38,18 +39,16 @@ public class AccountSteps {
     /** Tokens of the named users who logged in during the scenario. */
     private final Map<String, String> tokensByEmail = new HashMap<>();
 
-    public AccountSteps(RestTestClient client, UserAccountRepository accounts, PasswordHasher passwordHasher,
-                        JdbcClient jdbc) {
+    public AccountSteps(RestTestClient client, TestAccounts accounts, DataSource dataSource) {
         this.client = client;
         this.accounts = accounts;
-        this.passwordHasher = passwordHasher;
-        this.jdbc = jdbc;
+        this.fleet = new FleetTestData(dataSource);
     }
 
-    /** Every scenario starts without accounts: the database is shared by the whole test run. */
+    /** Every scenario starts without accounts: the database and Keycloak are shared by the whole run. */
     @Before
     public void deleteAllAccounts() {
-        jdbc.sql("DELETE FROM user_accounts").update();
+        accounts.deleteAll();
     }
 
     /** "courier", "chain manager", ... as written in the features. */
@@ -59,7 +58,7 @@ public class AccountSteps {
     }
 
     private void createAccount(String email, String password, Role role) {
-        accounts.save(UserAccount.newAccount(email, passwordHasher.hash(password), role));
+        accounts.create(email, password, role);
     }
 
     private ResponseSpec logIn(String email, String password) {
@@ -214,6 +213,103 @@ public class AccountSteps {
             case "forbidden" -> response.expectStatus().isEqualTo(HttpStatus.FORBIDDEN);
             default -> throw new IllegalArgumentException("Unknown result: " + result);
         }
+    }
+
+    // Creating accounts (HE-35). The status code of each refusal is checked here, the feature
+    // only says why the account is refused.
+
+    /** The status code of each reason an account is refused for (HE-35 acceptance criteria). */
+    private static final Map<String, HttpStatus> REFUSALS = Map.of(
+            "the role needs a store", HttpStatus.BAD_REQUEST,
+            "the email is not valid", HttpStatus.BAD_REQUEST,
+            "the role does not exist", HttpStatus.BAD_REQUEST,
+            "the password does not meet the policy", HttpStatus.BAD_REQUEST,
+            "the email is already in use", HttpStatus.CONFLICT,
+            "the store does not exist", HttpStatus.NOT_FOUND);
+
+    /** An id that no store has. */
+    private static final long NO_STORE = Long.MAX_VALUE;
+
+    @Given("a store {string}")
+    public void aStore(String name) {
+        stores.put(name, fleet.createStore(name, 20));
+    }
+
+    private ResponseSpec createAccount(String token, String email, String role, String store, String password) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("email", email);
+        body.put("name", "New user");
+        body.put("role", role);
+        body.put("storeId", store == null ? null : stores.getOrDefault(store, NO_STORE));
+        body.put("password", password);
+        return client.post().uri("/api/v1/users")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .exchange();
+    }
+
+    @When("the admin creates an account for {string} with the role {role} at store {string}")
+    public void theAdminCreatesAnAccountAtStore(String email, Role role, String store) {
+        response = createAccount(adminToken, email, role.name(), store, TestAccounts.PASSWORD);
+    }
+
+    @When("the admin creates an account for {string} with the role {role} and no store")
+    public void theAdminCreatesAnAccountWithNoStore(String email, Role role) {
+        response = createAccount(adminToken, email, role.name(), null, TestAccounts.PASSWORD);
+    }
+
+    @When("the admin creates an account for {string} with the role {role} at store {string} and the initial password {string}")
+    public void theAdminCreatesAnAccountWithPassword(String email, Role role, String store, String password) {
+        response = createAccount(adminToken, email, role.name(), store, password);
+    }
+
+    @Given("the admin created an account for {string} with the role {role} at store {string} and the initial password {string}")
+    public void theAdminCreatedAnAccount(String email, Role role, String store, String password) {
+        createAccount(adminToken, email, role.name(), store, password).expectStatus().isCreated();
+    }
+
+    @When("the admin creates an account for {string} with the unknown role {string} at store {string}")
+    public void theAdminCreatesAnAccountWithAnUnknownRole(String email, String role, String store) {
+        response = createAccount(adminToken, email, role, store, TestAccounts.PASSWORD);
+    }
+
+    @When("the user creates an account for {string} with the role {role} at store {string}")
+    public void theUserCreatesAnAccount(String email, Role role, String store) {
+        response = createAccount(accessToken, email, role.name(), store, TestAccounts.PASSWORD);
+    }
+
+    @Given("an account for {string} already exists")
+    public void anAccountAlreadyExists(String email) {
+        createAccount(email, TestAccounts.PASSWORD, Role.COURIER);
+    }
+
+    @Then("the account is created with the role {role}")
+    public void theAccountIsCreatedWithTheRole(Role role) {
+        response.expectStatus().isCreated()
+                .expectHeader().exists("Location")
+                .expectBody().jsonPath("$.role").isEqualTo(role.name())
+                .jsonPath("$.active").isEqualTo(true);
+    }
+
+    @Then("the account belongs to store {string}")
+    public void theAccountBelongsToStore(String store) {
+        response.expectBody().jsonPath("$.storeId").isEqualTo(stores.get(store));
+    }
+
+    @Then("the account belongs to no store")
+    public void theAccountBelongsToNoStore() {
+        response.expectBody().jsonPath("$.storeId").isEmpty();
+    }
+
+    @Then("the account is refused because {}")
+    public void theAccountIsRefusedBecause(String reason) {
+        HttpStatus status = REFUSALS.get(reason);
+        if (status == null) {
+            throw new IllegalArgumentException("Unknown reason: " + reason);
+        }
+        response.expectStatus().isEqualTo(status)
+                .expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
     /** The part of the login response the steps need. */

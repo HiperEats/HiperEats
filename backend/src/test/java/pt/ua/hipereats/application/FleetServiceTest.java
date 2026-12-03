@@ -34,6 +34,11 @@ class FleetServiceTest {
         public Optional<Store> findAndLock(long storeId) {
             return Optional.ofNullable(stores.get(storeId));
         }
+
+        @Override
+        public boolean exists(long storeId) {
+            return stores.containsKey(storeId);
+        }
     }
 
     private static final class InMemoryScooters implements ScooterRepository {

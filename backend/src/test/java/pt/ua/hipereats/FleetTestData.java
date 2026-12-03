@@ -38,6 +38,15 @@ public final class FleetTestData {
                 .single();
     }
 
+    /** Creates a store with this name and fleet capacity and returns its id. */
+    public long createStore(String name, int fleetCapacity) {
+        return jdbc.sql("INSERT INTO stores (name, fleet_capacity) VALUES (:name, :capacity) RETURNING id")
+                .param("name", name)
+                .param("capacity", fleetCapacity)
+                .query(Long.class)
+                .single();
+    }
+
     /** Registers the given number of standard scooters at the store, bypassing the API. */
     public void addScooters(long storeId, int count) {
         for (int i = 0; i < count; i++) {

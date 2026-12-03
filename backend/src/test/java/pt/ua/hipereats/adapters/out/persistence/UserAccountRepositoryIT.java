@@ -8,10 +8,10 @@ import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 import pt.ua.hipereats.IntegrationTest;
+import pt.ua.hipereats.application.EmailAlreadyUsedException;
 import pt.ua.hipereats.application.port.out.UserAccountRepository;
 import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.account.UserAccount;
@@ -36,25 +36,30 @@ class UserAccountRepositoryIT {
 
     @Test
     void whenAccountIsSaved_thenItIsFoundByEmailWithItsRole() {
-        UserAccount saved = accounts.save(UserAccount.newAccount("rita@example.test", "{noop}x", Role.COURIER));
+        UserAccount saved = accounts.save(UserAccount.newAccount("rita@example.test", Role.COURIER));
 
         assertThat(saved.id()).isNotNull();
         assertThat(accounts.findByEmail("rita@example.test")).get()
                 .extracting(UserAccount::role).isEqualTo(Role.COURIER);
     }
 
+    /**
+     * The unique constraint of the database refuses the second account; the adapter reports it as
+     * the email already used (409), for two admins who create the same email at once (HE-35).
+     */
     @Test
+    @Requirement("HE-35")
     void whenEmailIsAlreadyUsed_thenTheDatabaseRefusesTheSecondAccount() {
-        accounts.save(UserAccount.newAccount("rita@example.test", "{noop}x", Role.COURIER));
+        accounts.save(UserAccount.newAccount("rita@example.test", Role.COURIER));
 
-        assertThatThrownBy(() -> accounts.save(UserAccount.newAccount("rita@example.test", "{noop}y", Role.ADMIN)))
-                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> accounts.save(UserAccount.newAccount("rita@example.test", Role.ADMIN)))
+                .isInstanceOf(EmailAlreadyUsedException.class);
     }
 
     @Test
     @Requirement("HE-36")
     void whenAccountIsDeactivated_thenTheChangeIsStored() {
-        UserAccount rita = accounts.save(UserAccount.newAccount("rita@example.test", "{noop}x", Role.COURIER));
+        UserAccount rita = accounts.save(UserAccount.newAccount("rita@example.test", Role.COURIER));
 
         Instant at = Instant.parse("2026-11-28T10:00:00.123456Z");
 
@@ -69,11 +74,11 @@ class UserAccountRepositoryIT {
     @Test
     @Requirement("HE-36")
     void whenActiveAdminsAreLocked_thenOnlyTheActiveAdminsAreReturnedInOrderOfId() {
-        UserAccount sofia = accounts.save(UserAccount.newAccount("sofia@example.test", "{noop}x", Role.ADMIN));
-        UserAccount ana = accounts.save(UserAccount.newAccount("ana@example.test", "{noop}x", Role.ADMIN));
-        UserAccount rui = accounts.save(UserAccount.newAccount("rui@example.test", "{noop}x", Role.ADMIN));
+        UserAccount sofia = accounts.save(UserAccount.newAccount("sofia@example.test", Role.ADMIN));
+        UserAccount ana = accounts.save(UserAccount.newAccount("ana@example.test", Role.ADMIN));
+        UserAccount rui = accounts.save(UserAccount.newAccount("rui@example.test", Role.ADMIN));
         accounts.save(rui.deactivate(Instant.now()));
-        accounts.save(UserAccount.newAccount("rita@example.test", "{noop}x", Role.COURIER));
+        accounts.save(UserAccount.newAccount("rita@example.test", Role.COURIER));
 
         var locked = transaction.execute(status -> accounts.lockActiveAdmins());
 

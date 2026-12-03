@@ -16,6 +16,8 @@ interface UserAccountJpaRepository extends JpaRepository<UserAccountEntity, Long
 
     List<UserAccountEntity> findAllByOrderByEmail();
 
+    boolean existsByRole(Role role);
+
     /** {@code SELECT ... FOR UPDATE}: the rows stay locked until the transaction ends. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from UserAccountEntity a where a.role = :role and a.active = true order by a.id")
