@@ -4,7 +4,7 @@ import { loadSession } from '../auth/session'
 import { json, loggedInAs, renderAt, stubApi } from '../test/helpers'
 
 // The page where the operator finds a scooter by its code and changes its state: activates and
-// deactivates it (HE-180, API of HE-30).
+// deactivates it (HE-180, API of HE-30) and retires it (HE-181, API of HE-37).
 
 const SCOOTER = '/api/v1/scooters/SC-001'
 
@@ -212,6 +212,98 @@ describe('Scooters page', () => {
       const found = await findScooter('INACTIVE', () => json(401, { status: 401 }))
 
       fireEvent.click(within(found).getByRole('button', { name: 'Activate' }))
+
+      expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument()
+      expect(loadSession()).toBeNull()
+    })
+  })
+
+  describe('retiring (HE-181)', () => {
+    it.each(['AVAILABLE', 'RESERVED', 'IN_USE', 'MAINTENANCE'])(
+      'when the scooter is %s, Retire is disabled and says why',
+      async (state) => {
+        const found = await findScooter(state)
+
+        const retire = within(found).getByRole('button', { name: 'Retire' })
+        expect(retire).toBeDisabled()
+        expect(retire).toHaveAccessibleDescription('Only an inactive scooter can be retired.')
+      },
+    )
+
+    it('when the scooter is inactive, Retire is enabled', async () => {
+      const found = await findScooter('INACTIVE')
+
+      expect(within(found).getByRole('button', { name: 'Retire' })).toBeEnabled()
+    })
+
+    it('when Retire is clicked, asks for confirmation naming the scooter and calls nothing yet', async () => {
+      const found = await findScooter('INACTIVE')
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Retire' }))
+
+      const confirmation = screen.getByRole('alertdialog', { name: 'Retire scooter SC-001?' })
+      expect(confirmation).toHaveTextContent('This cannot be undone')
+      expect(patches()).toHaveLength(0)
+    })
+
+    it('when the confirmation is cancelled, calls nothing and the scooter stays inactive', async () => {
+      const found = await findScooter('INACTIVE')
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Retire' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(patches()).toHaveLength(0)
+      expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Inactive')
+    })
+
+    it('when retiring is confirmed, sends RETIRED, shows the state Retired and no state buttons', async () => {
+      const found = await findScooter('INACTIVE', () => json(200, scooter('RETIRED')))
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Retire' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Yes, retire SC-001' }))
+
+      await vi.waitFor(() => expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Retired'))
+      expect(JSON.parse(patches()[0][1].body)).toEqual({ state: 'RETIRED' })
+      expect(within(found).queryByRole('button')).not.toBeInTheDocument()
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+
+    it('when the API refuses retiring (409), shows its message and reads the state again', async () => {
+      let reads = 0
+      openAsOperator({
+        [SCOOTER]: (request) => {
+          if (request?.method === 'PATCH') {
+            return json(409, { status: 409, detail: 'Scooter SC-001 cannot go from AVAILABLE to RETIRED' })
+          }
+          reads += 1
+          return json(200, scooter(reads === 1 ? 'INACTIVE' : 'AVAILABLE'))
+        },
+      })
+      find()
+      const found = await screen.findByTestId('scooter')
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Retire' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Yes, retire SC-001' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Scooter SC-001 cannot go from AVAILABLE to RETIRED')
+      await vi.waitFor(() => expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Available'))
+    })
+
+    it('when the scooter no longer exists (404), says "Scooter not found"', async () => {
+      const found = await findScooter('INACTIVE', () => json(404, { status: 404, detail: 'Scooter SC-001 does not exist' }))
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Retire' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Yes, retire SC-001' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Scooter not found')
+    })
+
+    it('when the API answers 401, goes back to the log-in page', async () => {
+      const found = await findScooter('INACTIVE', () => json(401, { status: 401 }))
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Retire' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Yes, retire SC-001' }))
 
       expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument()
       expect(loadSession()).toBeNull()
