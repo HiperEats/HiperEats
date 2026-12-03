@@ -3,7 +3,7 @@ import { problemMessage, sendJson, apiFetch } from '../api/client'
 import ScooterDetails from '../components/ScooterDetails'
 
 // The operator finds a scooter by its code and changes its state: activates and deactivates it
-// (HE-180, API of HE-30). There is no endpoint that lists the scooters of a store, so the page
+// (HE-180, API of HE-30) and retires it (HE-181, API of HE-37). There is no endpoint that lists the scooters of a store, so the page
 // works on one scooter at a time.
 
 const NOT_FOUND = 'Scooter not found'
@@ -13,6 +13,7 @@ const CHANGE_FAILED = 'The state could not be changed. Try again.'
 // The states each change starts from (Product Specification, 3.3); the backend checks them again.
 const CAN_ACTIVATE = ['INACTIVE']
 const CAN_DEACTIVATE = ['AVAILABLE', 'MAINTENANCE']
+const CAN_RETIRE = ['INACTIVE']
 
 function scooterPath(code) {
   return `/api/v1/scooters/${encodeURIComponent(code)}`
@@ -37,6 +38,7 @@ export default function ScootersPage({ title }) {
   const [scooter, setScooter] = useState(null)
   const [message, setMessage] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [confirmingRetire, setConfirmingRetire] = useState(false)
 
   async function find(event) {
     event.preventDefault()
@@ -47,6 +49,7 @@ export default function ScootersPage({ title }) {
     }
     setCodeError(null)
     setMessage(null)
+    setConfirmingRetire(false)
     setBusy(true)
     const result = await readScooter(wanted)
     setScooter(result.scooter ?? null)
@@ -60,6 +63,7 @@ export default function ScootersPage({ title }) {
       return
     }
     setMessage(null)
+    setConfirmingRetire(false)
     setBusy(true)
     try {
       const response = await sendJson(scooterPath(scooter.code), 'PATCH', { state })
@@ -84,6 +88,8 @@ export default function ScootersPage({ title }) {
     }
   }
 
+  const canRetire = CAN_RETIRE.includes(scooter?.state)
+
   return (
     <section>
       <h2>{title}</h2>
@@ -107,6 +113,23 @@ export default function ScootersPage({ title }) {
                       onClick={() => changeState('AVAILABLE')} data-testid="scooter-activate">Activate</button>
               <button type="button" disabled={busy || !CAN_DEACTIVATE.includes(scooter.state)}
                       onClick={() => changeState('INACTIVE')} data-testid="scooter-deactivate">Deactivate</button>
+              <button type="button" disabled={busy || !canRetire}
+                      aria-describedby={canRetire ? undefined : 'retire-hint'}
+                      onClick={() => setConfirmingRetire(true)} data-testid="scooter-retire">Retire</button>
+              {!canRetire && <p id="retire-hint" className="hint">Only an inactive scooter can be retired.</p>}
+            </div>
+          )}
+          {confirmingRetire && canRetire && (
+            // Retiring cannot be undone, so the operator confirms it with the scooter's code in view.
+            <div role="alertdialog" aria-labelledby="retire-title" aria-describedby="retire-text"
+                 className="confirmation" data-testid="retire-confirmation">
+              <h3 id="retire-title">Retire scooter {scooter.code}?</h3>
+              <p id="retire-text">This cannot be undone: a retired scooter never changes state again.</p>
+              <div className="actions">
+                <button type="button" disabled={busy} onClick={() => changeState('RETIRED')}
+                        data-testid="retire-confirm">Yes, retire {scooter.code}</button>
+                <button type="button" onClick={() => setConfirmingRetire(false)} data-testid="retire-cancel">Cancel</button>
+              </div>
             </div>
           )}
         </section>

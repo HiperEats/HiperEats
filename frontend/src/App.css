@@ -124,3 +124,20 @@ button {
   gap: 0.5rem;
   margin-top: 1rem;
 }
+
+.hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: #59636e;
+}
+
+.confirmation {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid #a40e26;
+  border-radius: 0.5rem;
+}
+
+.confirmation h3 {
+  margin-top: 0;
+}
