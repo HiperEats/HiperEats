@@ -6,6 +6,7 @@ import io.cucumber.java.ParameterType;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
@@ -16,7 +17,6 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import pt.ua.hipereats.FleetTestData;
 import pt.ua.hipereats.application.port.in.RecordTelemetryUseCase;
-import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.fleet.ScooterState;
 import pt.ua.hipereats.domain.fleet.ScooterType;
 import pt.ua.hipereats.domain.telemetry.TelemetryReading;
@@ -28,8 +28,8 @@ import pt.ua.hipereats.domain.telemetry.TelemetryReading;
  * "AV-01") are names local to the scenario: each one maps to a new store and a unique code. The
  * battery comes from a telemetry reading, as the simulator would report it.
  *
- * <p>The courier logs in through the API (HE-28) and every request sends the token. Until an account
- * tells which store the courier works at, the courier's store is sent as a parameter.
+ * <p>The courier's account says which store the courier works at (HE-35); the request does not send
+ * a store. The courier's token is a real Keycloak token.
  */
 public class SeeAvailableScootersSteps {
 
@@ -83,9 +83,18 @@ public class SeeAvailableScootersSteps {
         courierStore = store;
     }
 
+    /**
+     * Shared by the courier features (HE-32, HE-33, HE-34, HE-38, HE-39). The courier's store is the
+     * one named by "a courier who works at store ..." in this class: a step that names the courier's
+     * store in another way (for example with a shift) must record it here too, or this step stops the
+     * scenario instead of logging in a courier of a store nobody named.
+     */
     @Given("the courier is logged in")
     public void theCourierIsLoggedIn() {
-        accounts.aUserLoggedInWithTheRole(Role.COURIER);
+        if (courierStore == null) {
+            throw new IllegalStateException("Say first at which store the courier works");
+        }
+        accounts.aCourierOfTheStoreIsLoggedIn(store(courierStore));
     }
 
     @Given("store {string} has an available {scooterType} scooter {string} with battery {int} %")
@@ -99,11 +108,10 @@ public class SeeAvailableScootersSteps {
         putScooter(store, type, code, battery, state);
     }
 
-    @When("the courier asks for the available scooters for a delivery {int} km away")
-    public void theCourierAsksForTheAvailableScooters(int distanceKm) {
+    @When("the courier asks for the available scooters for a delivery {bigdecimal} km away")
+    public void theCourierAsksForTheAvailableScooters(BigDecimal distanceKm) {
         listed = client.get()
-                .uri("/api/v1/scooters?storeId={storeId}&deliveryDistanceKm={km}",
-                        store(courierStore), distanceKm)
+                .uri("/api/v1/scooters?available=true&deliveryDistanceKm={km}", distanceKm.toPlainString())
                 .header("Authorization", "Bearer " + accounts.accessToken())
                 .exchange()
                 .expectStatus().isOk()
