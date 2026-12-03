@@ -60,7 +60,8 @@ main {
   font-weight: 600;
 }
 
-.login form {
+.login form,
+.stacked-form {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -68,7 +69,9 @@ main {
   margin-bottom: 2rem;
 }
 
-.login input {
+.login input,
+.stacked-form input,
+.stacked-form select {
   padding: 0.5rem;
   font: inherit;
 }
@@ -82,4 +85,18 @@ button {
 .error {
   margin: 0;
   color: #a40e26;
+}
+
+.scooter-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+
+.scooter-details dt {
+  font-weight: 600;
+}
+
+.scooter-details dd {
+  margin: 0;
 }
