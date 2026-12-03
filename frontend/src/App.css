@@ -100,3 +100,27 @@ button {
 .scooter-details dd {
   margin: 0;
 }
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.inline-form input {
+  padding: 0.5rem;
+  font: inherit;
+}
+
+.inline-form .error {
+  flex-basis: 100%;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
