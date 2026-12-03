@@ -86,6 +86,16 @@ public class AccountSteps {
         }
     }
 
+    /**
+     * Logs in a new courier who works at this store (HE-35: the store is on the account). Its token is
+     * the one {@link #accessToken()} gives to the steps of every feature.
+     */
+    public void aCourierOfTheStoreIsLoggedIn(long storeId) {
+        String email = "courier-" + UUID.randomUUID() + "@example.test";
+        accounts.create(email, Role.COURIER, storeId);
+        accessToken = tokenOf(email, TestAccounts.PASSWORD);
+    }
+
     private String tokenOf(String email, String password) {
         return logIn(email, password)
                 .expectStatus().isOk()

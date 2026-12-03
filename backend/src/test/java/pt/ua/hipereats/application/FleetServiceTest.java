@@ -23,6 +23,7 @@ import pt.ua.hipereats.domain.fleet.ScooterType;
 import pt.ua.hipereats.domain.fleet.Store;
 import pt.ua.hipereats.domain.fleet.StoreAtCapacityException;
 import pt.ua.hipereats.domain.fleet.StoreNotFoundException;
+import pt.ua.hipereats.domain.fleet.StoreSummary;
 
 class FleetServiceTest {
 
@@ -39,6 +40,11 @@ class FleetServiceTest {
         public boolean exists(long storeId) {
             return stores.containsKey(storeId);
         }
+
+        @Override
+        public List<StoreSummary> listAll() {
+            return stores.values().stream().map(s -> new StoreSummary(s.id(), "Store " + s.id())).toList();
+        }
     }
 
     private static final class InMemoryScooters implements ScooterRepository {
@@ -53,6 +59,13 @@ class FleetServiceTest {
         @Override
         public Optional<Scooter> findByCode(String code) {
             return added.stream().filter(s -> s.code().equals(code)).findFirst();
+        }
+
+        @Override
+        public List<Scooter> findByStoreAndState(long storeId, ScooterState state) {
+            return added.stream()
+                    .filter(s -> s.storeId() == storeId && s.state() == state)
+                    .toList();
         }
 
         @Override
@@ -231,5 +244,13 @@ class FleetServiceTest {
     void whenScooterToRetireDoesNotExist_thenNotFound() {
         assertThatThrownBy(() -> service.retire("XX-99"))
                 .isInstanceOf(ScooterNotFoundException.class);
+    }
+
+    @Test
+    @Requirement("HE-35")
+    void whenTheStoresAreListed_thenTheyComeFromTheRepository() {
+        stores.stores.put(1L, new Store(1L, 10, 0));
+
+        assertThat(service.listStores()).containsExactly(new StoreSummary(1L, "Store 1"));
     }
 }
