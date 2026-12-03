@@ -7,6 +7,7 @@ import { json, loggedInAs, renderAt, stubApi } from '../test/helpers'
 // deactivates it (HE-180, API of HE-30) and retires it (HE-181, API of HE-37).
 
 const SCOOTER = '/api/v1/scooters/SC-001'
+const STORES = '/api/v1/stores'
 
 function scooter(state) {
   return { code: 'SC-001', type: 'STANDARD', state, storeId: 1 }
@@ -27,7 +28,7 @@ function scooterApi(state, patch = () => json(500, null)) {
 }
 
 function openAsOperator(responses = {}) {
-  stubApi(responses)
+  stubApi({ [STORES]: json(200, [{ id: 1, name: 'Aveiro' }, { id: 2, name: 'Porto' }]), ...responses })
   loggedInAs('OPERATOR')
   renderAt('/scooters')
 }
@@ -67,8 +68,17 @@ describe('Scooters page', () => {
       expect(request.headers.get('Authorization')).toBe('Bearer token-of-OPERATOR')
       expect(within(found).getByTestId('scooter-code')).toHaveTextContent('SC-001')
       expect(within(found).getByTestId('scooter-type')).toHaveTextContent('Standard')
-      expect(within(found).getByTestId('scooter-store')).toHaveTextContent('1')
       expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Available')
+      await vi.waitFor(() => expect(within(found).getByTestId('scooter-store')).toHaveTextContent('Aveiro'))
+    })
+
+    it('when the stores cannot be read, shows the store of the scooter by its id', async () => {
+      openAsOperator({ [STORES]: json(500, null), ...scooterApi('AVAILABLE') })
+
+      find()
+
+      const found = await screen.findByTestId('scooter')
+      expect(within(found).getByTestId('scooter-store')).toHaveTextContent(/^1$/)
     })
 
     it('when the code is unknown, says "Scooter not found"', async () => {
