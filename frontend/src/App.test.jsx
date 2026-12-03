@@ -4,13 +4,13 @@ import { apiFetch } from './api/client'
 import { loadSession } from './auth/session'
 import { IN_ONE_HOUR, json, loggedInAs, renderAt, stubApi } from './test/helpers'
 
-/** The home page and the only menu entry of each role (HE-184). */
+/** The home page and the menu entries of each role (HE-184; the courier's shift, HE-214). */
 const ROLES = [
-  { role: 'ADMIN', page: 'Accounts' },
-  { role: 'OPERATOR', page: 'Scooters' },
-  { role: 'COURIER', page: 'Available scooters' },
-  { role: 'TECHNICIAN', page: 'Tickets' },
-  { role: 'CHAIN_MANAGER', page: 'Reports' },
+  { role: 'ADMIN', page: 'Accounts', menu: ['Accounts'] },
+  { role: 'OPERATOR', page: 'Scooters', menu: ['Scooters'] },
+  { role: 'COURIER', page: 'Available scooters', menu: ['Available scooters', 'My shift'] },
+  { role: 'TECHNICIAN', page: 'Tickets', menu: ['Tickets'] },
+  { role: 'CHAIN_MANAGER', page: 'Reports', menu: ['Reports'] },
 ]
 
 function logInWith(email, password) {
@@ -134,12 +134,12 @@ describe('App', () => {
   })
 
   describe('pages and menus', () => {
-    it.each(ROLES)('when a user with role $role is logged in, the menu has only $page', ({ role, page }) => {
+    it.each(ROLES)('when a user with role $role is logged in, the menu has only $menu', ({ role, page, menu }) => {
       stubApi()
       loggedInAs(role)
       renderAt('/')
 
-      expect(menuEntries()).toEqual([page])
+      expect(menuEntries()).toEqual(menu)
       expect(screen.getByRole('heading', { name: page })).toBeInTheDocument()
     })
 
