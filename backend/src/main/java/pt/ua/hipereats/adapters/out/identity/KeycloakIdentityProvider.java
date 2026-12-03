@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -21,6 +22,7 @@ import pt.ua.hipereats.application.InvalidCredentialsException;
 import pt.ua.hipereats.application.PasswordRejectedException;
 import pt.ua.hipereats.application.port.out.IdentityProvider;
 import pt.ua.hipereats.application.port.out.IssuedToken;
+import pt.ua.hipereats.domain.account.InvalidAccountException;
 
 /**
  * Keycloak as the identity provider (HE-195), through its HTTP API:
@@ -94,8 +96,36 @@ public class KeycloakIdentityProvider implements IdentityProvider {
             if (e.getStatusCode() == HttpStatus.BAD_REQUEST && reason.toLowerCase(Locale.ROOT).contains("password")) {
                 throw new PasswordRejectedException(reason);
             }
+            if (e.getStatusCode() == HttpStatus.BAD_REQUEST) {
+                // Retrying would not help: the data was refused, for example an email Keycloak's user
+                // profile does not accept.
+                throw new InvalidAccountException("The identity provider refused the account: " + reason);
+            }
             throw new IdentityProviderUnavailableException(
                     "Keycloak refused to create the user: " + e.getStatusCode() + " " + reason, e);
+        } catch (RestClientException e) {
+            throw new IdentityProviderUnavailableException("Keycloak could not be reached", e);
+        }
+    }
+
+    @Override
+    public void remove(String email) {
+        String token;
+        try {
+            token = serviceAccountToken();
+            List<Map<String, Object>> users = http.get()
+                    .uri(properties.usersUri() + "?exact=true&email={email}", email)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() { });
+            for (Map<String, Object> user : users == null ? List.<Map<String, Object>>of() : users) {
+                http.delete().uri(properties.usersUri() + "/{id}", user.get("id"))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .retrieve()
+                        .toBodilessEntity();
+            }
+        } catch (HttpClientErrorException.NotFound e) {
+            // Already gone: nothing to remove.
         } catch (RestClientException e) {
             throw new IdentityProviderUnavailableException("Keycloak could not be reached", e);
         }
