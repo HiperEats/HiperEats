@@ -257,6 +257,24 @@ describe('Scooters page', () => {
       expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Inactive')
     })
 
+    it('when the confirmation opens, Cancel has the focus', async () => {
+      const found = await findScooter('INACTIVE')
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Retire' }))
+
+      expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    })
+
+    it('when Escape is pressed in the confirmation, closes it and calls nothing', async () => {
+      const found = await findScooter('INACTIVE')
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Retire' }))
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: 'Escape' })
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(patches()).toHaveLength(0)
+    })
+
     it('when retiring is confirmed, sends RETIRED, shows the state Retired and no state buttons', async () => {
       const found = await findScooter('INACTIVE', () => json(200, scooter('RETIRED')))
 
