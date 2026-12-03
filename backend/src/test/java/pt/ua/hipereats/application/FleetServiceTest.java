@@ -62,6 +62,13 @@ class FleetServiceTest {
         }
 
         @Override
+        public List<Scooter> findByStoreAndState(long storeId, ScooterState state) {
+            return added.stream()
+                    .filter(s -> s.storeId() == storeId && s.state() == state)
+                    .toList();
+        }
+
+        @Override
         public Optional<Scooter> findAndLock(String code) {
             locked.add(code);
             return findByCode(code);

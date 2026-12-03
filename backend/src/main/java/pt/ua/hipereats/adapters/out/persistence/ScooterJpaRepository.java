@@ -2,6 +2,7 @@ package pt.ua.hipereats.adapters.out.persistence;
 
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -19,6 +20,8 @@ interface ScooterJpaRepository extends JpaRepository<ScooterEntity, Long> {
     long countByStoreId(long storeId);
 
     Optional<ScooterEntity> findByCode(String code);
+
+    List<ScooterEntity> findByStoreIdAndState(long storeId, ScooterState state);
 
     /**
      * {@code SELECT ... FOR UPDATE}: the row stays locked until the transaction ends. Waiting for a

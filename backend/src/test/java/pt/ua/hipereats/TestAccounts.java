@@ -53,6 +53,12 @@ public class TestAccounts {
         return accounts.save(UserAccount.newAccount(email, role));
     }
 
+    /** An active account of a courier or a technician who works at this store (HE-35), with the default password. */
+    public UserAccount create(String email, Role role, long storeId) {
+        identityProvider.register(UserAccount.normalizeEmail(email), PASSWORD);
+        return accounts.save(UserAccount.newAccount(email, "Test user", role, storeId));
+    }
+
     /** A fresh Keycloak access token of an account created with the default password. */
     public String tokenOf(UserAccount account) {
         return tokenOf(account.email(), PASSWORD);

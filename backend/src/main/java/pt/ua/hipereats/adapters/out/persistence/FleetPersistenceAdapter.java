@@ -72,6 +72,13 @@ class FleetPersistenceAdapter implements StoreRepository, ScooterRepository {
     }
 
     @Override
+    public List<Scooter> findByStoreAndState(long storeId, ScooterState state) {
+        return scooters.findByStoreIdAndState(storeId, state).stream()
+                .map(ScooterEntity::toScooter)
+                .toList();
+    }
+
+    @Override
     public Optional<Scooter> findAndLock(String code) {
         return scooters.findByCodeForUpdate(code).map(ScooterEntity::toScooter);
     }
