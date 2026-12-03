@@ -22,6 +22,14 @@ public record Shift(long courierId, Instant startsAt, Instant endsAt) {
 
     /** BR3: a moment is inside the shift from its start, included, to its end, excluded. */
     public boolean covers(Instant moment) {
-        return !moment.isBefore(startsAt) && moment.isBefore(endsAt);
+        return statusAt(moment) == ShiftStatus.CURRENT;
+    }
+
+    /** Whether the shift is over, in progress or still to come at this moment, with the bounds of BR3. */
+    public ShiftStatus statusAt(Instant moment) {
+        if (moment.isBefore(startsAt)) {
+            return ShiftStatus.UPCOMING;
+        }
+        return moment.isBefore(endsAt) ? ShiftStatus.CURRENT : ShiftStatus.PAST;
     }
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../api/client'
+import './MyShiftPage.css'
 
 const LOAD_FAILED = 'Your shift could not be loaded. Try again.'
 
@@ -16,8 +17,44 @@ function lisbonTime(isoDateTime) {
 }
 
 /**
- * The courier's shifts of today (HE-214, BR3): each with its start and end in Lisbon time, and
- * whether the courier is on shift now. Shifts are loaded as data, so the page only shows them.
+ * Today's date from the API ("2026-12-03"), as "Thursday, 3 December". It is a calendar date, not a
+ * moment: it is read and written in UTC so that the time zone of the browser cannot move it a day.
+ */
+const DATE_PARTS = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'UTC',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+})
+
+function longDate(isoDate) {
+  const parts = Object.fromEntries(
+    DATE_PARTS.formatToParts(new Date(`${isoDate}T00:00:00Z`)).map((part) => [part.type, part.value]),
+  )
+  return `${parts.weekday}, ${parts.day} ${parts.month}`
+}
+
+/** The tag shown next to a shift: in progress or over; a shift still to come has none. */
+const TAGS = { CURRENT: 'Now', PAST: 'Over' }
+
+function ShiftSummary({ today }) {
+  const next = today.shifts.find((shift) => shift.status === 'UPCOMING')
+  return (
+    <div className="shift-summary">
+      <p role="status" data-testid="on-shift" className={`shift-badge ${today.onShift ? 'shift-badge-on' : ''}`}>
+        {today.onShift ? 'On shift now' : 'Off shift'}
+      </p>
+      {!today.onShift && next && <p className="shift-hint">{`Next shift at ${lisbonTime(next.startsAt)}`}</p>}
+      {!today.onShift && !next && <p className="shift-hint">Today's shifts are over.</p>}
+    </div>
+  )
+}
+
+/**
+ * The courier's shifts of today (HE-214, BR3): today's date, whether the courier is on shift now
+ * (and else when the next shift starts), and each shift with its start and end in Lisbon time,
+ * marked when it is in progress or over. Shifts are loaded as data, so the page only shows them;
+ * the status of each comes from the API, which uses the platform clock.
  */
 export default function MyShiftPage({ title }) {
   const [today, setToday] = useState(null)
@@ -51,21 +88,27 @@ export default function MyShiftPage({ title }) {
   }, [])
 
   return (
-    <section>
-      <h2>{title}</h2>
+    <section className="my-shift">
+      <header className="my-shift-header">
+        <h2>{title}</h2>
+        {today !== null && <p className="my-shift-date">{longDate(today.date)}</p>}
+      </header>
       {error && <p role="alert" className="error" data-testid="shift-error">{error}</p>}
       {today === null && !error && <p>Loading your shift…</p>}
       {today !== null && today.shifts.length === 0 && (
-        <p data-testid="no-shift">You have no shift today.</p>
+        <p className="shift-empty" data-testid="no-shift">You have no shift today.</p>
       )}
       {today !== null && today.shifts.length > 0 && (
         <>
-          <p role="status" data-testid="on-shift">
-            {today.onShift ? 'You are on shift now.' : 'You are not on shift now.'}
-          </p>
-          <ul aria-label="Shifts today" data-testid="shifts">
+          <ShiftSummary today={today} />
+          <ul aria-label="Shifts today" className="shift-list" data-testid="shifts">
             {today.shifts.map((shift) => (
-              <li key={shift.startsAt}>{`${lisbonTime(shift.startsAt)}–${lisbonTime(shift.endsAt)}`}</li>
+              <li key={shift.startsAt} className={`shift-card shift-${shift.status.toLowerCase()}`}>
+                <span className="shift-time" data-testid="shift-time">
+                  {`${lisbonTime(shift.startsAt)}–${lisbonTime(shift.endsAt)}`}
+                </span>
+                {TAGS[shift.status] && <span className="shift-tag">{TAGS[shift.status]}</span>}
+              </li>
             ))}
           </ul>
         </>
