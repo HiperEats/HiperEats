@@ -9,8 +9,11 @@ const FLEET_STATE = '/api/v1/stores/fleet-state'
 const AVEIRO = {
   storeId: 1,
   storeName: 'Aveiro',
-  scootersByState: { INACTIVE: 1, AVAILABLE: 3, RESERVED: 0, IN_USE: 2, MAINTENANCE: 1 },
-  inMaintenance: [{ code: 'AV-04', type: 'STANDARD', state: 'MAINTENANCE', batteryPercent: null }],
+  scootersByState: { INACTIVE: 1, AVAILABLE: 3, RESERVED: 0, IN_USE: 2, MAINTENANCE: 2 },
+  inMaintenance: [
+    { code: 'AV-04', type: 'STANDARD', state: 'MAINTENANCE', batteryPercent: null },
+    { code: 'AV-05', type: 'STANDARD', state: 'MAINTENANCE', batteryPercent: 40 },
+  ],
   lowBattery: [
     { code: 'AV-02', type: 'LONG_RANGE', state: 'AVAILABLE', batteryPercent: 12 },
     { code: 'AV-06', type: 'STANDARD', state: 'IN_USE', batteryPercent: 15 },
@@ -60,7 +63,7 @@ describe('FleetStatePage (HE-61)', () => {
     expect(countOf('Aveiro', 'AVAILABLE')).toBe('3')
     expect(countOf('Aveiro', 'IN_USE')).toBe('2')
     expect(countOf('Aveiro', 'RESERVED')).toBe('0')
-    expect(countOf('Aveiro', 'MAINTENANCE')).toBe('1')
+    expect(countOf('Aveiro', 'MAINTENANCE')).toBe('2')
     expect(countOf('Aveiro', 'INACTIVE')).toBe('1')
     expect(within(storeSection('Aveiro')).getByText('Available')).toBeInTheDocument()
     expect(within(storeSection('Aveiro')).getByText('In use')).toBeInTheDocument()
@@ -72,7 +75,35 @@ describe('FleetStatePage (HE-61)', () => {
 
     const list = within(storeSection('Aveiro')).getByRole('list', { name: 'In maintenance' })
     expect(within(list).getAllByRole('listitem').map((item) => within(item).getByTestId('scooter-code').textContent))
-      .toEqual(['AV-04'])
+      .toEqual(['AV-04', 'AV-05'])
+  })
+
+  it('shows the battery of the scooters in maintenance, or a dash when it has not reported yet', async () => {
+    await openPage(json(200, [AVEIRO]))
+    await screen.findByRole('region', { name: 'Aveiro' })
+
+    const [noReading, withReading] = within(within(storeSection('Aveiro')).getByRole('list', { name: 'In maintenance' }))
+      .getAllByRole('listitem')
+    expect(within(noReading).getByTestId('battery')).toHaveTextContent('—')
+    expect(within(withReading).getByTestId('battery')).toHaveTextContent('40%')
+  })
+
+  it('shows how many scooters each store has in all', async () => {
+    await openPage(json(200, [AVEIRO, ILHAVO, { ...ILHAVO, storeId: 3, storeName: 'Porto',
+      scootersByState: { ...ILHAVO.scootersByState, AVAILABLE: 1 } }]))
+    await screen.findByRole('region', { name: 'Aveiro' })
+
+    expect(within(storeSection('Aveiro')).getByTestId('store-total')).toHaveTextContent('8 scooters')
+    expect(within(storeSection('Porto')).getByTestId('store-total')).toHaveTextContent('1 scooter')
+    expect(within(storeSection('Ílhavo')).getByTestId('store-total')).toHaveTextContent('0 scooters')
+  })
+
+  it('marks the states with no scooter, so that the others stand out', async () => {
+    await openPage(json(200, [AVEIRO]))
+    await screen.findByRole('region', { name: 'Aveiro' })
+
+    expect(within(storeSection('Aveiro')).getByTestId('count-RESERVED').parentElement).toHaveClass('fleet-count-zero')
+    expect(within(storeSection('Aveiro')).getByTestId('count-AVAILABLE').parentElement).not.toHaveClass('fleet-count-zero')
   })
 
   it('lists the scooters with low battery with their battery level, in the order of the API (BR8)', async () => {

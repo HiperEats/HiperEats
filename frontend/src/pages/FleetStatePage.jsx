@@ -13,10 +13,13 @@ const STATES = [
   ['INACTIVE', 'Inactive'],
 ]
 
+/** Shorter labels for the narrow boxes of a phone; the full name stays for screen readers. */
+const SHORT_NAMES = { MAINTENANCE: 'Maint.' }
+
 const TYPE_NAMES = { STANDARD: 'Standard', LONG_RANGE: 'Long range' }
 const STATE_NAMES = Object.fromEntries(STATES)
 
-function ScooterList({ label, scooters, empty, showBattery }) {
+function ScooterList({ label, scooters, empty, low = false }) {
   const id = useId()
   return (
     <div className="fleet-list">
@@ -30,9 +33,11 @@ function ScooterList({ label, scooters, empty, showBattery }) {
               <span className="fleet-code" data-testid="scooter-code">{scooter.code}</span>
               <span className="fleet-meta">
                 {TYPE_NAMES[scooter.type] ?? scooter.type}
-                {showBattery && ` · ${STATE_NAMES[scooter.state] ?? scooter.state}`}
+                {low && ` · ${STATE_NAMES[scooter.state] ?? scooter.state}`}
               </span>
-              {showBattery && <span className="fleet-battery">{scooter.batteryPercent}%</span>}
+              <span className={low ? 'fleet-battery fleet-battery-low' : 'fleet-battery'} data-testid="battery">
+                {scooter.batteryPercent == null ? '—' : `${scooter.batteryPercent}%`}
+              </span>
             </li>
           ))}
         </ul>
@@ -43,21 +48,37 @@ function ScooterList({ label, scooters, empty, showBattery }) {
 
 function StoreCard({ store }) {
   const id = useId()
+  const total = STATES.reduce((sum, [state]) => sum + (store.scootersByState[state] ?? 0), 0)
   return (
     <section className="fleet-store" aria-labelledby={id}>
-      <h3 id={id}>{store.storeName}</h3>
+      <div className="fleet-store-header">
+        <h3 id={id}>{store.storeName}</h3>
+        <span className="fleet-total" data-testid="store-total">
+          {total === 1 ? '1 scooter' : `${total} scooters`}
+        </span>
+      </div>
       <dl className="fleet-counts">
-        {STATES.map(([state, name]) => (
-          <div key={state} className={`fleet-count fleet-count-${state.toLowerCase()}`}>
-            <dt>{name}</dt>
-            <dd data-testid={`count-${state}`}>{store.scootersByState[state] ?? 0}</dd>
-          </div>
-        ))}
+        {STATES.map(([state, name]) => {
+          const count = store.scootersByState[state] ?? 0
+          const classes = `fleet-count fleet-count-${state.toLowerCase()}${count === 0 ? ' fleet-count-zero' : ''}`
+          return (
+            <div key={state} className={classes}>
+              <dt>
+                {SHORT_NAMES[state] ? (
+                  <>
+                    <span className="fleet-label-full">{name}</span>
+                    <span className="fleet-label-short" aria-hidden="true">{SHORT_NAMES[state]}</span>
+                  </>
+                ) : name}
+              </dt>
+              <dd data-testid={`count-${state}`}>{count}</dd>
+            </div>
+          )
+        })}
       </dl>
       <div className="fleet-lists">
         <ScooterList label="In maintenance" scooters={store.inMaintenance} empty="No scooter in maintenance." />
-        <ScooterList label="Low battery" scooters={store.lowBattery} empty="No scooter with low battery."
-          showBattery />
+        <ScooterList label="Low battery" scooters={store.lowBattery} empty="No scooter with low battery." low />
       </div>
     </section>
   )
