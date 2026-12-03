@@ -6,48 +6,80 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * A person's account: they log in with the email and password and get the access of their role.
- * The email is the login name, stored trimmed and in lower case, so "Rita@Example.test" and
+ * A person's account on the platform: what they can do (their role) and whether they still can.
+ * Who they are is checked by the identity provider (Keycloak, HE-195), which keeps the password;
+ * the platform links the two by the email.
+ *
+ * <p>The email is the login name, stored trimmed and in lower case, so "Rita@Example.test" and
  * "rita@example.test" are the same account.
  *
- * @param id           null until the account is saved
- * @param passwordHash the password hashed by the password hasher; never the password itself
+ * @param id            null until the account is saved
+ * @param name          the person's name (HE-35); null for accounts created before names existed
+ * @param storeId       the store a courier or technician works at (HE-35); null for the other roles
  * @param active        false once an admin deactivates the account: it can no longer log in (HE-36)
  * @param deactivatedAt when the account was last deactivated, kept after it is activated again;
  *                      null if it never was
  */
-public record UserAccount(Long id, String email, String passwordHash, Role role, boolean active,
+public record UserAccount(Long id, String email, String name, Role role, Long storeId, boolean active,
                           Instant deactivatedAt) {
 
     /** Something before and after one "@"; the real check is that the person receives mail there. */
+    /** The longest email address (RFC 5321), as the column {@code user_accounts.email}. */
+    public static final int MAX_EMAIL_LENGTH = 254;
+
     private static final Pattern EMAIL_FORMAT = Pattern.compile("[^@\\s]+@[^@\\s]+");
 
     public UserAccount {
         email = normalizeEmail(email);
-        if (!EMAIL_FORMAT.matcher(email).matches()) {
-            throw new IllegalArgumentException("Not an email address: " + email);
+        if (email.length() > MAX_EMAIL_LENGTH) {
+            throw new InvalidAccountException("The email has more than " + MAX_EMAIL_LENGTH + " characters");
         }
-        if (passwordHash == null || passwordHash.isBlank()) {
-            throw new IllegalArgumentException("passwordHash is required");
+        if (!EMAIL_FORMAT.matcher(email).matches()) {
+            throw new InvalidAccountException("Not an email address: " + email);
         }
         if (role == null) {
-            throw new IllegalArgumentException("role is required");
+            throw new InvalidAccountException("role is required");
         }
     }
 
-    /** A new account, not saved yet. It starts active. */
-    public static UserAccount newAccount(String email, String passwordHash, Role role) {
-        return new UserAccount(null, email, passwordHash, role, true, null);
+    /** An account without a name or a store, as the accounts of before HE-35. */
+    public UserAccount(Long id, String email, Role role, boolean active, Instant deactivatedAt) {
+        this(id, email, null, role, null, active, deactivatedAt);
+    }
+
+    /** A new account without a name or a store, not saved yet; for the accounts of the tests. */
+    public static UserAccount newAccount(String email, Role role) {
+        return new UserAccount(null, email, role, true, null);
+    }
+
+    /**
+     * A new account created by an admin (HE-35), not saved yet. It starts active. A courier or a
+     * technician works at one store; an operator, a chain manager or an admin has no store.
+     *
+     * @throws InvalidAccountException when the email is invalid, the name is missing, or the store
+     *         does not fit the role
+     */
+    public static UserAccount newAccount(String email, String name, Role role, Long storeId) {
+        if (name == null || name.isBlank()) {
+            throw new InvalidAccountException("The name is required");
+        }
+        if (role != null && role.belongsToStore() && storeId == null) {
+            throw new InvalidAccountException("A " + role + " account needs a store");
+        }
+        if (role != null && !role.belongsToStore() && storeId != null) {
+            throw new InvalidAccountException("A " + role + " account has no store");
+        }
+        return new UserAccount(null, email, name.strip(), role, storeId, true, null);
     }
 
     /** The same account, deactivated at the given time. */
     public UserAccount deactivate(Instant at) {
-        return new UserAccount(id, email, passwordHash, role, false, at);
+        return new UserAccount(id, email, name, role, storeId, false, at);
     }
 
     /** The same account, active again. The tokens issued before its deactivation stay refused. */
     public UserAccount activate() {
-        return new UserAccount(id, email, passwordHash, role, true, deactivatedAt);
+        return new UserAccount(id, email, name, role, storeId, true, deactivatedAt);
     }
 
     /**
@@ -74,11 +106,5 @@ public record UserAccount(Long id, String email, String passwordHash, Role role,
     /** Trims and lower-cases an email, as it is stored; null becomes "". */
     public static String normalizeEmail(String email) {
         return email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
-    }
-
-    /** Never prints the password hash (it would end up in logs). */
-    @Override
-    public String toString() {
-        return "UserAccount[id=" + id + ", email=" + email + ", role=" + role + ", active=" + active + "]";
     }
 }

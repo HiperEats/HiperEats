@@ -4,6 +4,7 @@ import java.util.UUID;
 import javax.sql.DataSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import pt.ua.hipereats.domain.fleet.ScooterState;
+import pt.ua.hipereats.domain.fleet.ScooterType;
 
 /**
  * Arranges stores and scooters directly in the database, for the integration and acceptance tests.
@@ -37,6 +38,15 @@ public final class FleetTestData {
                 .single();
     }
 
+    /** Creates a store with this name and fleet capacity and returns its id. */
+    public long createStore(String name, int fleetCapacity) {
+        return jdbc.sql("INSERT INTO stores (name, fleet_capacity) VALUES (:name, :capacity) RETURNING id")
+                .param("name", name)
+                .param("capacity", fleetCapacity)
+                .query(Long.class)
+                .single();
+    }
+
     /** Registers the given number of standard scooters at the store, bypassing the API. */
     public void addScooters(long storeId, int count) {
         for (int i = 0; i < count; i++) {
@@ -46,6 +56,17 @@ public final class FleetTestData {
                     .param("storeId", storeId)
                     .update();
         }
+    }
+
+    /** Puts a scooter with this code, type and state at the store, bypassing the API. */
+    public void addScooter(long storeId, String code, ScooterType type, ScooterState state) {
+        jdbc.sql("INSERT INTO scooters (code, type, state, store_id)"
+                        + " VALUES (:code, :type, :state, :storeId)")
+                .param("code", code)
+                .param("type", type.name())
+                .param("state", state.name())
+                .param("storeId", storeId)
+                .update();
     }
 
     /** Puts a standard scooter in the given state at the store, bypassing the API; returns its code. */

@@ -1,5 +1,6 @@
 package pt.ua.hipereats.adapters.out.persistence;
 
+import java.util.List;
 import java.util.Optional;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -11,6 +12,7 @@ import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.fleet.ScooterCodeAlreadyUsedException;
 import pt.ua.hipereats.domain.fleet.ScooterState;
 import pt.ua.hipereats.domain.fleet.Store;
+import pt.ua.hipereats.domain.fleet.StoreSummary;
 
 /** Stores and scooters in PostgreSQL, through JPA. */
 @Component
@@ -40,6 +42,18 @@ class FleetPersistenceAdapter implements StoreRepository, ScooterRepository {
     }
 
     @Override
+    public boolean exists(long storeId) {
+        return stores.existsById(storeId);
+    }
+
+    @Override
+    public List<StoreSummary> listAll() {
+        return stores.findAllByOrderByName().stream()
+                .map(store -> new StoreSummary(store.getId(), store.getName()))
+                .toList();
+    }
+
+    @Override
     public void add(Scooter scooter) {
         try {
             scooters.saveAndFlush(ScooterEntity.from(scooter));
@@ -55,6 +69,13 @@ class FleetPersistenceAdapter implements StoreRepository, ScooterRepository {
     @Override
     public Optional<Scooter> findByCode(String code) {
         return scooters.findByCode(code).map(ScooterEntity::toScooter);
+    }
+
+    @Override
+    public List<Scooter> findByStoreAndState(long storeId, ScooterState state) {
+        return scooters.findByStoreIdAndState(storeId, state).stream()
+                .map(ScooterEntity::toScooter)
+                .toList();
     }
 
     @Override

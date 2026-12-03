@@ -21,15 +21,17 @@ Feature: End use
     And scooter "AV-01" is still in use
 
   @BR12
-  Scenario Outline: The scooter must be locked within the parking area of its store
-    Given scooter "AV-01" reports that it is locked <distance> m from store "Aveiro" with battery 60 %
+  Scenario: A scooter locked at the edge of the parking area of its store ends the use
+    Given scooter "AV-01" reports that it is locked 50 m from store "Aveiro" with battery 60 %
     When the courier ends the use
-    Then the use <result>
+    Then the use ends
 
-    Examples:
-      | distance | result      |
-      | 50       | ends        |
-      | 51       | is refused  |
+  @BR12
+  Scenario: A scooter locked just outside the parking area of its store cannot end the use
+    Given scooter "AV-01" reports that it is locked 51 m from store "Aveiro" with battery 60 %
+    When the courier ends the use
+    Then the end of the use is refused
+    And scooter "AV-01" is still in use
 
   @BR12
   Scenario: A use cannot end while the scooter is unlocked
@@ -67,3 +69,22 @@ Feature: End use
       | battery | state                                   |
       | 16      | available                               |
       | 15      | in maintenance with an open ticket      |
+
+  @BR8
+  Scenario: A fault reported during the use sends the scooter to maintenance when the use ends
+    Given scooter "AV-01" reported a brake fault during the use
+    And scooter "AV-01" reports that it is locked 10 m from store "Aveiro" with battery 60 %
+    When the courier ends the use
+    Then the use ends
+    And scooter "AV-01" is in maintenance with an open ticket
+
+  Scenario: Only the courier of the use can end it
+    Given another courier of store "Aveiro" is logged in
+    When the other courier ends the use of scooter "AV-01"
+    Then the request is forbidden
+    And scooter "AV-01" is still in use
+
+  Scenario: A courier with no active use cannot end one
+    Given a courier of store "Aveiro" with no active use is logged in
+    When that courier ends their use
+    Then the request is refused because there is no active use
