@@ -180,6 +180,17 @@ td {
   color: #59636e;
 }
 
+.confirmation {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid #a40e26;
+  border-radius: 0.5rem;
+}
+
+.confirmation h3 {
+  margin-top: 0;
+}
+
 .notice {
   margin: 1rem 0 0;
 }
