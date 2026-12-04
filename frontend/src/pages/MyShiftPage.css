@@ -1,0 +1,99 @@
+/* "My shift" (HE-214). The colours are those of App.css (status badges, borders). */
+
+.my-shift-header {
+  margin-bottom: 1.5rem;
+}
+
+.my-shift-header h2 {
+  margin: 0;
+}
+
+.my-shift-date {
+  margin: 0.25rem 0 0;
+  color: #59636e;
+}
+
+.shift-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.shift-badge {
+  margin: 0;
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  background: #eaeef2;
+  color: #1f2328;
+  font-weight: 600;
+}
+
+.shift-badge-on {
+  background: #dafbe1;
+  color: #116329;
+}
+
+.shift-hint {
+  margin: 0;
+  color: #59636e;
+}
+
+.shift-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shift-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border: 1px solid #d0d7de;
+  border-radius: 0.75rem;
+}
+
+.shift-time {
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.shift-tag {
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.shift-current {
+  border: 2px solid #1a7f37;
+  background: #f6fff8;
+}
+
+.shift-current .shift-tag {
+  background: #1a7f37;
+  color: #ffffff;
+}
+
+.shift-past {
+  color: #59636e;
+  background: #f6f8fa;
+}
+
+.shift-past .shift-tag {
+  background: #eaeef2;
+}
+
+.shift-empty {
+  padding: 1.5rem;
+  border: 1px dashed #d0d7de;
+  border-radius: 0.75rem;
+  color: #59636e;
+  text-align: center;
+}
