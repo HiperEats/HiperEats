@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
-import { apiFetch, problemMessage, sendJson } from '../api/client'
+import { useState } from 'react'
+import { problemMessage, sendJson } from '../api/client'
+import { useStores } from '../stores'
 
 const CREATE_FAILED = 'The account could not be created. Try again.'
-const STORES_FAILED = 'The stores could not be loaded.'
 
 const ROLES = [
   { value: 'COURIER', label: 'Courier' },
@@ -24,37 +24,9 @@ const EMPTY = { email: '', name: '', role: 'COURIER', storeId: '', password: '' 
  */
 export default function CreateAccountForm({ onCreated }) {
   const [values, setValues] = useState(EMPTY)
-  const [stores, setStores] = useState([])
-  const [storesError, setStoresError] = useState(null)
+  const { stores, error: storesError } = useStores()
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    let current = true
-    async function loadStores() {
-      try {
-        const response = await apiFetch('/api/v1/stores')
-        if (response.status === 401) {
-          return
-        }
-        if (!response.ok) {
-          throw new Error(STORES_FAILED)
-        }
-        const list = await response.json()
-        if (current) {
-          setStores(list)
-        }
-      } catch {
-        if (current) {
-          setStoresError(STORES_FAILED)
-        }
-      }
-    }
-    void loadStores()
-    return () => {
-      current = false
-    }
-  }, [])
 
   const needsStore = ROLES_WITH_STORE.includes(values.role)
 
@@ -107,7 +79,7 @@ export default function CreateAccountForm({ onCreated }) {
           <label htmlFor="new-store">Store</label>
           <select id="new-store" required value={values.storeId} onChange={set('storeId')} data-testid="new-store">
             <option value="">Choose a store</option>
-            {stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
+            {(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
           </select>
         </>
       )}
