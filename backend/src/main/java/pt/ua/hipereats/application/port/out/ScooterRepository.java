@@ -18,6 +18,9 @@ public interface ScooterRepository {
 
     Optional<Scooter> findByCode(String code);
 
+    /** Every scooter of a store, whatever its state, in no particular order (HE-61). */
+    List<Scooter> findByStore(long storeId);
+
     /** The scooters of a store that are in the given state, in no particular order. */
     List<Scooter> findByStoreAndState(long storeId, ScooterState state);
 

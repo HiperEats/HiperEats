@@ -61,11 +61,13 @@ public class SeeAvailableScootersSteps {
         return type.equals("standard") ? ScooterType.STANDARD : ScooterType.LONG_RANGE;
     }
 
-    private long store(String name) {
+    /** The id of a store of the scenario, by its name in the feature (shared with HE-61). */
+    long store(String name) {
         return stores.computeIfAbsent(name, n -> data.createStore(10));
     }
 
-    private String code(String featureCode) {
+    /** The unique code of a scooter of the scenario, by its code in the feature (shared with HE-61). */
+    String code(String featureCode) {
         return codes.computeIfAbsent(featureCode, c -> FleetTestData.uniqueCode());
     }
 
