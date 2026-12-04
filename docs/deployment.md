@@ -1,0 +1,80 @@
+# Deployment
+
+HiperEats runs on one VM of DETI, **deti-tqs-19.ua.pt** (Ubuntu 24.04, 2 CPUs, 4 GB of memory),
+with the same Docker Compose file used in development ([`docker-compose.yml`](../docker-compose.yml)).
+The VM is only reachable from the University of Aveiro network (on campus or through the UA VPN).
+
+| What | Where |
+|---|---|
+| Web UI | http://deti-tqs-19.ua.pt:3000 |
+| Backend health | http://deti-tqs-19.ua.pt:8080/actuator/health |
+| Keycloak admin console | only on the VM, `localhost:8081`: `ssh -L 8081:localhost:8081 <user>@deti-tqs-19.ua.pt` |
+| Deployments | the [CD workflow](../.github/workflows/cd.yml) runs and the `production` environment on GitHub |
+
+## Continuous delivery (HE-190)
+
+Every change that reaches `main` is deployed once CI has passed on it:
+
+1. A pull request from `dev` is merged into `main`.
+2. The CI workflow runs on the push to `main`.
+3. When CI passes, the CD workflow starts. It runs on a **self-hosted GitHub Actions runner
+   installed on the VM** (name `deti-tqs-19`, labels `self-hosted` and `hipereats-vm`). GitHub's
+   own runners cannot reach a VM inside the UA network; the runner on the VM fetches its jobs from
+   GitHub instead.
+4. The job checks out the commit CI tested and runs
+   `docker compose up --detach --build --remove-orphans --wait`, which rebuilds the images and
+   replaces only the containers that changed. It adds
+   [`docker-compose.prod.yml`](../docker-compose.prod.yml) to the usual file, so that every
+   container starts again after a crash or a reboot of the VM. The database and Keycloak keep their data: they are
+   named volumes of the Compose project `hipereats`.
+5. A smoke test checks the backend health and the web UI. When either does not answer, the job
+   fails and GitHub notifies the author.
+
+To redeploy without a new commit (for example after changing the `.env`), run the CD workflow by
+hand from `main` (Actions → CD → Run workflow).
+
+Only the CD workflow uses the VM's runner; every other job runs on `ubuntu-latest`. Pull requests
+never run on the VM.
+
+## Production settings
+
+Passwords and secrets of production live only on the VM, in `/srv/hipereats/.env`, owned by the
+runner's user and readable only by it, never in the repository. It has the same variables as
+[`.env.example`](../.env.example), with passwords generated on the VM. Another path can be set in
+the repository variable `DEPLOY_ENV_FILE`.
+
+The first admin's email and password (`FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD`) are in that
+file: `sudo cat /srv/hipereats/.env` on the VM.
+
+`KEYCLOAK_CLIENT_SECRET` is read by Keycloak only when it first imports the realm. Changing it later
+requires erasing the Keycloak volume (`docker volume rm hipereats_keycloak-data`, with the stack
+stopped), which also erases the users' passwords.
+
+## How the VM was set up
+
+Done on 3 Dec 2026, by any team member with `sudo` on the VM. To redo it on a new VM:
+
+1. Docker and Compose from Ubuntu's packages: `sudo apt-get install docker.io docker-compose-v2 docker-buildx`.
+2. A local system user for the runner, in the `docker` group, so the runner does not depend on a
+   student's UA account:
+   `sudo useradd --system --create-home --shell /bin/bash gh-runner && sudo gpasswd -a gh-runner docker`.
+3. The production `.env` in `/srv/hipereats/` (folder mode 700, file mode 600, owner `gh-runner`).
+4. The runner (Linux x64, checksum checked against the release notes) in `/home/gh-runner/actions-runner`,
+   registered as the `gh-runner` user with a token from *Settings → Actions → Runners → New
+   self-hosted runner*:
+
+   ```bash
+   ./config.sh --unattended --url https://github.com/HiperEats/HiperEats --token <token> \
+     --name deti-tqs-19 --labels hipereats-vm
+   ```
+
+5. The runner as a systemd service, so it starts again after a reboot:
+   `sudo ./svc.sh install gh-runner && sudo ./svc.sh start`.
+
+## Useful commands on the VM
+
+```bash
+sudo docker compose -p hipereats ps                 # containers and their health
+sudo docker compose -p hipereats logs -f backend    # backend log
+sudo ./svc.sh status                                # in /home/gh-runner/actions-runner: the runner
+```

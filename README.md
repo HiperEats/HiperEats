@@ -31,7 +31,7 @@ Every member is also a developer.
 | API documentation (Swagger UI) | _TBD_ |
 | Static analysis dashboard | _TBD_ |
 | Observability dashboard | _TBD_ |
-| Deployed application | _TBD_ |
+| Deployed application | http://deti-tqs-19.ua.pt:3000 (UA network or VPN), deployed from `main` by the [CD workflow](.github/workflows/cd.yml); see [docs/deployment.md](docs/deployment.md) |
 
 ## Architecture
 
@@ -43,7 +43,7 @@ The backend is one deployable built with ports and adapters: the domain and serv
 
 ![HiperEats logical view](docs/architecture/logical-view.png)
 
-**Deployment view:** the containers run with Docker Compose on one host.
+**Deployment view:** the containers run with Docker Compose on one host, the VM deti-tqs-19.ua.pt; every change to `main` is deployed there once CI passes ([docs/deployment.md](docs/deployment.md)).
 
 ![HiperEats deployment view](docs/architecture/deployment-view.png)
 
