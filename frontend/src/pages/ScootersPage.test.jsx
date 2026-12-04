@@ -427,5 +427,91 @@ describe('Scooters page', () => {
       expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument()
       expect(loadSession()).toBeNull()
     })
+
+    it('when the API refuses the role (403), shows its message and the scooter stays inactive', async () => {
+      const found = await findScooter('INACTIVE', () => json(403, { status: 403, detail: 'Your role cannot do this.' }))
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Retire' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Yes, retire SC-001' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Your role cannot do this.')
+      expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Inactive')
+    })
+
+    it('when retiring fails with no message, says the state was not changed', async () => {
+      const found = await findScooter('INACTIVE', () => json(500, null))
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Retire' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Yes, retire SC-001' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('The state could not be changed. Try again.')
+      expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Inactive')
+    })
+  })
+
+  describe('the retire confirmation (HE-181)', () => {
+    async function openConfirmation() {
+      const found = await findScooter('INACTIVE', () => json(200, scooter('RETIRED')))
+      fireEvent.click(within(found).getByRole('button', { name: 'Retire' }))
+      return { found, confirmation: screen.getByRole('alertdialog', { name: 'Retire scooter SC-001?' }) }
+    }
+
+    it('when it is open, it is modal', async () => {
+      const { confirmation } = await openConfirmation()
+
+      expect(confirmation).toHaveAttribute('aria-modal', 'true')
+    })
+
+    it('when Tab is pressed on its last button, the focus goes back to its first one', async () => {
+      await openConfirmation()
+
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: 'Tab' })
+
+      expect(screen.getByRole('button', { name: 'Yes, retire SC-001' })).toHaveFocus()
+    })
+
+    it('when Shift+Tab is pressed on its first button, the focus goes to its last one', async () => {
+      await openConfirmation()
+      const confirm = screen.getByRole('button', { name: 'Yes, retire SC-001' })
+      confirm.focus()
+
+      fireEvent.keyDown(confirm, { key: 'Tab', shiftKey: true })
+
+      expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    })
+
+    it('when it is open, the state buttons of the page cannot be used', async () => {
+      const { found } = await openConfirmation()
+
+      for (const name of ['Activate', 'Deactivate', 'Retire']) {
+        expect(within(found).getByRole('button', { name }), name).toBeDisabled()
+      }
+    })
+
+    it('when it is cancelled, the focus goes back to Retire', async () => {
+      const { found } = await openConfirmation()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      await vi.waitFor(() => expect(within(found).getByRole('button', { name: 'Retire' })).toHaveFocus())
+    })
+
+    it('when Escape closes it, the focus goes back to Retire', async () => {
+      const { found } = await openConfirmation()
+
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: 'Escape' })
+
+      await vi.waitFor(() => expect(within(found).getByRole('button', { name: 'Retire' })).toHaveFocus())
+    })
+
+    it('when retiring is confirmed, says the scooter is now retired and moves the focus to that message', async () => {
+      const { found } = await openConfirmation()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Yes, retire SC-001' }))
+
+      const notice = await within(found).findByRole('status')
+      expect(notice).toHaveTextContent('Scooter SC-001 is now Retired.')
+      await vi.waitFor(() => expect(notice).toHaveFocus())
+    })
   })
 })
