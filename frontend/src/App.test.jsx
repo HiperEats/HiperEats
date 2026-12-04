@@ -4,12 +4,15 @@ import { apiFetch } from './api/client'
 import { loadSession } from './auth/session'
 import { IN_ONE_HOUR, json, loggedInAs, renderAt, stubApi } from './test/helpers'
 
-/** The home page and the menu entries of each role (HE-184; the courier's shift, HE-214). */
+/**
+ * The home page and the menu entries of each role (HE-184; "Register scooter" from HE-179; the
+ * fleet state of HE-61 is shared by two roles; the courier's shift, HE-214).
+ */
 const ROLES = [
   { role: 'ADMIN', page: 'Accounts', menu: ['Accounts'] },
-  { role: 'OPERATOR', page: 'Scooters', menu: ['Scooters'] },
+  { role: 'OPERATOR', page: 'Scooters', menu: ['Scooters', 'Register scooter', 'Fleet state'] },
   { role: 'COURIER', page: 'Available scooters', menu: ['Available scooters', 'My shift'] },
-  { role: 'TECHNICIAN', page: 'Tickets', menu: ['Tickets'] },
+  { role: 'TECHNICIAN', page: 'Tickets', menu: ['Fleet state', 'Tickets'] },
   { role: 'CHAIN_MANAGER', page: 'Reports', menu: ['Reports'] },
 ]
 
@@ -134,7 +137,7 @@ describe('App', () => {
   })
 
   describe('pages and menus', () => {
-    it.each(ROLES)('when a user with role $role is logged in, the menu has only $menu', ({ role, page, menu }) => {
+    it.each(ROLES)('when a user with role $role is logged in, the menu has only the pages of the role', ({ role, page, menu }) => {
       stubApi()
       loggedInAs(role)
       renderAt('/')
