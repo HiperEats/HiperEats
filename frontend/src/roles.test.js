@@ -19,8 +19,9 @@ describe('roles', () => {
       { id: 'scooter-details', path: '/scooters/:code', title: 'Scooter', roles: ['OPERATOR'], inMenu: false },
     ]
 
-    expect(menuOf('OPERATOR', pages).map((page) => page.id)).not.toContain('scooter-details')
-    expect(pagesOf('OPERATOR', pages).map((page) => page.id)).toContain('scooter-details')
+    expect(menuOf('OPERATOR', pages).map((page) => page.id)).toEqual(['scooters', 'register-scooter', 'fleet'])
+    expect(pagesOf('OPERATOR', pages).map((page) => page.id))
+      .toEqual(['scooters', 'register-scooter', 'fleet', 'scooter-details'])
   })
 
   it.each(['OPERATOR', 'TECHNICIAN'])('when %s logs in, the menu has the fleet state (HE-61)', (role) => {
