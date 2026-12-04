@@ -103,6 +103,34 @@ describe('Register scooter page', () => {
       expect(postsToScooters()).toHaveLength(0)
     })
 
+    it('when the stores cannot be loaded and the operator tries again, lists them and no longer says so', async () => {
+      let storesUp = false
+      stubApi({ [STORES]: () => (storesUp ? json(200, STORE_LIST) : json(500, null)) })
+      loggedInAs('OPERATOR')
+      renderAt('/scooters/new')
+      await screen.findByRole('alert')
+
+      storesUp = true
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+      expect(await screen.findByRole('option', { name: 'Aveiro' })).toHaveValue('1')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+    })
+
+    it('when the stores still cannot be loaded after trying again, says so again', async () => {
+      stubApi({ [STORES]: json(500, null) })
+      loggedInAs('OPERATOR')
+      renderAt('/scooters/new')
+      await screen.findByRole('alert')
+      const callsBefore = fetch.mock.calls.filter(([url]) => url === STORES).length
+
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('The stores could not be loaded.')
+      expect(fetch.mock.calls.filter(([url]) => url === STORES).length).toBeGreaterThan(callsBefore)
+    })
+
     it('when there are no stores, says so', async () => {
       stubApi({ [STORES]: json(200, []) })
       loggedInAs('OPERATOR')
@@ -138,6 +166,17 @@ describe('Register scooter page', () => {
       expect(screen.getByLabelText('Store')).toHaveAccessibleDescription('Choose the store.')
       expect(screen.getByLabelText('Code')).toBeInvalid()
       expect(postsToScooters()).toHaveLength(0)
+    })
+
+    it('when the form is sent with invalid fields, moves the focus to the first one, so its error is read', async () => {
+      await openAsOperator()
+
+      register()
+      expect(screen.getByLabelText('Code')).toHaveFocus()
+
+      fillIn({ type: '' })
+      register()
+      expect(screen.getByLabelText('Type')).toHaveFocus()
     })
 
     it.each([

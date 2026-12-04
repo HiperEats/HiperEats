@@ -87,6 +87,13 @@ button {
   color: #a40e26;
 }
 
+.inline-failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 table {
   border-collapse: collapse;
   width: 100%;
