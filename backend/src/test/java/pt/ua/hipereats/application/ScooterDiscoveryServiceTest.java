@@ -52,6 +52,11 @@ class ScooterDiscoveryServiceTest {
         }
 
         @Override
+        public List<Scooter> findByStore(long storeId) {
+            return scooters.stream().filter(s -> s.storeId() == storeId).toList();
+        }
+
+        @Override
         public List<Scooter> findByStoreAndState(long storeId, ScooterState state) {
             return scooters.stream()
                     .filter(s -> s.storeId() == storeId && s.state() == state)
