@@ -1,19 +1,20 @@
-import { useEffect, useState } from 'react'
-import { apiFetch, problemMessage, sendJson } from '../api/client'
+import { useState } from 'react'
+import { flushSync } from 'react-dom'
+import { problemMessage, sendJson } from '../api/client'
 import ScooterDetails from '../components/ScooterDetails'
 import { SCOOTER_TYPES } from '../scooters'
+import { useStores } from '../stores'
 
 // The operator registers a scooter at a store (HE-179, API of HE-29), chosen from the list of
 // stores (GET /api/v1/stores, HE-267).
 
 const EMPTY = { code: '', type: '', storeId: '' }
 const NOT_REGISTERED = 'The scooter could not be registered. Try again.'
-const STORES_FAILED = 'The stores could not be loaded.'
 const NO_STORES = 'There are no stores to register a scooter at.'
 // The format the API accepts (RegisterScooterRequest): it is part of the scooter's URL.
 const CODE_FORMAT = /^[A-Za-z0-9-]{1,32}$/
 
-/** The message of each invalid field, by field; empty when the form can be sent. */
+/** The message of each invalid field, by field in the order of the form; empty when it can be sent. */
 function validate({ code, type, storeId }) {
   const errors = {}
   if (!code) {
@@ -49,35 +50,7 @@ export default function RegisterScooterPage({ title }) {
   const [failure, setFailure] = useState(null)
   const [registered, setRegistered] = useState(null)
   const [busy, setBusy] = useState(false)
-  const [stores, setStores] = useState(null) // null until the list arrives
-  const [storesError, setStoresError] = useState(null)
-
-  useEffect(() => {
-    let current = true
-    async function loadStores() {
-      try {
-        const response = await apiFetch('/api/v1/stores')
-        if (response.status === 401) {
-          return // apiFetch already sent the user to the log-in page
-        }
-        if (!response.ok) {
-          throw new Error(STORES_FAILED)
-        }
-        const list = await response.json()
-        if (current) {
-          setStores(list)
-        }
-      } catch {
-        if (current) {
-          setStoresError(STORES_FAILED)
-        }
-      }
-    }
-    void loadStores()
-    return () => {
-      current = false
-    }
-  }, [])
+  const { stores, error: storesError, reload: reloadStores } = useStores()
 
   function change(event) {
     const { name, value } = event.target
@@ -89,12 +62,19 @@ export default function RegisterScooterPage({ title }) {
     if (busy) {
       return
     }
+    const form = event.currentTarget
     const scooter = { ...values, code: values.code.trim() }
     const invalid = validate(scooter)
-    setErrors(invalid)
-    setFailure(null)
-    setRegistered(null)
-    if (Object.keys(invalid).length > 0) {
+    // Rendered at once, so that the first invalid field has its error when it gets the focus, and
+    // a screen reader reads the two together.
+    flushSync(() => {
+      setErrors(invalid)
+      setFailure(null)
+      setRegistered(null)
+    })
+    const [firstInvalid] = Object.keys(invalid)
+    if (firstInvalid) {
+      form.elements.namedItem(firstInvalid).focus()
       return
     }
     setBusy(true)
@@ -137,7 +117,12 @@ export default function RegisterScooterPage({ title }) {
           {(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
         </select>
         <FieldError name="storeId" errors={errors} />
-        {storesError && <p role="alert" className="error" data-testid="register-stores-failure">{storesError}</p>}
+        {storesError && (
+          <div className="inline-failure">
+            <p role="alert" className="error" data-testid="register-stores-failure">{storesError}</p>
+            <button type="button" onClick={reloadStores} data-testid="register-stores-retry">Try again</button>
+          </div>
+        )}
         {stores?.length === 0 && <p data-testid="register-no-stores">{NO_STORES}</p>}
 
         {failure && <p role="alert" className="error" data-testid="register-failure">{failure}</p>}
