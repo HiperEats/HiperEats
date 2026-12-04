@@ -149,3 +149,37 @@ td {
 .scooter-details dd {
   margin: 0;
 }
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.inline-form input {
+  padding: 0.5rem;
+  font: inherit;
+}
+
+.inline-form .error {
+  flex-basis: 100%;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: #59636e;
+}
+
+.notice {
+  margin: 1rem 0 0;
+}
