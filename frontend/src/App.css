@@ -166,3 +166,13 @@ td {
   gap: 0.5rem;
   margin-top: 1rem;
 }
+
+.hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: #59636e;
+}
+
+.notice {
+  margin: 1rem 0 0;
+}

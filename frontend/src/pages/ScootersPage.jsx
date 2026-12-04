@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { problemMessage, sendJson, apiFetch } from '../api/client'
 import ScooterDetails from '../components/ScooterDetails'
+import { stateLabel } from '../scooters'
 
 // The operator finds a scooter by its code and changes its state: activates and deactivates it
 // (HE-180, API of HE-30). There is no endpoint that lists the scooters of a store, so the page
@@ -9,10 +10,20 @@ import ScooterDetails from '../components/ScooterDetails'
 const NOT_FOUND = 'Scooter not found'
 const READ_FAILED = 'The scooter could not be read. Try again.'
 const CHANGE_FAILED = 'The state could not be changed. Try again.'
+const STATE_UNKNOWN = 'The current state could not be read. Find the scooter again.'
 
-// The states each change starts from (Product Specification, 3.3); the backend checks them again.
-const CAN_ACTIVATE = ['INACTIVE']
-const CAN_DEACTIVATE = ['AVAILABLE', 'MAINTENANCE']
+// The state changes of the operator: the state each one sets, the states it starts from (Product
+// Specification, 3.3; the backend checks them again) and what its button says when it is disabled.
+const STATE_ACTIONS = [
+  {
+    label: 'Activate', target: 'AVAILABLE', from: ['INACTIVE'], testId: 'scooter-activate',
+    hint: 'Only an inactive scooter can be activated.',
+  },
+  {
+    label: 'Deactivate', target: 'INACTIVE', from: ['AVAILABLE', 'MAINTENANCE'], testId: 'scooter-deactivate',
+    hint: 'Only an available scooter or one in maintenance can be deactivated.',
+  },
+]
 
 function scooterPath(code) {
   return `/api/v1/scooters/${encodeURIComponent(code)}`
@@ -67,6 +78,19 @@ export default function ScootersPage({ title }) {
   const [scooter, setScooter] = useState(null)
   const [message, setMessage] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState(null)
+  // Counts the finished changes: after each one the focus moves to its result (the notice or the
+  // error), since the button that was clicked is disabled while the change runs.
+  const [changes, setChanges] = useState(0)
+  const noticeRef = useRef(null)
+  const messageRef = useRef(null)
+
+  useEffect(() => {
+    if (changes > 0) {
+      const result = noticeRef.current ?? messageRef.current
+      result?.focus()
+    }
+  }, [changes])
 
   async function find(event) {
     event.preventDefault()
@@ -77,6 +101,7 @@ export default function ScootersPage({ title }) {
     }
     setCodeError(null)
     setMessage(null)
+    setNotice(null)
     setBusy(true)
     const result = await readScooter(wanted)
     setScooter(result.scooter ?? null)
@@ -90,20 +115,26 @@ export default function ScootersPage({ title }) {
       return
     }
     setMessage(null)
+    setNotice(null)
     setBusy(true)
     try {
       const response = await sendJson(scooterPath(scooter.code), 'PATCH', { state })
       if (response.ok) {
-        setScooter(await response.json())
+        const changed = await response.json()
+        setScooter(changed)
+        setNotice(`Scooter ${changed.code} is now ${stateLabel(changed.state)}.`)
       } else if (response.status === 404) {
         setScooter(null)
         setMessage(NOT_FOUND)
       } else {
-        setMessage(await problemMessage(response, CHANGE_FAILED))
+        const refused = await problemMessage(response, CHANGE_FAILED)
+        setMessage(refused)
         if (response.status === 409) {
           const current = await readScooter(scooter.code)
           if (current.scooter) {
             setScooter(current.scooter)
+          } else {
+            setMessage(`${refused} ${STATE_UNKNOWN}`)
           }
         }
       }
@@ -111,6 +142,7 @@ export default function ScootersPage({ title }) {
       setMessage(CHANGE_FAILED)
     } finally {
       setBusy(false)
+      setChanges((count) => count + 1)
     }
   }
 
@@ -126,17 +158,28 @@ export default function ScootersPage({ title }) {
         {codeError && <p id="find-code-error" className="error" data-testid="find-code-error">{codeError}</p>}
       </form>
 
-      {message && <p role="alert" className="error" data-testid="scooter-message">{message}</p>}
+      {message && (
+        <p role="alert" className="error" tabIndex={-1} ref={messageRef} data-testid="scooter-message">{message}</p>
+      )}
 
       {scooter && (
         <section aria-label={`Scooter ${scooter.code}`} data-testid="scooter">
           <ScooterDetails scooter={scooter} storeName={storeNames.get(scooter.storeId)} />
+          {notice && (
+            <p role="status" className="notice" tabIndex={-1} ref={noticeRef} data-testid="scooter-notice">{notice}</p>
+          )}
           {scooter.state !== 'RETIRED' && (
+            // A button the current state does not allow is disabled and says why, in a hint below the
+            // buttons tied to it with aria-describedby.
             <div className="actions">
-              <button type="button" disabled={busy || !CAN_ACTIVATE.includes(scooter.state)}
-                      onClick={() => changeState('AVAILABLE')} data-testid="scooter-activate">Activate</button>
-              <button type="button" disabled={busy || !CAN_DEACTIVATE.includes(scooter.state)}
-                      onClick={() => changeState('INACTIVE')} data-testid="scooter-deactivate">Deactivate</button>
+              {STATE_ACTIONS.map(({ label, target, from, testId }) => (
+                <button key={target} type="button" disabled={busy || !from.includes(scooter.state)}
+                        aria-describedby={from.includes(scooter.state) ? undefined : `${testId}-hint`}
+                        onClick={() => changeState(target)} data-testid={testId}>{label}</button>
+              ))}
+              {STATE_ACTIONS.filter(({ from }) => !from.includes(scooter.state)).map(({ hint, testId }) => (
+                <p key={testId} id={`${testId}-hint`} className="hint" data-testid={`${testId}-hint`}>{hint}</p>
+              ))}
             </div>
           )}
         </section>
