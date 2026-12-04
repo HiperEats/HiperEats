@@ -84,6 +84,10 @@ export default function ScootersPage({ title }) {
   const [message, setMessage] = useState(null)
   const [busy, setBusy] = useState(false)
   const [confirmingRetire, setConfirmingRetire] = useState(false)
+  // Counts the times the operator closed the retire confirmation without retiring: the focus then
+  // goes back to Retire, where it was before the confirmation opened.
+  const [retireCancelled, setRetireCancelled] = useState(0)
+  const retireRef = useRef(null)
   const [notice, setNotice] = useState(null)
   // Counts the finished changes: after each one the focus moves to its result (the notice or the
   // error), since the button that was clicked is disabled while the change runs.
@@ -97,6 +101,12 @@ export default function ScootersPage({ title }) {
       result?.focus()
     }
   }, [changes])
+
+  useEffect(() => {
+    if (retireCancelled > 0) {
+      retireRef.current?.focus()
+    }
+  }, [retireCancelled])
 
   async function find(event) {
     event.preventDefault()
@@ -156,6 +166,25 @@ export default function ScootersPage({ title }) {
 
   const canRetire = scooter?.state === 'INACTIVE'
 
+  function cancelRetire() {
+    setConfirmingRetire(false)
+    setRetireCancelled((count) => count + 1)
+  }
+
+  /** Escape cancels; Tab and Shift+Tab stay on the buttons of the confirmation, which is modal. */
+  function confirmationKeyDown(event) {
+    if (event.key === 'Escape') {
+      cancelRetire()
+    } else if (event.key === 'Tab') {
+      const buttons = [...event.currentTarget.querySelectorAll('button:not(:disabled)')]
+      const [edge, next] = event.shiftKey ? [buttons[0], buttons.at(-1)] : [buttons.at(-1), buttons[0]]
+      if (event.target === edge) {
+        event.preventDefault()
+        next.focus()
+      }
+    }
+  }
+
   return (
     <section>
       <h2>{title}</h2>
@@ -183,7 +212,8 @@ export default function ScootersPage({ title }) {
             // buttons tied to it with aria-describedby.
             <div className="actions">
               {STATE_ACTIONS.map(({ label, target, from, testId, confirm }) => (
-                <button key={target} type="button" disabled={busy || !from.includes(scooter.state)}
+                <button key={target} type="button" ref={confirm ? retireRef : undefined}
+                        disabled={busy || confirmingRetire || !from.includes(scooter.state)}
                         aria-describedby={from.includes(scooter.state) ? undefined : `${testId}-hint`}
                         onClick={() => (confirm ? setConfirmingRetire(true) : changeState(target))}
                         data-testid={testId}>{label}</button>
@@ -195,16 +225,17 @@ export default function ScootersPage({ title }) {
           )}
           {confirmingRetire && canRetire && (
             // Retiring cannot be undone, so the operator confirms it with the scooter's code in view.
-            // The focus starts on Cancel, the safe choice, and Escape cancels too.
-            <div role="alertdialog" aria-labelledby="retire-title" aria-describedby="retire-text"
-                 className="confirmation" data-testid="retire-confirmation"
-                 onKeyDown={(event) => event.key === 'Escape' && setConfirmingRetire(false)}>
+            // It is modal: the state buttons are disabled while it is open and the focus stays in it.
+            // The focus starts on Cancel, the safe choice; Escape cancels too, and the focus goes
+            // back to Retire.
+            <div role="alertdialog" aria-modal="true" aria-labelledby="retire-title" aria-describedby="retire-text"
+                 className="confirmation" data-testid="retire-confirmation" onKeyDown={confirmationKeyDown}>
               <h3 id="retire-title">Retire scooter {scooter.code}?</h3>
               <p id="retire-text">This cannot be undone: a retired scooter never changes state again.</p>
               <div className="actions">
                 <button type="button" disabled={busy} onClick={() => changeState('RETIRED')}
                         data-testid="retire-confirm">Yes, retire {scooter.code}</button>
-                <button type="button" autoFocus onClick={() => setConfirmingRetire(false)}
+                <button type="button" autoFocus onClick={cancelRetire}
                         data-testid="retire-cancel">Cancel</button>
               </div>
             </div>
