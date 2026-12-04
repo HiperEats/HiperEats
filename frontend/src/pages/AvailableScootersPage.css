@@ -1,0 +1,129 @@
+/* "Available scooters" (HE-183). The colours are those of App.css (status badges, borders). */
+
+.scooter-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin: 1rem 0 1.5rem;
+}
+
+.scooter-search .field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.scooter-search input,
+.scooter-search select {
+  padding: 0.5rem;
+  font: inherit;
+  border: 1px solid #d0d7de;
+  border-radius: 0.5rem;
+}
+
+.scooter-search input {
+  width: 8rem;
+}
+
+.scooter-search button {
+  border: 1px solid #1a7f37;
+  border-radius: 0.5rem;
+  background: #1a7f37;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.scooter-search button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.scooter-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scooter-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid #d0d7de;
+  border-radius: 0.75rem;
+}
+
+.scooter-main {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.scooter-code {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.scooter-type {
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: #eaeef2;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.scooter-type-long_range {
+  background: #ddf4ff;
+  color: #0a3069;
+}
+
+.scooter-battery {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.battery-bar {
+  width: 6rem;
+  height: 0.6rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #eaeef2;
+}
+
+.battery-fill {
+  display: block;
+  height: 100%;
+}
+
+.battery-high {
+  background: #1a7f37;
+}
+
+.battery-medium {
+  background: #bf8700;
+}
+
+.battery-low {
+  background: #cf222e;
+}
+
+.battery-percent {
+  min-width: 3ch;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.scooters-empty {
+  padding: 1.5rem;
+  border: 1px dashed #d0d7de;
+  border-radius: 0.75rem;
+  color: #59636e;
+  text-align: center;
+}

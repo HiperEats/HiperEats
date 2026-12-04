@@ -1,4 +1,5 @@
 import AccountsPage from './pages/AccountsPage'
+import AvailableScootersPage from './pages/AvailableScootersPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import RegisterScooterPage from './pages/RegisterScooterPage'
 import ScootersPage from './pages/ScootersPage'
@@ -18,7 +19,7 @@ export const PAGES = [
   },
   {
     id: 'available-scooters', path: '/available-scooters', title: 'Available scooters', roles: ['COURIER'],
-    component: PlaceholderPage,
+    component: AvailableScootersPage,
   },
   { id: 'tickets', path: '/tickets', title: 'Tickets', roles: ['TECHNICIAN'], component: PlaceholderPage },
   { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER'], component: PlaceholderPage },
