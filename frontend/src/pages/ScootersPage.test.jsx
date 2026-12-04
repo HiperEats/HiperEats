@@ -226,6 +226,97 @@ describe('Scooters page', () => {
       expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument()
       expect(loadSession()).toBeNull()
     })
+
+    it('when the API refuses the role (403), shows its message and the state stays the same', async () => {
+      const found = await findScooter('INACTIVE', () => json(403, { status: 403, detail: 'Your role cannot do this.' }))
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Activate' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Your role cannot do this.')
+      expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Inactive')
+    })
+
+    it('when the API refuses the change (409) and the scooter cannot be read again, says its state is unknown', async () => {
+      let reads = 0
+      openAsOperator({
+        [SCOOTER]: (request) => {
+          if (request?.method === 'PATCH') {
+            return json(409, { status: 409, detail: 'Scooter SC-001 cannot go from IN_USE to INACTIVE' })
+          }
+          reads += 1
+          return reads === 1 ? json(200, scooter('AVAILABLE')) : Promise.reject(new TypeError('Failed to fetch'))
+        },
+      })
+      find()
+      const found = await screen.findByTestId('scooter')
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Deactivate' }))
+
+      const alert = await screen.findByRole('alert')
+      await vi.waitFor(() => expect(alert).toHaveTextContent('The current state could not be read. Find the scooter again.'))
+      expect(alert).toHaveTextContent('Scooter SC-001 cannot go from IN_USE to INACTIVE')
+    })
+  })
+
+  describe('saying why a button is disabled', () => {
+    const CANNOT_ACTIVATE = 'Only an inactive scooter can be activated.'
+    const CANNOT_DEACTIVATE = 'Only an available scooter or one in maintenance can be deactivated.'
+
+    it.each([
+      { state: 'AVAILABLE', button: 'Activate', hint: CANNOT_ACTIVATE },
+      { state: 'MAINTENANCE', button: 'Activate', hint: CANNOT_ACTIVATE },
+      { state: 'RESERVED', button: 'Activate', hint: CANNOT_ACTIVATE },
+      { state: 'IN_USE', button: 'Activate', hint: CANNOT_ACTIVATE },
+      { state: 'INACTIVE', button: 'Deactivate', hint: CANNOT_DEACTIVATE },
+      { state: 'RESERVED', button: 'Deactivate', hint: CANNOT_DEACTIVATE },
+      { state: 'IN_USE', button: 'Deactivate', hint: CANNOT_DEACTIVATE },
+    ])('when the scooter is $state, $button is disabled and says why', async ({ state, button, hint }) => {
+      const found = await findScooter(state)
+
+      const disabled = within(found).getByRole('button', { name: button })
+      expect(disabled).toBeDisabled()
+      expect(disabled).toHaveAccessibleDescription(hint)
+    })
+
+    it.each([
+      { state: 'INACTIVE', button: 'Activate' },
+      { state: 'AVAILABLE', button: 'Deactivate' },
+    ])('when $button is enabled for a scooter $state, it has no hint', async ({ state, button }) => {
+      const found = await findScooter(state)
+
+      expect(within(found).getByRole('button', { name: button })).toHaveAccessibleDescription('')
+    })
+  })
+
+  describe('after a change', () => {
+    it('when the state changes, says so and moves the focus to that message', async () => {
+      const found = await findScooter('INACTIVE', () => json(200, scooter('AVAILABLE')))
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Activate' }))
+
+      const notice = await within(found).findByRole('status')
+      expect(notice).toHaveTextContent('Scooter SC-001 is now Available.')
+      await vi.waitFor(() => expect(notice).toHaveFocus())
+    })
+
+    it('when the change fails, moves the focus to the error message', async () => {
+      const found = await findScooter('INACTIVE', () => json(500, null))
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Activate' }))
+
+      const alert = await screen.findByRole('alert')
+      await vi.waitFor(() => expect(alert).toHaveFocus())
+    })
+
+    it('when another scooter is looked up, the message of the last change is gone', async () => {
+      const found = await findScooter('INACTIVE', () => json(200, scooter('AVAILABLE')))
+      fireEvent.click(within(found).getByRole('button', { name: 'Activate' }))
+      await within(found).findByRole('status')
+
+      find()
+
+      await vi.waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
+    })
   })
 
   describe('retiring (HE-181)', () => {
