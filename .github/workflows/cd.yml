@@ -1,0 +1,90 @@
+name: CD
+
+# Continuous delivery (HE-190): every change that reaches main, once CI has passed on it, is
+# deployed to the deployment VM (deti-tqs-19.ua.pt) with Docker Compose.
+#
+# The VM is inside the University of Aveiro network, so GitHub's own runners cannot reach it. The
+# job runs on a self-hosted runner installed on the VM itself (labels self-hosted and
+# hipereats-vm), which fetches its jobs from GitHub. How the VM is set up: docs/deployment.md.
+#
+# Only this workflow may use that runner: every other job runs on ubuntu-latest. Pull requests
+# never run here, and fork pull requests need a maintainer's approval before any workflow runs.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # Redeploy by hand, for example after changing the .env on the VM. Only main is deployed.
+  workflow_dispatch:
+
+# One deployment at a time; a newer one waits for the one in progress instead of cancelling it.
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to the VM
+    # workflow_run: only a CI run of a push to main that passed (not a pull request with main as
+    # head branch). workflow_dispatch: only from main.
+    if: >-
+      (github.event_name == 'workflow_run'
+        && github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.event == 'push'
+        && github.event.workflow_run.head_repository.full_name == github.repository)
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: [self-hosted, hipereats-vm]
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: http://deti-tqs-19.ua.pt:3000
+    env:
+      # The passwords and secrets of production live only on the VM, outside the checkout.
+      ENV_FILE: ${{ vars.DEPLOY_ENV_FILE || '/srv/hipereats/.env' }}
+      # A fixed project name, so the containers and volumes (the database) stay the same between
+      # deployments, whatever the folder of the checkout.
+      COMPOSE_PROJECT_NAME: hipereats
+      # The production overrides (restart after a crash or a reboot) on top of the usual file.
+      COMPOSE_FILE: docker-compose.yml:docker-compose.prod.yml
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The commit CI tested, not whatever main points to now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Check the production settings
+        run: |
+          if [ ! -r "$ENV_FILE" ]; then
+            echo "::error::$ENV_FILE does not exist on the VM. Create it from .env.example (docs/deployment.md)."
+            exit 1
+          fi
+
+      # Builds the images of the commit and replaces only the containers whose image or settings
+      # changed. --wait returns when every service with a health check is healthy, and fails when
+      # one is not within the timeout. Named volumes (database, Keycloak) are kept.
+      - name: Build and start the stack
+        run: >-
+          docker compose --env-file "$ENV_FILE"
+          up --detach --build --remove-orphans --wait --wait-timeout 300
+
+      - name: Smoke test
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            http://localhost:8080/actuator/health | tee /dev/stderr | grep -q '"status":"UP"'
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            --output /dev/null http://localhost:3000/
+          echo "Deployed $(git rev-parse --short HEAD): http://deti-tqs-19.ua.pt:3000"
+
+      - name: Show the containers and the latest logs
+        if: always()
+        run: |
+          docker compose --env-file "$ENV_FILE" ps
+          docker compose --env-file "$ENV_FILE" logs --tail 50 backend
+
+      # Each deployment builds new images; drop the old ones so the VM disk does not fill up.
+      - name: Remove unused images
+        if: always()
+        run: docker image prune --force
