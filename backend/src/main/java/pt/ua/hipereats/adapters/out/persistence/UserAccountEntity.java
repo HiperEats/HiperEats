@@ -24,12 +24,14 @@ class UserAccountEntity {
     @Column(nullable = false, unique = true)
     private String email;
 
-    @Column(name = "password_hash", nullable = false)
-    private String passwordHash;
+    private String name;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;
+
+    @Column(name = "store_id")
+    private Long storeId;
 
     @Column(nullable = false)
     private boolean active;
@@ -45,14 +47,15 @@ class UserAccountEntity {
         UserAccountEntity entity = new UserAccountEntity();
         entity.id = account.id();
         entity.email = account.email();
-        entity.passwordHash = account.passwordHash();
+        entity.name = account.name();
         entity.role = account.role();
+        entity.storeId = account.storeId();
         entity.active = account.active();
         entity.deactivatedAt = account.deactivatedAt();
         return entity;
     }
 
     UserAccount toDomain() {
-        return new UserAccount(id, email, passwordHash, role, active, deactivatedAt);
+        return new UserAccount(id, email, name, role, storeId, active, deactivatedAt);
     }
 }

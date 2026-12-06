@@ -1,0 +1,16 @@
+# Production overrides (HE-190), used only by the CD workflow on the VM, on top of docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up
+# Every service starts again after a crash or a reboot of the VM, unless someone stopped it.
+services:
+  db:
+    restart: unless-stopped
+  backend:
+    restart: unless-stopped
+  frontend:
+    restart: unless-stopped
+  keycloak:
+    restart: unless-stopped
+  simulator:
+    restart: unless-stopped
+  mosquitto:
+    restart: unless-stopped

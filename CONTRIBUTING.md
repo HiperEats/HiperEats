@@ -23,38 +23,44 @@ You need Git, **Java 21**, **Node 22** (22.22.2 or newer, with npm) and **Docker
 ```bash
 git clone https://github.com/HiperEats/HiperEats.git
 cd HiperEats
-cp .env.example .env      # once; then set your own POSTGRES_PASSWORD and JWT_SECRET in .env
+cp .env.example .env      # once; then set your own passwords, KEYCLOAK_CLIENT_SECRET and the first admin in .env
 docker compose up --build
 ```
 
-`.env` holds the database credentials and the secret that signs the access tokens, and is never committed. Every `docker compose` command needs it.
+`.env` holds the database credentials, the Keycloak admin password, the secret of the backend's Keycloak client and the first admin (`FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD`, HE-35), and is never committed. Every `docker compose` command needs it. On a new installation the backend creates that admin at start-up, when the platform has no admin yet: log in with it and create the other accounts.
 
-Open <http://localhost:3000>: the page shows the status of the backend. The backend answers on <http://localhost:8080/api/status>, PostgreSQL listens on `localhost:5432` (this machine only) and the MQTT broker on port 1883. Stop everything with `docker compose down`; the database data stays in the `db-data` volume, and `docker compose down -v` erases it.
+Open <http://localhost:3000>: the page shows the status of the backend. The backend answers on <http://localhost:8080/api/status>, PostgreSQL listens on `localhost:5432` (this machine only), the Keycloak admin console on <http://localhost:8081> (this machine only; user `admin`, password `KEYCLOAK_ADMIN_PASSWORD`) and the MQTT broker on port 1883. Stop everything with `docker compose down`; the data stays in the `db-data` and `keycloak-data` volumes, and `docker compose down -v` erases it.
 
-To work on one part without rebuilding the containers, run the backend and the frontend in separate terminals. Start only the database in Docker; the backend container must be stopped, because both use port 8080:
+**Demo shifts (HE-214).** With Docker Compose (here and on the deployment server), Flyway also runs `backend/src/main/resources/db/demo` at every start of the backend: every courier account gets two shifts a day, 11:00–15:00 and 18:00–22:00 (Europe/Lisbon), for the next 60 days, without touching the shifts it already has. A courier created while the backend runs gets them at the next start (`docker compose restart backend`). The tests never load them.
+
+Keycloak (HE-195) checks who the user is: it keeps the passwords and signs the access tokens. The backend still decides what each user can do, from the role and status of the account in its own database. A user needs both: an identity in Keycloak and an account in the backend with the same email.
+
+To work on one part without rebuilding the containers, run the backend and the frontend in separate terminals. Start only the database and Keycloak in Docker; the backend container must be stopped, because both use port 8080:
 
 | Directory | Command | Result |
 |---|---|---|
-| repository root | `docker compose up -d db` | PostgreSQL on `localhost:5432` |
-| `backend/` | `set -a; . ../.env; set +a; DB_URL=jdbc:postgresql://localhost:5432/$POSTGRES_DB DB_USER=$POSTGRES_USER DB_PASSWORD=$POSTGRES_PASSWORD ./mvnw spring-boot:run` | backend on `localhost:8080`, using the database of `.env` |
+| repository root | `docker compose up -d db keycloak` | PostgreSQL on `localhost:5432`, Keycloak on `localhost:8081` |
+| `backend/` | `set -a; . ../.env; set +a; DB_URL=jdbc:postgresql://localhost:5432/$POSTGRES_DB DB_USER=$POSTGRES_USER DB_PASSWORD=$POSTGRES_PASSWORD ./mvnw spring-boot:run` | backend on `localhost:8080`, using the database and the Keycloak client secret of `.env` (Keycloak at its default address, `http://localhost:8081`) |
 | `frontend/` | `npm ci`, then `npm run dev` | web UI on `localhost:5173`, which forwards `/api` to the backend |
 
 ### Common problems
 
 | What you see | Cause and fix |
 |---|---|
-| `address already in use` (Docker) or `Port 8080 was already in use` (backend) | Another program uses the port. Run `docker compose down`, or stop the program that uses 8080, 3000, 5432 or 1883. |
+| `address already in use` (Docker) or `Port 8080 was already in use` (backend) | Another program uses the port. Run `docker compose down`, or stop the program that uses 8080, 8081, 3000, 5432 or 1883. |
 | `Cannot connect to the Docker daemon` | Docker is not running. Start it and try again. |
 | `required variable POSTGRES_PASSWORD is missing a value` | There is no `.env`. Run `cp .env.example .env` and set a password. |
-| `required variable JWT_SECRET is missing a value`, or the backend stops with `Set JWT_SECRET` | `.env` has no `JWT_SECRET`, or it is shorter than 32 characters. Add one, for example the output of `openssl rand -base64 48`. |
+| `required variable KEYCLOAK_CLIENT_SECRET is missing a value`, or the backend stops with `Set KEYCLOAK_CLIENT_SECRET` | `.env` has no `KEYCLOAK_CLIENT_SECRET`, or it is shorter than 32 characters (an old `.env` may still have `JWT_SECRET`, which is no longer used). Add one, for example the output of `openssl rand -base64 48`, and `KEYCLOAK_ADMIN_PASSWORD`. |
+| Logging in answers 503 "Logging in is not available right now" | The backend cannot reach Keycloak, or Keycloak refuses its client secret. Check that `keycloak` is running (`docker compose ps`). Keycloak reads the secret only the first time it imports the realm: after changing `KEYCLOAK_CLIENT_SECRET`, run `docker compose down -v` (erases the local data) and start again. |
+| A change to `infra/keycloak/hipereats-realm.json` (for example the password policy) has no effect | Keycloak imports the realm only when it does not exist yet, so an existing `keycloak-data` volume keeps the old realm. Run `docker compose down -v` (erases the local data) and start again. |
 | `password authentication failed for user` | The password in `.env` changed after the database was created. Run `docker compose down -v` (erases the local data) and start again. |
-| Integration tests fail with `Could not find a valid Docker environment` | Testcontainers needs Docker running for `./mvnw verify`. |
+| Integration tests fail with `Could not find a valid Docker environment` | Testcontainers needs Docker running for `./mvnw verify` (it starts PostgreSQL and Keycloak). |
 | `release version 21 not supported` | Maven runs with an older Java. Check it with `./mvnw -version` and point `JAVA_HOME` to Java 21. |
 | `EBADENGINE` warnings in `npm ci` | Node is too old or an unsupported version. Check it with `node --version`. |
 
 ## Run the tests
 
-Run the tests of every part you changed before opening a pull request. CI runs `./mvnw verify` (backend and simulator) and all the frontend commands.
+Run the tests of every part you changed before opening a pull request. CI runs `./mvnw verify` (backend and simulator) and all the frontend commands, with `npm run coverage` in place of `npm test`.
 
 | Directory | Command | What it runs |
 |---|---|---|
@@ -62,15 +68,16 @@ Run the tests of every part you changed before opening a pull request. CI runs `
 | `backend/` | `./mvnw clean verify` | unit, integration (`*IT`) and Cucumber acceptance tests, and the coverage report of all of them |
 | `backend/` | `./mvnw test -Dtest=StatusControllerTest` | one unit test class |
 | `simulator/` | `./mvnw test` | unit tests (`*Test`) |
-| `simulator/` | `./mvnw verify` | unit and integration (`*IT`) tests, with Mosquitto in Docker |
+| `simulator/` | `./mvnw clean verify` | unit and integration (`*IT`) tests, with Mosquitto in Docker, and the coverage report of all of them |
 | `frontend/` | `npm ci` | installs the dependencies, needed before the commands below |
 | `frontend/` | `npm run lint` | lint (oxlint) |
 | `frontend/` | `npm test` | unit tests (Vitest) |
+| `frontend/` | `npm run coverage` | unit tests with coverage, the report SonarCloud reads (`coverage/lcov.info`) |
 | `frontend/` | `npm run build` | production build |
 
 If you changed only documentation (Markdown files or images), you do not need to set up the project or run the tests: check the links and how the page looks on GitHub. The branch, the pull request and the approval are the same, and CI still runs.
 
-Reports: `backend/target/surefire-reports/` (unit), `backend/target/failsafe-reports/` (integration), `backend/target/cucumber/cucumber.html` (acceptance), `backend/target/site/jacoco/index.html` (coverage) and `backend/target/xray/` (the reports for Xray). Without `clean`, the coverage of earlier runs is added to the report.
+Reports: `backend/target/surefire-reports/` (unit), `backend/target/failsafe-reports/` (integration), `backend/target/cucumber/cucumber.html` (acceptance), `backend/target/site/jacoco/index.html` (coverage) and `backend/target/xray/` (the reports for Xray). The simulator writes the same reports under `simulator/target/`. Without `clean`, the coverage of earlier runs is added to the report. The frontend coverage is printed in the terminal and written to `frontend/coverage/lcov.info`.
 
 ## Work process
 
@@ -122,23 +129,30 @@ We follow GitHub flow with an integration branch, `dev`. Every change reaches `d
 3. Write the tests first, see them fail and commit them; then write the code and commit it separately. This is mandatory at least for the business rules (see [Tests](#tests)).
 4. Start every commit message with the story key: `HE-12 add booking endpoint`.
 5. Run the tests and push: `git push -u origin HE-12-booking-endpoint`.
-6. Open a pull request to `dev` whose title starts with the story key (`HE-12 Add booking endpoint`), fill in the template and move the story to **In Review**. One story per pull request.
+6. Open a pull request to `dev` whose title starts with the story key (`HE-12 Add booking endpoint`), fill in the template and move the story to **In Review**. One story per pull request. The CI check `Pull request title (story key)` fails when the title does not start with `HE-<n>`; edit the title and it runs again. Pull requests from Dependabot and the pull request from `dev` to `main` are not checked.
 7. Answer the review. CI runs the build and the tests, and Claude reviews the pull request. Record in the template which of its findings you accepted or rejected, and why.
 8. At least one other member approves and CI passes. The author merges. The story moves to **Done** once it meets the [definition of done](#definition-of-done) and the Product Owner accepts it.
 
 Agents never merge. A human approves every pull request.
 
+The story key is what links the work to Jira. GitHub for Jira shows the branch, the commits, the pull request and its CI builds in the development panel of the issue, and GitHub turns every `HE-<n>` in a commit, pull request or comment into a link to the issue.
+
 ### Stories
 
 - Write stories in English as `As a <role>, I want to <action>, so that <benefit>`.
-- Keep few acceptance criteria: only those that delimit the story.
+- Write only the acceptance criteria that delimit the story. Together they say when the story is done, so write each one as a statement that can be checked as true or false:
+  - the concrete values, with the boundary values (for example *for a delivery at 3 km, a long-range scooter with battery 15 % (7.5 km of range) is accepted and 14 % (7.0 km) is refused*); choose values the data can really take (the battery is a whole percentage);
+  - the answer of the API in each error case, with its status code (for example *a scooter that is not available → `409`*);
+  - the business rule it covers (`BR<n>`), when one applies.
+- Start the criteria with **Acceptance criteria** (the story is done when all of them hold). Each criterion is covered by Gherkin scenarios, or by integration tests when it cannot be checked through the API (see the [definition of ready](#definition-of-ready)).
 - Each epic is one general theme of the scope; split an epic that grows too broad.
 - Work of the *Platform and quality* epic is created as Tasks, not stories. Tasks follow the same branch and pull request workflow.
 
 ### Merge rules
 
 - GitHub blocks direct pushes to `dev` and `main`, and blocks the merge until another member has approved and every review conversation is resolved. A new push cancels the approvals already given.
-- GitHub also blocks the merge until these checks pass: `Backend (build and tests)`, `Simulator (build and tests)`, `Frontend (lint, tests and build)`, `Quality gate (SonarCloud)` and `Dependencies (vulnerability scan)`. The ruleset of `dev` and `main` requires them from the merge of HE-40 on (the dependency check from the merge of HE-47 on); until then, never merge with CI failing. The quality gate also fails when the backend job fails. The gate is SonarCloud with JaCoCo and *Sonar way* on the new code of the pull request: at least 80% coverage, at most 3% duplication, A ratings, security hotspots reviewed. SonarCloud ignores coverage and duplication below 20 new lines. The job `Quality gate (SonarCloud)` fails when the gate fails; the SonarCloud check of the pull request says why. It covers the backend only. Pull requests from Dependabot or from forks get no SonarCloud token, so the job passes without an analysis and the reviewer looks closer.
+- GitHub also blocks the merge until these checks pass: `Backend (build and tests)`, `Simulator (build and tests)`, `Frontend (lint, tests and build)`, `Quality gate (SonarCloud)` and `Dependencies (vulnerability scan)`. The ruleset of `dev` and `main` requires them from the merge of HE-40 on (the dependency check from the merge of HE-47 on); until then, never merge with CI failing. The quality gate also fails when the backend, simulator or frontend job fails. The gate is SonarCloud, with JaCoCo coverage for the backend and the simulator and Vitest coverage for the frontend, and *Sonar way* on the new code of the pull request: at least 80% coverage, at most 3% duplication, A ratings, security hotspots reviewed. SonarCloud ignores coverage and duplication below 20 new lines. The job `Quality gate (SonarCloud)` fails when the gate fails; the SonarCloud check of the pull request says why. It covers the backend, the simulator and the frontend (HE-187): one SonarCloud project and one analysis, configured in `sonar-project.properties`, so one gate for the three parts. The [SonarCloud dashboard](https://sonarcloud.io/project/overview?id=HiperEats_HiperEats) shows the coverage of each part under *Code*. Pull requests from Dependabot or from forks get no SonarCloud token, so the job passes without an analysis and the reviewer looks closer.
+- A separate workflow, [pr-title.yml](.github/workflows/pr-title.yml), checks that the title of every pull request starts with the story key (job `Pull request title (story key)`, HE-188). It skips Dependabot and the pull request from `dev` to `main`, and a skipped job counts as passed. The ruleset of `dev` and `main` requires it from the merge of HE-188 on.
 - CI also checks the dependencies on every build (Trivy, HE-47): the job `Dependencies (vulnerability scan)` fails on a HIGH or CRITICAL vulnerability that already has a fixed version. See [When the dependency check fails](#when-the-dependency-check-fails).
 - GitHub does not check yet that a pull request to `main` comes from `dev`: check the base and the source branch before you approve or merge.
 - Choose **Create a merge commit**, also from `dev` to `main`. Squash would join the failing tests and the code in one commit, and the history would no longer show that the tests came first.
@@ -158,6 +172,8 @@ The *Dependencies (vulnerability scan)* job fails when a dependency has a HIGH o
    ```
 
    After the expiry date the entry no longer applies and the job fails again, so the exception is reviewed instead of forgotten.
+
+The same scan also runs on `dev` every day at 06:00 UTC ([dependency-scan-daily.yml](.github/workflows/dependency-scan-daily.yml), HE-66), so a vulnerability published after a merge is found before it blocks a pull request. When it fails, it opens the GitHub issue **Daily dependency scan failed** with a link to the failed run, or comments on that issue if it is already open. Whoever sees the issue first says so in a comment and fixes it with steps 1 to 3 above. The issue closes by itself on the next daily scan that passes; to close it right after the fix is merged, run the workflow by hand (*Actions*, *Daily dependency scan*, *Run workflow* on `dev`). The QA Engineer checks that no such issue stays open.
 
 What the job covers: the Maven dependencies (compile and runtime scopes) of the backend and the simulator, and every npm dependency of the frontend, development dependencies included. It does not scan Maven test dependencies (Testcontainers, Cucumber and the libraries they bring): Dependabot opens pull requests to update them, but nothing checks them for known vulnerabilities: Dependabot alerts cannot match them, because the dependency graph of the repository lists the Maven dependencies without their resolved versions. Dependabot alerts and Dependabot security updates must stay on in the repository settings (Advanced Security).
 
@@ -184,7 +200,7 @@ The base images of the Dockerfiles and of `docker-compose.yml` are not scanned. 
   ```
 
 - Unit tests for business logic, with the boundary values of each rule; integration tests (adapters, REST API, and Testcontainers with PostgreSQL 18 and Mosquitto) run separately from unit tests.
-- Acceptance criteria of core stories are Gherkin scenarios automated with Cucumber, tagged with the story (`@HE-29`) and the business rule they cover (for example `@BR1`).
+- Acceptance criteria of core stories are Gherkin scenarios automated with Cucumber, tagged with the story (`@HE-29`) and the business rule they cover (for example `@BR1`); the exceptions are in the [definition of ready](#definition-of-ready). Times in the scenarios are in Europe/Lisbon, the time zone of the platform.
 - Scenarios of stories not implemented yet are tagged `@wip` and left out of the build. When you implement a story, write its steps in `backend/src/test/java/pt/ua/hipereats/acceptance` and remove `@wip` from its feature file.
 - Link every test of a story to it, so that Xray shows the story's coverage. The key must be an existing Story or Epic in Jira, the requirement types set up in Xray: a task or a mistyped key can make Xray refuse the import.
   - **Gherkin:** the story tag on the feature (`@HE-29`) is enough; every scenario of the feature covers that story.
@@ -208,9 +224,9 @@ AI tools are welcome; the responsibility stays with the person who opens the pul
 
 A story is ready, and may enter a sprint at sprint planning, when:
 
-- it follows the [story format](#stories) and has a few acceptance criteria that bound it;
+- it follows the [story format](#stories), and its acceptance criteria say when it is done: each one can be checked as true or false and gives its concrete and boundary values, the status code of each error case and, when one applies, the rule it covers (`BR<n>`);
 - if it applies business rules, they are referenced by their ID (`BR<n>`) and section 3.2 of the Product Specification gives the values it needs; if a value is missing, ask the Product Owner;
-- if it is a core story, its Gherkin scenarios are written and reviewed, tagged with the story (`@HE-<n>`) and the rules (`@BR<n>`): either already in `backend/src/test/resources/features`, still `@wip`, or in the Jira story, to become the first commit of its pull request, tagged `@wip`;
+- if it is a core story, every acceptance criterion is covered by at least one Gherkin scenario with the same values and outcome (a Scenario Outline when it has several cases), written and reviewed, tagged with the story (`@HE-<n>`) and the rules (`@BR<n>`): either already in `backend/src/test/resources/features`, still `@wip`, or in the Jira story, to become the first commit of its pull request, tagged `@wip`. The scenario says the outcome in words (*is refused because the scooter is not available*), and its step definition checks the status code of the criterion. Two kinds of criteria are covered by integration tests linked to the story with `@Requirement` instead, and the story says which: those that cannot be checked through the API (for example what happens at start-up, or when Keycloak is unreachable), and the `401` of a request without a token, which is the same on every endpoint;
 - its dependencies on other stories are identified and linked in Jira ("is blocked by"), and none of them blocks it now, or the team agreed a workaround, noted in the Jira story and repeated in the pull request;
 - the Product Owner and the team have reviewed it at grooming or sprint planning;
 - it has story points on the Fibonacci scale, agreed by the team.
@@ -228,6 +244,7 @@ A story is done when:
 - its acceptance criteria are met and automated;
 - at least for the business rules (BR), the tests were written first (TDD): the failing tests were committed before the code, in a separate commit;
 - the required unit and integration tests are written and pass;
+- if it has a user-facing flow, its page in the web UI (`frontend/`) works against the real API, for the roles the story names, and has component tests (Vitest and React Testing Library) that pass. The frontend and the backend of a story come in the same pull request;
 - CI is green and the SonarCloud quality gate (HE-40) passes on new code;
 - the pull request was approved by another member;
 - the Product Owner accepted the increment.
@@ -246,6 +263,7 @@ Every conversation must be resolved before the merge, so the author answers the 
 - [ ] The pull request title and branch carry the story key.
 - [ ] The change does what the story's acceptance criteria ask, and nothing unrelated.
 - [ ] Business rules are tested, including boundary values.
+- [ ] A story with a user-facing flow brings its page in this pull request, working against the API, with component tests.
 - [ ] No business logic in controllers or adapters.
 - [ ] No secrets, credentials or personal data.
 - [ ] Names and structure are readable without extra explanation.

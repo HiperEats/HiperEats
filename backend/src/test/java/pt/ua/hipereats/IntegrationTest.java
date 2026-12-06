@@ -12,17 +12,20 @@ import org.springframework.context.annotation.Import;
 
 /**
  * The one configuration of every test that starts the whole application: the backend on a random
- * port, a {@code RestTestClient} pointing at it, and a real PostgreSQL 18 in Testcontainers.
+ * port, a {@code RestTestClient} pointing at it, a real PostgreSQL 18 and a real Keycloak (HE-195)
+ * in Testcontainers, {@link TestAccounts} to arrange accounts in both, and {@link TestClock} as
+ * the platform clock, so that a scenario can set the time of day.
  *
  * <p>Use it on every {@code *IT} class and on the Cucumber context configuration. Because they all
  * have the same configuration, Spring starts one application context and one PostgreSQL container
- * for the whole {@code ./mvnw verify} run and reuses them.
+ * and one Keycloak container for the whole {@code ./mvnw verify} run and reuses them.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
-@Import(PostgresTestcontainersConfiguration.class)
+@Import({PostgresTestcontainersConfiguration.class, KeycloakTestcontainersConfiguration.class, TestAccounts.class,
+        TestClockConfiguration.class})
 public @interface IntegrationTest {
 }

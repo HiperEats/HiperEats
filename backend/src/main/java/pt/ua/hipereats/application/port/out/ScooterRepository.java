@@ -1,5 +1,6 @@
 package pt.ua.hipereats.application.port.out;
 
+import java.util.List;
 import java.util.Optional;
 import pt.ua.hipereats.domain.fleet.ScooterCodeAlreadyUsedException;
 import pt.ua.hipereats.domain.fleet.Scooter;
@@ -16,6 +17,12 @@ public interface ScooterRepository {
     void add(Scooter scooter);
 
     Optional<Scooter> findByCode(String code);
+
+    /** Every scooter of a store, whatever its state, in no particular order (HE-61). */
+    List<Scooter> findByStore(long storeId);
+
+    /** The scooters of a store that are in the given state, in no particular order. */
+    List<Scooter> findByStoreAndState(long storeId, ScooterState state);
 
     /**
      * Loads the scooter and locks it until the transaction ends, so that changes of its state run
