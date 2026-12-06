@@ -14,6 +14,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: './src/setupTests.js',
+    // A time zone that is neither the platform's (Europe/Lisbon) nor UTC, so that a page that shows
+    // times in the browser's zone instead of Europe/Lisbon fails on every machine (HE-214).
+    env: { TZ: 'America/New_York' },
     // "npm run coverage" (CI): coverage of the application code in coverage/lcov.info, which
     // SonarCloud reads (sonar-project.properties). The paths in it are relative to the repository
     // root (frontend/src/...), because SonarCloud analyses the whole repository from there.

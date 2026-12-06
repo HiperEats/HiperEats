@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import pt.ua.hipereats.domain.fleet.LowBatteryRule;
 import pt.ua.hipereats.domain.fleet.RangeRule;
 import pt.ua.hipereats.domain.fleet.ScooterTypeRule;
 
@@ -23,5 +24,11 @@ public class RulesConfiguration {
     ScooterTypeRule scooterTypeRule(
             @Value("${hipereats.rules.scooter-type.standard-max-km}") BigDecimal standardMaxDistanceKm) {
         return new ScooterTypeRule(standardMaxDistanceKm);
+    }
+
+    @Bean
+    LowBatteryRule lowBatteryRule(
+            @Value("${hipereats.rules.low-battery.alert-level-percent}") int alertLevelPercent) {
+        return new LowBatteryRule(alertLevelPercent);
     }
 }

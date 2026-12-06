@@ -34,6 +34,8 @@ public class AccountSteps {
 
     private ResponseSpec response;
     private String accessToken;
+    /** The email of the user who logged in last with "a user logged in with the role ...". */
+    private String loggedInEmail;
     /** The token of the admin of the scenario, kept when another role logs in after it. */
     private String adminToken;
     /** Tokens of the named users who logged in during the scenario. */
@@ -77,6 +79,7 @@ public class AccountSteps {
     public void aUserLoggedInWithTheRole(Role role) {
         String email = role.name().toLowerCase(Locale.ROOT) + "-" + UUID.randomUUID() + "@example.test";
         createAccount(email, "Secret-123", role);
+        loggedInEmail = email;
         accessToken = tokenOf(email, "Secret-123");
         if (role == Role.ADMIN) {
             adminToken = accessToken;
@@ -167,6 +170,11 @@ public class AccountSteps {
     /** The token of the user who logged in last in the scenario, for the steps of other features. */
     public String accessToken() {
         return accessToken;
+    }
+
+    /** The email of the logged-in user, for the steps that arrange data of that account. */
+    public String loggedInEmail() {
+        return loggedInEmail;
     }
 
     @When("{string} logs in with password {string}")

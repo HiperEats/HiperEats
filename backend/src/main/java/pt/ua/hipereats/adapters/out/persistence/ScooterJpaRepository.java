@@ -21,6 +21,8 @@ interface ScooterJpaRepository extends JpaRepository<ScooterEntity, Long> {
 
     Optional<ScooterEntity> findByCode(String code);
 
+    List<ScooterEntity> findByStoreId(long storeId);
+
     List<ScooterEntity> findByStoreIdAndState(long storeId, ScooterState state);
 
     /**
