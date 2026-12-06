@@ -32,7 +32,8 @@ class MqttGatewayTest {
     @BeforeEach
     void setUp() throws Exception {
         broker = new FakeMqttBroker();
-        gateway = new MqttGateway(new Mqtt(broker.url(), "test-simulator", Duration.ofMillis(200)),
+        gateway = new MqttGateway(
+                new Mqtt(broker.url(), "test-simulator", Duration.ofMillis(200)),
                 JsonMapper.builder().build());
     }
 
@@ -69,7 +70,8 @@ class MqttGatewayTest {
 
         gateway.connect(this::handle);
 
-        await().atMost(TIMEOUT).untilAsserted(() -> assertThat(broker.subscribes()).isEqualTo(2));
+        await().atMost(TIMEOUT)
+                .untilAsserted(() -> assertThat(broker.subscribes()).isEqualTo(2));
         await().atMost(TIMEOUT).until(gateway::isSubscribed);
         assertThat(broker.connects()).as("connections asked for").isEqualTo(1);
     }
@@ -82,8 +84,9 @@ class MqttGatewayTest {
 
         gateway.close();
 
-        await().during(Duration.ofMillis(800)).atMost(TIMEOUT).untilAsserted(
-                () -> assertThat(broker.subscribes()).isEqualTo(1));
+        await().during(Duration.ofMillis(800))
+                .atMost(TIMEOUT)
+                .untilAsserted(() -> assertThat(broker.subscribes()).isEqualTo(1));
     }
 
     @Test
@@ -92,8 +95,7 @@ class MqttGatewayTest {
 
         broker.publish(TOPIC, "null");
 
-        await().atMost(TIMEOUT).untilAsserted(
-                () -> assertThat(output).contains("Invalid command on " + TOPIC));
+        await().atMost(TIMEOUT).untilAsserted(() -> assertThat(output).contains("Invalid command on " + TOPIC));
         assertThat(output).doesNotContain("NullPointerException");
     }
 
@@ -105,8 +107,7 @@ class MqttGatewayTest {
                 {"commandId":"broken","type":"UNLOCK"}""");
         broker.publish(TOPIC, UNLOCK);
 
-        await().atMost(TIMEOUT).untilAsserted(
-                () -> assertThat(handled).containsExactly("AV-01/broken", "AV-01/cmd-1"));
+        await().atMost(TIMEOUT).untilAsserted(() -> assertThat(handled).containsExactly("AV-01/broken", "AV-01/cmd-1"));
         assertThat(output).contains("Command broken for AV-01 failed").doesNotContain("Exception in thread");
     }
 }

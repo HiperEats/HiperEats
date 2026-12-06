@@ -35,8 +35,10 @@ public class TelemetryService implements RecordTelemetryUseCase, ScooterTelemetr
      * @param maxFutureSkew how far ahead of the platform clock a reading may be dated (the two clocks
      *                      are never exactly in sync)
      */
-    public TelemetryService(TelemetryRepository repository, Clock clock,
-                            @Value("${hipereats.telemetry.max-future-skew:30s}") Duration maxFutureSkew) {
+    public TelemetryService(
+            TelemetryRepository repository,
+            Clock clock,
+            @Value("${hipereats.telemetry.max-future-skew:30s}") Duration maxFutureSkew) {
         this.repository = repository;
         this.clock = clock;
         this.maxFutureSkew = maxFutureSkew;

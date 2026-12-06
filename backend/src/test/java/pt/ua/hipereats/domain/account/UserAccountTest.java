@@ -30,14 +30,14 @@ class UserAccountTest {
 
     @Test
     void whenRoleIsMissing_thenAccountIsRefused() {
-        assertThatIllegalArgumentException().isThrownBy(
-                () -> UserAccount.newAccount("rita@example.test", null));
+        assertThatIllegalArgumentException().isThrownBy(() -> UserAccount.newAccount("rita@example.test", null));
     }
 
     @Test
     @Requirement("HE-36")
     void whenAccountIsCreated_thenItIsActive() {
-        assertThat(UserAccount.newAccount("rita@example.test", Role.COURIER).active()).isTrue();
+        assertThat(UserAccount.newAccount("rita@example.test", Role.COURIER).active())
+                .isTrue();
     }
 
     @Test
@@ -49,7 +49,10 @@ class UserAccountTest {
 
         assertThat(deactivated.active()).isFalse();
         assertThat(deactivated.deactivatedAt()).isEqualTo(DEACTIVATED_AT);
-        assertThat(deactivated).usingRecursiveComparison().ignoringFields("active", "deactivatedAt").isEqualTo(rita);
+        assertThat(deactivated)
+                .usingRecursiveComparison()
+                .ignoringFields("active", "deactivatedAt")
+                .isEqualTo(rita);
     }
 
     @Test
@@ -57,13 +60,15 @@ class UserAccountTest {
     void whenAccountWasNeverDeactivated_thenItsTokensAreAccepted() {
         UserAccount rita = UserAccount.newAccount("rita@example.test", Role.COURIER);
 
-        assertThat(rita.acceptsTokenIssuedAt(Instant.parse("2020-01-01T00:00:00Z"))).isTrue();
+        assertThat(rita.acceptsTokenIssuedAt(Instant.parse("2020-01-01T00:00:00Z")))
+                .isTrue();
     }
 
     @Test
     @Requirement("HE-36")
     void whenAccountIsDeactivated_thenNoTokenIsAccepted() {
-        UserAccount rita = UserAccount.newAccount("rita@example.test", Role.COURIER).deactivate(DEACTIVATED_AT);
+        UserAccount rita =
+                UserAccount.newAccount("rita@example.test", Role.COURIER).deactivate(DEACTIVATED_AT);
 
         assertThat(rita.acceptsTokenIssuedAt(DEACTIVATED_AT.plusSeconds(60))).isFalse();
     }
@@ -72,7 +77,8 @@ class UserAccountTest {
     @Requirement("HE-36")
     void whenAccountIsActivatedAgain_thenTokensIssuedBeforeTheDeactivationStayRefused() {
         UserAccount rita = UserAccount.newAccount("rita@example.test", Role.COURIER)
-                .deactivate(DEACTIVATED_AT).activate();
+                .deactivate(DEACTIVATED_AT)
+                .activate();
 
         assertThat(rita.active()).isTrue();
         assertThat(rita.acceptsTokenIssuedAt(DEACTIVATED_AT.minusSeconds(3600))).isFalse();
@@ -85,23 +91,29 @@ class UserAccountTest {
         // A token states its time in whole seconds (10:00:00), so it may have been issued before a
         // deactivation at 10:00:00.400: only tokens from the next whole second on are accepted again.
         UserAccount rita = UserAccount.newAccount("rita@example.test", Role.COURIER)
-                .deactivate(DEACTIVATED_AT).activate();
+                .deactivate(DEACTIVATED_AT)
+                .activate();
 
-        assertThat(rita.acceptsTokenIssuedAt(Instant.parse("2026-11-28T10:00:00Z"))).isFalse();
-        assertThat(rita.acceptsTokenIssuedAt(Instant.parse("2026-11-28T10:00:01Z"))).isTrue();
+        assertThat(rita.acceptsTokenIssuedAt(Instant.parse("2026-11-28T10:00:00Z")))
+                .isFalse();
+        assertThat(rita.acceptsTokenIssuedAt(Instant.parse("2026-11-28T10:00:01Z")))
+                .isTrue();
     }
 
     @Test
     @Requirement("HE-36")
     void whenTokenHasNoIssueTimeAndTheAccountWasDeactivatedOnce_thenItIsRefused() {
         UserAccount rita = UserAccount.newAccount("rita@example.test", Role.COURIER)
-                .deactivate(DEACTIVATED_AT).activate();
+                .deactivate(DEACTIVATED_AT)
+                .activate();
 
         assertThat(rita.acceptsTokenIssuedAt(null)).isFalse();
     }
 
     @ParameterizedTest
-    @EnumSource(value = Role.class, names = {"COURIER", "TECHNICIAN"})
+    @EnumSource(
+            value = Role.class,
+            names = {"COURIER", "TECHNICIAN"})
     @Requirement("HE-35")
     void whenACourierOrTechnicianAccountHasAStore_thenItIsCreatedInThatStore(Role role) {
         UserAccount account = UserAccount.newAccount("rita@example.test", "Rita Silva", role, 3L);
@@ -112,7 +124,9 @@ class UserAccountTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Role.class, names = {"COURIER", "TECHNICIAN"})
+    @EnumSource(
+            value = Role.class,
+            names = {"COURIER", "TECHNICIAN"})
     @Requirement("HE-35")
     void whenACourierOrTechnicianAccountHasNoStore_thenItIsRefused(Role role) {
         assertThatThrownBy(() -> UserAccount.newAccount("rita@example.test", "Rita Silva", role, null))
@@ -121,10 +135,13 @@ class UserAccountTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Role.class, names = {"OPERATOR", "CHAIN_MANAGER", "ADMIN"})
+    @EnumSource(
+            value = Role.class,
+            names = {"OPERATOR", "CHAIN_MANAGER", "ADMIN"})
     @Requirement("HE-35")
     void whenAnOperatorChainManagerOrAdminAccountIsCreated_thenItHasNoStore(Role role) {
-        assertThat(UserAccount.newAccount("op@example.test", "Op", role, null).storeId()).isNull();
+        assertThat(UserAccount.newAccount("op@example.test", "Op", role, null).storeId())
+                .isNull();
         assertThatThrownBy(() -> UserAccount.newAccount("op@example.test", "Op", role, 3L))
                 .isInstanceOf(InvalidAccountException.class)
                 .hasMessageContaining("has no store");
@@ -163,7 +180,9 @@ class UserAccountTest {
     void whenTheEmailHas254Characters_thenItIsAcceptedAnd255AreRefused() {
         String local254 = "r".repeat(254 - "@example.test".length());
 
-        assertThat(UserAccount.newAccount(local254 + "@example.test", "Rita", Role.COURIER, 3L).email()).hasSize(254);
+        assertThat(UserAccount.newAccount(local254 + "@example.test", "Rita", Role.COURIER, 3L)
+                        .email())
+                .hasSize(254);
         assertThatThrownBy(() -> UserAccount.newAccount("r" + local254 + "@example.test", "Rita", Role.COURIER, 3L))
                 .isInstanceOf(InvalidAccountException.class);
     }

@@ -10,8 +10,7 @@ import org.junit.jupiter.api.Test;
 /** BR1 with the values of the Product Specification (3.2): 25 km, 50 km and a 20 % margin. */
 class RangeRuleTest {
 
-    private final RangeRule rule =
-            new RangeRule(new BigDecimal("25"), new BigDecimal("50"), new BigDecimal("1.2"));
+    private final RangeRule rule = new RangeRule(new BigDecimal("25"), new BigDecimal("50"), new BigDecimal("1.2"));
 
     private static BigDecimal km(String value) {
         return new BigDecimal(value);

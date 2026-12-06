@@ -28,8 +28,15 @@ class TelemetryMessageTest {
 
         TelemetryReading reading = message.toReading();
 
-        assertThat(reading).isEqualTo(new TelemetryReading("AV-01",
-                OffsetDateTime.parse("2026-11-25T19:40:05Z"), 76, 40.6405, -8.6538, false, "MOTOR_FAULT"));
+        assertThat(reading)
+                .isEqualTo(new TelemetryReading(
+                        "AV-01",
+                        OffsetDateTime.parse("2026-11-25T19:40:05Z"),
+                        76,
+                        40.6405,
+                        -8.6538,
+                        false,
+                        "MOTOR_FAULT"));
     }
 
     @Test
@@ -85,7 +92,8 @@ class TelemetryMessageTest {
         assertThatThrownBy(() -> parse("""
                 {"scooterCode":"AV-01","timestamp":"2026-11-25T19:40:05Z","batteryPercent":76,
                  "latitude":"NaN","longitude":-8.6538,"locked":true,"fault":null}
-                """).toReading()).isInstanceOfAny(JacksonException.class, IllegalArgumentException.class);
+                """).toReading())
+                .isInstanceOfAny(JacksonException.class, IllegalArgumentException.class);
     }
 
     @Test

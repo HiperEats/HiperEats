@@ -24,7 +24,8 @@ function logInWith(email, password) {
 
 function menuEntries() {
   return within(screen.getByRole('navigation', { name: 'Main' }))
-    .queryAllByRole('link').map((link) => link.textContent)
+    .queryAllByRole('link')
+    .map((link) => link.textContent)
 }
 
 describe('App', () => {
@@ -61,7 +62,11 @@ describe('App', () => {
     it.each(ROLES)('when the password of a user with role $role is right, lands on $page', async ({ role, page }) => {
       stubApi({
         '/api/v1/sessions': json(200, {
-          accessToken: 'token', tokenType: 'Bearer', expiresAt: IN_ONE_HOUR, email: 'user@example.test', role,
+          accessToken: 'token',
+          tokenType: 'Bearer',
+          expiresAt: IN_ONE_HOUR,
+          email: 'user@example.test',
+          role,
         }),
       })
       renderAt('/login')
@@ -74,7 +79,12 @@ describe('App', () => {
 
     it('when the form is sent twice while logging in, logs in only once', async () => {
       let answer
-      stubApi({ '/api/v1/sessions': () => new Promise((resolve) => { answer = resolve }) })
+      stubApi({
+        '/api/v1/sessions': () =>
+          new Promise((resolve) => {
+            answer = resolve
+          }),
+      })
       renderAt('/login')
 
       logInWith('rita@example.test', 'Secret-123')
@@ -109,15 +119,17 @@ describe('App', () => {
     it('when Keycloak is down, says that logging in is not available right now', async () => {
       stubApi({
         '/api/v1/sessions': json(503, {
-          status: 503, detail: 'Logging in is not available right now. Try again in a few seconds.',
+          status: 503,
+          detail: 'Logging in is not available right now. Try again in a few seconds.',
         }),
       })
       renderAt('/login')
 
       logInWith('rita@example.test', 'Secret-123')
 
-      expect(await screen.findByRole('alert'))
-        .toHaveTextContent('Logging in is not available right now. Try again in a few seconds.')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Logging in is not available right now. Try again in a few seconds.',
+      )
     })
 
     it('when it opens, shows whether the backend can be reached', async () => {
@@ -137,14 +149,17 @@ describe('App', () => {
   })
 
   describe('pages and menus', () => {
-    it.each(ROLES)('when a user with role $role is logged in, the menu has only the pages of the role', ({ role, page, menu }) => {
-      stubApi()
-      loggedInAs(role)
-      renderAt('/')
+    it.each(ROLES)(
+      'when a user with role $role is logged in, the menu has only the pages of the role',
+      ({ role, page, menu }) => {
+        stubApi()
+        loggedInAs(role)
+        renderAt('/')
 
-      expect(menuEntries()).toEqual(menu)
-      expect(screen.getByRole('heading', { name: page })).toBeInTheDocument()
-    })
+        expect(menuEntries()).toEqual(menu)
+        expect(screen.getByRole('heading', { name: page })).toBeInTheDocument()
+      },
+    )
 
     it('when nobody is logged in, a page sends the user to the log-in page', () => {
       stubApi()

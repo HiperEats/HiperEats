@@ -105,7 +105,9 @@ final class FakeMqttBroker implements AutoCloseable {
                     case DISCONNECT -> {
                         return;
                     }
-                    default -> { /* not needed by these tests */ }
+                    default -> {
+                        /* not needed by these tests */
+                    }
                 }
             }
         } catch (IOException e) {

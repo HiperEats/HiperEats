@@ -30,7 +30,9 @@ function ScooterList({ label, scooters, empty, low = false }) {
         <ul aria-labelledby={id}>
           {scooters.map((scooter) => (
             <li key={scooter.code}>
-              <span className="fleet-code" data-testid="scooter-code">{scooter.code}</span>
+              <span className="fleet-code" data-testid="scooter-code">
+                {scooter.code}
+              </span>
               <span className="fleet-meta">
                 {TYPE_NAMES[scooter.type] ?? scooter.type}
                 {low && ` · ${STATE_NAMES[scooter.state] ?? scooter.state}`}
@@ -67,9 +69,13 @@ function StoreCard({ store }) {
                 {SHORT_NAMES[state] ? (
                   <>
                     <span className="fleet-label-full">{name}</span>
-                    <span className="fleet-label-short" aria-hidden="true">{SHORT_NAMES[state]}</span>
+                    <span className="fleet-label-short" aria-hidden="true">
+                      {SHORT_NAMES[state]}
+                    </span>
                   </>
-                ) : name}
+                ) : (
+                  name
+                )}
               </dt>
               <dd data-testid={`count-${state}`}>{count}</dd>
             </div>
@@ -123,10 +129,16 @@ export default function FleetStatePage({ title }) {
   return (
     <section className="fleet-page">
       <h2>{title}</h2>
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
       {stores === null && !error && <p>Loading the fleet state…</p>}
       {stores?.length === 0 && <p>There are no stores yet.</p>}
-      {stores?.map((store) => <StoreCard key={store.storeId} store={store} />)}
+      {stores?.map((store) => (
+        <StoreCard key={store.storeId} store={store} />
+      ))}
     </section>
   )
 }

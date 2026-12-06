@@ -36,6 +36,7 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
 
     /** Telemetry of every scooter; "+" is the MQTT single-level wildcard. */
     static final String TOPIC = "hipereats/scooters/+/telemetry";
+
     private static final String TOPIC_PREFIX = "hipereats/scooters/";
     private static final String TOPIC_SUFFIX = "/telemetry";
     private static final int QOS = 0;
@@ -69,12 +70,15 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
             TelemetryReading reading = TelemetryMessage.parse(payload).toReading();
             String topicCode = scooterCodeOf(topic);
             if (!reading.scooterCode().equals(topicCode)) {
-                throw new IllegalArgumentException("scooterCode " + reading.scooterCode()
-                        + " does not match the topic");
+                throw new IllegalArgumentException(
+                        "scooterCode " + reading.scooterCode() + " does not match the topic");
             }
             recordTelemetry.record(reading);
         } catch (RuntimeException e) {
-            log.warn("Invalid telemetry on {} dropped ({}): {}", topic, e.getMessage(),
+            log.warn(
+                    "Invalid telemetry on {} dropped ({}): {}",
+                    topic,
+                    e.getMessage(),
                     new String(payload, StandardCharsets.UTF_8));
         }
     }
@@ -112,8 +116,8 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
     private final class Session implements MqttCallbackExtended {
 
         // Daemon: an attempt under way must not delay the end of the process.
-        private final ScheduledThreadPoolExecutor connector = new ScheduledThreadPoolExecutor(1,
-                Thread.ofPlatform().name("telemetry-connector").daemon().factory());
+        private final ScheduledThreadPoolExecutor connector = new ScheduledThreadPoolExecutor(
+                1, Thread.ofPlatform().name("telemetry-connector").daemon().factory());
         private volatile MqttClient client;
         private volatile boolean closed;
         private volatile boolean subscribed;
@@ -137,7 +141,8 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
         private void connect() {
             MqttClient newClient = null;
             try {
-                String clientId = properties.clientId() + "-" + UUID.randomUUID().toString().substring(0, 8);
+                String clientId = properties.clientId() + "-"
+                        + UUID.randomUUID().toString().substring(0, 8);
                 newClient = new MqttClient(properties.brokerUrl(), clientId, new MemoryPersistence());
                 client = newClient;
                 newClient.setCallback(this);
@@ -153,8 +158,11 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
             } catch (MqttException e) {
                 closeQuietly(newClient);
                 if (!closed) {
-                    log.warn("Telemetry broker {} unreachable ({}), retrying in {}", properties.brokerUrl(),
-                            e.getMessage(), properties.reconnectInterval());
+                    log.warn(
+                            "Telemetry broker {} unreachable ({}), retrying in {}",
+                            properties.brokerUrl(),
+                            e.getMessage(),
+                            properties.reconnectInterval());
                     retryLater(this::connect);
                 }
             } catch (RuntimeException e) {

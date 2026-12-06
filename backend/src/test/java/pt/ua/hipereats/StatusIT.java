@@ -15,20 +15,27 @@ class StatusIT {
 
     @Test
     void whenStatusRequested_thenServiceIsUp() {
-        client.get().uri("/api/status")
+        client.get()
+                .uri("/api/status")
                 .exchange()
-                .expectStatus().isOk()
+                .expectStatus()
+                .isOk()
                 .expectBody()
-                .jsonPath("$.service").isEqualTo("hipereats-backend")
-                .jsonPath("$.status").isEqualTo("UP");
+                .jsonPath("$.service")
+                .isEqualTo("hipereats-backend")
+                .jsonPath("$.status")
+                .isEqualTo("UP");
     }
 
     @Test
     void whenActuatorHealthRequested_thenStatusIsUp() {
-        client.get().uri("/actuator/health")
+        client.get()
+                .uri("/actuator/health")
                 .exchange()
-                .expectStatus().isOk()
+                .expectStatus()
+                .isOk()
                 .expectBody()
-                .jsonPath("$.status").isEqualTo("UP");
+                .jsonPath("$.status")
+                .isEqualTo("UP");
     }
 }

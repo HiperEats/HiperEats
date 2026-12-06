@@ -9,5 +9,4 @@ import pt.ua.hipereats.IntegrationTest;
  */
 @CucumberContextConfiguration
 @IntegrationTest
-public class CucumberSpringConfiguration {
-}
+public class CucumberSpringConfiguration {}

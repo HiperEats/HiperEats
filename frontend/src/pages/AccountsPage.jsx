@@ -76,7 +76,11 @@ export default function AccountsPage({ title }) {
     <section>
       <h2>{title}</h2>
       <CreateAccountForm onCreated={(account) => setAccounts((list) => [...(list ?? []), account])} />
-      {error && <p role="alert" className="error" data-testid="accounts-error">{error}</p>}
+      {error && (
+        <p role="alert" className="error" data-testid="accounts-error">
+          {error}
+        </p>
+      )}
       {accounts === null && !error && <p>Loading the accounts…</p>}
       {accounts !== null && (
         <table data-testid="accounts-table">
@@ -85,7 +89,9 @@ export default function AccountsPage({ title }) {
               <th scope="col">Email</th>
               <th scope="col">Role</th>
               <th scope="col">Status</th>
-              <th scope="col"><span className="visually-hidden">Actions</span></th>
+              <th scope="col">
+                <span className="visually-hidden">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -100,13 +106,27 @@ export default function AccountsPage({ title }) {
                     {confirming === account.id ? (
                       <span className="confirm">
                         {`${action} ${account.email}?`}
-                        <button type="button" onClick={() => change(account)} disabled={busy}
-                                data-testid={`confirm-${account.id}`}>Confirm</button>
-                        <button type="button" onClick={() => setConfirming(null)} disabled={busy}>Cancel</button>
+                        <button
+                          type="button"
+                          onClick={() => change(account)}
+                          disabled={busy}
+                          data-testid={`confirm-${account.id}`}
+                        >
+                          Confirm
+                        </button>
+                        <button type="button" onClick={() => setConfirming(null)} disabled={busy}>
+                          Cancel
+                        </button>
                       </span>
                     ) : (
-                      <button type="button" onClick={() => setConfirming(account.id)} disabled={busy}
-                              data-testid={`toggle-${account.id}`}>{action}</button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirming(account.id)}
+                        disabled={busy}
+                        data-testid={`toggle-${account.id}`}
+                      >
+                        {action}
+                      </button>
                     )}
                   </td>
                 </tr>

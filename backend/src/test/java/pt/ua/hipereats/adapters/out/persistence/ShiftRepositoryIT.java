@@ -42,7 +42,8 @@ class ShiftRepositoryIT {
     }
 
     private long courier() {
-        return accounts.save(UserAccount.newAccount("courier-" + UUID.randomUUID() + "@example.test", Role.COURIER)).id();
+        return accounts.save(UserAccount.newAccount("courier-" + UUID.randomUUID() + "@example.test", Role.COURIER))
+                .id();
     }
 
     @BeforeEach
@@ -83,8 +84,7 @@ class ShiftRepositoryIT {
         Instant start = at("2026-12-03T18:00:00Z");
         Instant end = at("2026-12-03T17:00:00Z");
 
-        assertThatThrownBy(() -> data.addShift(rita, start, end))
-                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> data.addShift(rita, start, end)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
@@ -92,8 +92,7 @@ class ShiftRepositoryIT {
     void whenShiftEndsWhenItStarts_thenTheDatabaseRefusesIt() {
         Instant start = at("2026-12-03T18:00:00Z");
 
-        assertThatThrownBy(() -> data.addShift(rita, start, start))
-                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> data.addShift(rita, start, start)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

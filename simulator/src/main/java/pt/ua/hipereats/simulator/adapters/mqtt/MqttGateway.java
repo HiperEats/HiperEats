@@ -68,7 +68,9 @@ public class MqttGateway implements FleetPublisher, AutoCloseable {
                     }
                     commandExecutor.execute(() -> handle(commandHandler, scooterCode, command));
                 } catch (RuntimeException e) {
-                    log.warn("Invalid command on {} ignored: {}", topic,
+                    log.warn(
+                            "Invalid command on {} ignored: {}",
+                            topic,
                             new String(message.getPayload(), StandardCharsets.UTF_8));
                 }
             }
@@ -101,19 +103,22 @@ public class MqttGateway implements FleetPublisher, AutoCloseable {
             log.info("Connected to {}, listening on {}", client.getServerURI(), MqttTopics.ALL_COMMANDS);
         } catch (MqttException e) {
             // Connected but not subscribed would mean no commands at all: keep trying.
-            log.error("Could not subscribe to {}, retrying in {}", MqttTopics.ALL_COMMANDS,
-                    properties.reconnectInterval(), e);
+            log.error(
+                    "Could not subscribe to {}, retrying in {}",
+                    MqttTopics.ALL_COMMANDS,
+                    properties.reconnectInterval(),
+                    e);
             try {
-                commandExecutor.schedule(this::subscribe, properties.reconnectInterval().toMillis(),
-                        TimeUnit.MILLISECONDS);
+                commandExecutor.schedule(
+                        this::subscribe, properties.reconnectInterval().toMillis(), TimeUnit.MILLISECONDS);
             } catch (RejectedExecutionException closed) {
                 // close() was called meanwhile: no more attempts.
             }
         }
     }
 
-    private static void handle(BiConsumer<String, ScooterCommand> commandHandler, String scooterCode,
-                               ScooterCommand command) {
+    private static void handle(
+            BiConsumer<String, ScooterCommand> commandHandler, String scooterCode, ScooterCommand command) {
         try {
             commandHandler.accept(scooterCode, command);
         } catch (RuntimeException e) {

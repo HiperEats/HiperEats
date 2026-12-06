@@ -49,13 +49,13 @@ class ScooterActivationIT {
     void setUp() {
         data = new FleetTestData(dataSource);
         storeId = data.createStore(10);
-        UserAccount account = accounts.create(
-                "operator-" + UUID.randomUUID() + "@example.test", Role.OPERATOR);
+        UserAccount account = accounts.create("operator-" + UUID.randomUUID() + "@example.test", Role.OPERATOR);
         operator = "Bearer " + accounts.tokenOf(account);
     }
 
     private ResponseSpec changeState(String code, ScooterState state) {
-        return client.patch().uri("/api/v1/scooters/{code}", code)
+        return client.patch()
+                .uri("/api/v1/scooters/{code}", code)
                 .header("Authorization", operator)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("""
@@ -68,8 +68,12 @@ class ScooterActivationIT {
     void whenInactiveScooterIsActivated_thenItIsStoredAvailable() {
         String code = data.addScooter(storeId, ScooterState.INACTIVE);
 
-        changeState(code, ScooterState.AVAILABLE).expectStatus().isOk()
-                .expectBody().jsonPath("$.state").isEqualTo("AVAILABLE");
+        changeState(code, ScooterState.AVAILABLE)
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.state")
+                .isEqualTo("AVAILABLE");
 
         assertThat(data.stateOf(code)).isEqualTo(ScooterState.AVAILABLE);
     }
@@ -78,8 +82,11 @@ class ScooterActivationIT {
     void whenScooterInMaintenanceIsActivated_thenConflictAndItStaysInMaintenance() {
         String code = data.addScooter(storeId, ScooterState.MAINTENANCE);
 
-        changeState(code, ScooterState.AVAILABLE).expectStatus().isEqualTo(409)
-                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON);
+        changeState(code, ScooterState.AVAILABLE)
+                .expectStatus()
+                .isEqualTo(409)
+                .expectHeader()
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON);
 
         assertThat(data.stateOf(code)).isEqualTo(ScooterState.MAINTENANCE);
     }
@@ -97,16 +104,22 @@ class ScooterActivationIT {
     void whenScooterInUseIsDeactivated_thenConflictAndItStaysInUse() {
         String code = data.addScooter(storeId, ScooterState.IN_USE);
 
-        changeState(code, ScooterState.INACTIVE).expectStatus().isEqualTo(409)
-                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON);
+        changeState(code, ScooterState.INACTIVE)
+                .expectStatus()
+                .isEqualTo(409)
+                .expectHeader()
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON);
 
         assertThat(data.stateOf(code)).isEqualTo(ScooterState.IN_USE);
     }
 
     @Test
     void whenScooterDoesNotExist_thenNotFound() {
-        changeState(FleetTestData.uniqueCode(), ScooterState.AVAILABLE).expectStatus().isNotFound()
-                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON);
+        changeState(FleetTestData.uniqueCode(), ScooterState.AVAILABLE)
+                .expectStatus()
+                .isNotFound()
+                .expectHeader()
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
     /**
@@ -117,8 +130,7 @@ class ScooterActivationIT {
      * tell the two apart, so this test fails if the lock is removed.
      */
     @Test
-    void whenDeactivationsRaceForTheSameScooter_thenOneIsAcceptedAndTheOthersSeeItInactive()
-            throws Exception {
+    void whenDeactivationsRaceForTheSameScooter_thenOneIsAcceptedAndTheOthersSeeItInactive() throws Exception {
         String code = data.addScooter(storeId, ScooterState.AVAILABLE);
         // 8 requests at once, fewer than the 10 connections of the default Hikari pool, so that no
         // request waits for a connection and all of them reach the lock on the scooter together.
@@ -132,8 +144,7 @@ class ScooterActivationIT {
             for (int i = 0; i < attempts; i++) {
                 outcomes.add(pool.submit(() -> {
                     start.await();
-                    return outcome(changeState(code, ScooterState.INACTIVE)
-                            .returnResult(String.class));
+                    return outcome(changeState(code, ScooterState.INACTIVE).returnResult(String.class));
                 }));
             }
             start.countDown();
@@ -144,8 +155,7 @@ class ScooterActivationIT {
             pool.shutdownNow();
         }
 
-        assertThat(results).containsOnlyOnce("200")
-                .containsOnly("200", "409 Scooter state change refused");
+        assertThat(results).containsOnlyOnce("200").containsOnly("200", "409 Scooter state change refused");
         assertThat(data.stateOf(code)).isEqualTo(ScooterState.INACTIVE);
     }
 

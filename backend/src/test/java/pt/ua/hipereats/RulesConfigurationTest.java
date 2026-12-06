@@ -32,19 +32,23 @@ class RulesConfigurationTest {
     @Requirement("HE-31")
     @DisplayName("BR14: the limit of a standard scooter is read from hipereats.rules.scooter-type.standard-max-km")
     void whenStandardLimitIsConfiguredAt3Km_thenTheRuleUsesIt() {
-        application.withPropertyValues("hipereats.rules.scooter-type.standard-max-km=3")
+        application
+                .withPropertyValues("hipereats.rules.scooter-type.standard-max-km=3")
                 .run(context -> {
                     ScooterTypeRule rule = context.getBean(ScooterTypeRule.class);
 
-                    assertThat(rule.serves(ScooterType.STANDARD, new BigDecimal("3.00"))).isTrue();
-                    assertThat(rule.serves(ScooterType.STANDARD, new BigDecimal("3.01"))).isFalse();
+                    assertThat(rule.serves(ScooterType.STANDARD, new BigDecimal("3.00")))
+                            .isTrue();
+                    assertThat(rule.serves(ScooterType.STANDARD, new BigDecimal("3.01")))
+                            .isFalse();
                 });
     }
 
     @Test
     @Requirement("HE-31")
     void whenStandardLimitIsNotConfigured_thenApplicationDoesNotStart() {
-        application.run(context -> assertThat(context).getFailure()
+        application.run(context -> assertThat(context)
+                .getFailure()
                 .hasStackTraceContaining("hipereats.rules.scooter-type.standard-max-km"));
     }
 
@@ -52,7 +56,9 @@ class RulesConfigurationTest {
     @Requirement("HE-61")
     @DisplayName("BR8: the low-battery alert level is read from hipereats.rules.low-battery.alert-level-percent")
     void whenAlertLevelIsConfiguredAt20Percent_thenTheRuleUsesIt() {
-        application.withPropertyValues("hipereats.rules.scooter-type.standard-max-km=2",
+        application
+                .withPropertyValues(
+                        "hipereats.rules.scooter-type.standard-max-km=2",
                         "hipereats.rules.low-battery.alert-level-percent=20")
                 .run(context -> {
                     LowBatteryRule rule = context.getBean(LowBatteryRule.class);
@@ -73,7 +79,8 @@ class RulesConfigurationTest {
                         "hipereats.rules.range.long-range-full-km=50",
                         "hipereats.rules.range.margin=1.2",
                         "hipereats.rules.scooter-type.standard-max-km=2")
-                .run(context -> assertThat(context).getFailure()
+                .run(context -> assertThat(context)
+                        .getFailure()
                         .hasStackTraceContaining("hipereats.rules.low-battery.alert-level-percent"));
     }
 }

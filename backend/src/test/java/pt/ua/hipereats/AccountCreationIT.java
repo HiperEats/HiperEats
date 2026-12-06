@@ -40,42 +40,61 @@ class AccountCreationIT {
     }
 
     private RestTestClient.ResponseSpec create(String email, String password, String token) {
-        RestTestClient.RequestBodySpec request = client.post().uri("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON);
+        RestTestClient.RequestBodySpec request =
+                client.post().uri("/api/v1/users").contentType(MediaType.APPLICATION_JSON);
         if (token != null) {
             request.header("Authorization", "Bearer " + token);
         }
-        return request.body(Map.of("email", email, "name", "Rita Silva", "role", "COURIER", "storeId", aveiro,
-                        "password", password))
+        return request.body(Map.of(
+                        "email",
+                        email,
+                        "name",
+                        "Rita Silva",
+                        "role",
+                        "COURIER",
+                        "storeId",
+                        aveiro,
+                        "password",
+                        password))
                 .exchange();
     }
 
     private String[] emailsOnThePlatform() {
-        return Arrays.stream(client.get().uri("/api/v1/users")
+        return Arrays.stream(client.get()
+                        .uri("/api/v1/users")
                         .header("Authorization", "Bearer " + sofiaToken)
                         .exchange()
-                        .expectStatus().isOk()
+                        .expectStatus()
+                        .isOk()
                         .returnResult(UserBody[].class)
                         .getResponseBody())
-                .map(UserBody::email).toArray(String[]::new);
+                .map(UserBody::email)
+                .toArray(String[]::new);
     }
 
     @Test
     @Requirement("HE-35")
     void whenAnAdminCreatesAnAccount_thenItIsCreatedWithItsLocationAndCanLogIn() {
         UserBody rita = create("rita@example.test", "Secret-123", sofiaToken)
-                .expectStatus().isCreated()
-                .expectHeader().value("Location", location -> assertThat(location).matches(".*/api/v1/users/\\d+"))
-                .returnResult(UserBody.class).getResponseBody();
+                .expectStatus()
+                .isCreated()
+                .expectHeader()
+                .value("Location", location -> assertThat(location).matches(".*/api/v1/users/\\d+"))
+                .returnResult(UserBody.class)
+                .getResponseBody();
 
         assertThat(rita.email()).isEqualTo("rita@example.test");
         assertThat(rita.storeId()).isEqualTo(aveiro);
-        client.post().uri("/api/v1/sessions")
+        client.post()
+                .uri("/api/v1/sessions")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("email", "rita@example.test", "password", "Secret-123"))
                 .exchange()
-                .expectStatus().isOk()
-                .expectBody().jsonPath("$.role").isEqualTo("COURIER");
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.role")
+                .isEqualTo("COURIER");
     }
 
     /**
@@ -99,6 +118,5 @@ class AccountCreationIT {
         assertThat(emailsOnThePlatform()).containsExactly("sofia@example.test");
     }
 
-    record UserBody(long id, String email, Long storeId) {
-    }
+    record UserBody(long id, String email, Long storeId) {}
 }

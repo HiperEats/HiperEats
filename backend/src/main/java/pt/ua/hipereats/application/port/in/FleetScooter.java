@@ -8,5 +8,4 @@ import pt.ua.hipereats.domain.fleet.ScooterType;
  *
  * @param batteryPercent the battery of its latest telemetry reading, or null if it has not reported yet
  */
-public record FleetScooter(String code, ScooterType type, ScooterState state, Integer batteryPercent) {
-}
+public record FleetScooter(String code, ScooterType type, ScooterState state, Integer batteryPercent) {}

@@ -26,6 +26,7 @@ public class TripPlanner {
     static final double FAR_EXTRA_KM = 0.5;
     /** Draws before giving up on the distribution (only when the allowed distance is tiny). */
     private static final int MAX_DRAWS = 1_000;
+
     static final List<String> FAULT_CODES = List.of("BRAKE_FAULT", "MOTOR_FAULT", "BATTERY_FAULT");
 
     private final RandomGenerator random;
@@ -41,8 +42,14 @@ public class TripPlanner {
      * @param longRangeMaxKm farthest delivery of a long-range scooter, the delivery radius (BR2, 3 km)
      * @param rangeMargin    required range = 2 x distance x this margin (BR1, 1.2)
      */
-    public TripPlanner(RandomGenerator random, double nearShare, double middleShare, double faultProbability,
-                       double standardMaxKm, double longRangeMaxKm, double rangeMargin) {
+    public TripPlanner(
+            RandomGenerator random,
+            double nearShare,
+            double middleShare,
+            double faultProbability,
+            double standardMaxKm,
+            double longRangeMaxKm,
+            double rangeMargin) {
         this.random = random;
         this.nearShare = nearShare;
         this.middleShare = middleShare;
@@ -55,9 +62,8 @@ public class TripPlanner {
     public Trip plan(SimulatedScooter scooter) {
         double km = tripDistanceKm(maxKmFor(scooter));
         double bearing = random.nextDouble(360);
-        String fault = random.nextDouble() < faultProbability
-                ? FAULT_CODES.get(random.nextInt(FAULT_CODES.size()))
-                : null;
+        String fault =
+                random.nextDouble() < faultProbability ? FAULT_CODES.get(random.nextInt(FAULT_CODES.size())) : null;
         var store = scooter.store().location();
         return new Trip(store, store.destination(bearing, km), fault);
     }

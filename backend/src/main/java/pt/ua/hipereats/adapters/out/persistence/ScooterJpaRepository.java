@@ -37,6 +37,5 @@ interface ScooterJpaRepository extends JpaRepository<ScooterEntity, Long> {
     /** Changes the state only if it is still {@code from}; returns the number of rows changed. */
     @Modifying(clearAutomatically = true)
     @Query("update ScooterEntity s set s.state = :state where s.code = :code and s.state = :from")
-    int updateState(@Param("code") String code, @Param("from") ScooterState from,
-            @Param("state") ScooterState state);
+    int updateState(@Param("code") String code, @Param("from") ScooterState from, @Param("state") ScooterState state);
 }

@@ -28,7 +28,13 @@ function scooterApi(state, patch = () => json(500, null)) {
 }
 
 function openAsOperator(responses = {}) {
-  stubApi({ [STORES]: json(200, [{ id: 1, name: 'Aveiro' }, { id: 2, name: 'Porto' }]), ...responses })
+  stubApi({
+    [STORES]: json(200, [
+      { id: 1, name: 'Aveiro' },
+      { id: 2, name: 'Porto' },
+    ]),
+    ...responses,
+  })
   loggedInAs('OPERATOR')
   renderAt('/scooters')
 }
@@ -123,12 +129,15 @@ describe('Scooters page', () => {
       { state: 'MAINTENANCE', activate: false, deactivate: true },
       { state: 'RESERVED', activate: false, deactivate: false },
       { state: 'IN_USE', activate: false, deactivate: false },
-    ])('when the scooter is $state, Activate enabled: $activate, Deactivate enabled: $deactivate', async ({ state, activate, deactivate }) => {
-      const found = await findScooter(state)
+    ])(
+      'when the scooter is $state, Activate enabled: $activate, Deactivate enabled: $deactivate',
+      async ({ state, activate, deactivate }) => {
+        const found = await findScooter(state)
 
-      expect(within(found).getByRole('button', { name: 'Activate' }).disabled).toBe(!activate)
-      expect(within(found).getByRole('button', { name: 'Deactivate' }).disabled).toBe(!deactivate)
-    })
+        expect(within(found).getByRole('button', { name: 'Activate' }).disabled).toBe(!activate)
+        expect(within(found).getByRole('button', { name: 'Deactivate' }).disabled).toBe(!deactivate)
+      },
+    )
 
     it('when an inactive scooter is activated, sends AVAILABLE and shows the state Available', async () => {
       const found = await findScooter('INACTIVE', () => json(200, scooter('AVAILABLE')))
@@ -141,14 +150,17 @@ describe('Scooters page', () => {
       expect(request.headers.get('Authorization')).toBe('Bearer token-of-OPERATOR')
     })
 
-    it.each(['AVAILABLE', 'MAINTENANCE'])('when a scooter %s is deactivated, sends INACTIVE and shows the state Inactive', async (state) => {
-      const found = await findScooter(state, () => json(200, scooter('INACTIVE')))
+    it.each(['AVAILABLE', 'MAINTENANCE'])(
+      'when a scooter %s is deactivated, sends INACTIVE and shows the state Inactive',
+      async (state) => {
+        const found = await findScooter(state, () => json(200, scooter('INACTIVE')))
 
-      fireEvent.click(within(found).getByRole('button', { name: 'Deactivate' }))
+        fireEvent.click(within(found).getByRole('button', { name: 'Deactivate' }))
 
-      await vi.waitFor(() => expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Inactive'))
-      expect(JSON.parse(patches()[0][1].body)).toEqual({ state: 'INACTIVE' })
-    })
+        await vi.waitFor(() => expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Inactive'))
+        expect(JSON.parse(patches()[0][1].body)).toEqual({ state: 'INACTIVE' })
+      },
+    )
 
     it('when the API refuses the change (409), shows its message and reads the state again', async () => {
       let reads = 0
@@ -181,7 +193,9 @@ describe('Scooters page', () => {
     })
 
     it('when the scooter no longer exists (404), says "Scooter not found"', async () => {
-      const found = await findScooter('INACTIVE', () => json(404, { status: 404, detail: 'Scooter SC-001 does not exist' }))
+      const found = await findScooter('INACTIVE', () =>
+        json(404, { status: 404, detail: 'Scooter SC-001 does not exist' }),
+      )
 
       fireEvent.click(within(found).getByRole('button', { name: 'Activate' }))
 
@@ -200,7 +214,13 @@ describe('Scooters page', () => {
 
     it('when a button is clicked twice while changing, changes the state only once', async () => {
       let answer
-      const found = await findScooter('INACTIVE', () => new Promise((resolve) => { answer = resolve }))
+      const found = await findScooter(
+        'INACTIVE',
+        () =>
+          new Promise((resolve) => {
+            answer = resolve
+          }),
+      )
 
       const button = within(found).getByRole('button', { name: 'Activate' })
       fireEvent.click(button)
@@ -253,7 +273,9 @@ describe('Scooters page', () => {
       fireEvent.click(within(found).getByRole('button', { name: 'Deactivate' }))
 
       const alert = await screen.findByRole('alert')
-      await vi.waitFor(() => expect(alert).toHaveTextContent('The current state could not be read. Find the scooter again.'))
+      await vi.waitFor(() =>
+        expect(alert).toHaveTextContent('The current state could not be read. Find the scooter again.'),
+      )
       expect(alert).toHaveTextContent('Scooter SC-001 cannot go from IN_USE to INACTIVE')
     })
   })
@@ -410,7 +432,9 @@ describe('Scooters page', () => {
     })
 
     it('when the scooter no longer exists (404), says "Scooter not found"', async () => {
-      const found = await findScooter('INACTIVE', () => json(404, { status: 404, detail: 'Scooter SC-001 does not exist' }))
+      const found = await findScooter('INACTIVE', () =>
+        json(404, { status: 404, detail: 'Scooter SC-001 does not exist' }),
+      )
 
       fireEvent.click(within(found).getByRole('button', { name: 'Retire' }))
       fireEvent.click(screen.getByRole('button', { name: 'Yes, retire SC-001' }))

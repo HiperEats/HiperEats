@@ -16,6 +16,7 @@ class MqttTelemetrySubscriberLifecycleTest {
     private static final Duration SLOW_CONNECTION = Duration.ofMillis(800);
     /** Longer than the slow connection, so an answer that arrives after stop() is seen too. */
     private static final Duration LONG_ENOUGH = Duration.ofMillis(1_500);
+
     private static final Duration TIMEOUT = Duration.ofSeconds(6);
 
     private FakeMqttBroker broker;
@@ -36,8 +37,11 @@ class MqttTelemetrySubscriberLifecycleTest {
     }
 
     private void awaitNoConnectionLeftOpen() {
-        await().atMost(TIMEOUT).during(LONG_ENOUGH).untilAsserted(
-                () -> assertThat(broker.openConnections()).as("connections left open").isZero());
+        await().atMost(TIMEOUT)
+                .during(LONG_ENOUGH)
+                .untilAsserted(() -> assertThat(broker.openConnections())
+                        .as("connections left open")
+                        .isZero());
     }
 
     @Test
@@ -79,8 +83,11 @@ class MqttTelemetrySubscriberLifecycleTest {
         subscriber.start();
 
         await().atMost(TIMEOUT).until(subscriber::isSubscribed);
-        await().atMost(TIMEOUT).during(LONG_ENOUGH).untilAsserted(
-                () -> assertThat(broker.openConnections()).as("open connections").isEqualTo(1));
+        await().atMost(TIMEOUT)
+                .during(LONG_ENOUGH)
+                .untilAsserted(() -> assertThat(broker.openConnections())
+                        .as("open connections")
+                        .isEqualTo(1));
         assertThat(broker.connects()).as("connections asked for").isEqualTo(2);
         assertThat(broker.subscribes()).as("subscriptions").isEqualTo(1);
     }
@@ -117,7 +124,8 @@ class MqttTelemetrySubscriberLifecycleTest {
 
         subscriber.stop();
 
-        await().atMost(TIMEOUT).during(LONG_ENOUGH).untilAsserted(
-                () -> assertThat(broker.subscribes()).isEqualTo(1));
+        await().atMost(TIMEOUT)
+                .during(LONG_ENOUGH)
+                .untilAsserted(() -> assertThat(broker.subscribes()).isEqualTo(1));
     }
 }

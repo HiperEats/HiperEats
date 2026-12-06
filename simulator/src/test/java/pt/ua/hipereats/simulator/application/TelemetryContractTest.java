@@ -16,13 +16,14 @@ class TelemetryContractTest {
 
     @Test
     void whenTelemetrySerialized_thenItHasExactlyTheContractFields() {
-        TelemetryMessage message = new TelemetryMessage("AV-01", "2026-11-25T19:40:00Z", 80,
-                40.6405, -8.6538, true, null);
+        TelemetryMessage message =
+                new TelemetryMessage("AV-01", "2026-11-25T19:40:00Z", 80, 40.6405, -8.6538, true, null);
 
         JsonNode node = json.readTree(json.writeValueAsString(message));
 
-        assertThat(node.propertyNames()).containsExactlyInAnyOrder(
-                "scooterCode", "timestamp", "batteryPercent", "latitude", "longitude", "locked", "fault");
+        assertThat(node.propertyNames())
+                .containsExactlyInAnyOrder(
+                        "scooterCode", "timestamp", "batteryPercent", "latitude", "longitude", "locked", "fault");
         assertThat(node.get("scooterCode").asString()).isEqualTo("AV-01");
         assertThat(node.get("batteryPercent").isInt()).isTrue();
         assertThat(node.get("locked").isBoolean()).isTrue();
@@ -35,8 +36,8 @@ class TelemetryContractTest {
 
         JsonNode node = json.readTree(json.writeValueAsString(ack));
 
-        assertThat(node.propertyNames()).containsExactlyInAnyOrder(
-                "commandId", "scooterCode", "type", "acknowledgedAt");
+        assertThat(node.propertyNames())
+                .containsExactlyInAnyOrder("commandId", "scooterCode", "type", "acknowledgedAt");
         assertThat(node.get("commandId").asString()).isEqualTo("cmd-1");
     }
 
