@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { apiFetch } from '../api/client'
+import { apiFetch, problemMessage, sendJson } from '../api/client'
 import './AvailableScootersPage.css'
 
 const LOAD_FAILED = 'The scooters could not be loaded. Try again.'
 const INVALID_DISTANCE = 'Enter a delivery distance greater than 0 km.'
+const ADDRESS_REQUIRED = 'Enter the delivery address before starting a use.'
+const START_FAILED = 'The use could not be started. Try again.'
 
 const TYPE_NAMES = { STANDARD: 'Standard', LONG_RANGE: 'Long range' }
 
@@ -15,7 +17,7 @@ function batteryLevel(percent) {
   return percent < 60 ? 'medium' : 'high'
 }
 
-function ScooterCard({ scooter }) {
+function ScooterCard({ scooter, onStart, starting }) {
   return (
     <li className="scooter-card">
       <div className="scooter-main">
@@ -31,6 +33,15 @@ function ScooterCard({ scooter }) {
         </span>
         <span className="battery-percent">{`${scooter.batteryPercent}%`}</span>
       </div>
+      <button
+        type="button"
+        className="start-use"
+        disabled={starting}
+        aria-label={`Start use of ${scooter.code}`}
+        onClick={() => onStart(scooter.code)}
+      >
+        Start use
+      </button>
     </li>
   )
 }
@@ -39,7 +50,8 @@ function ScooterCard({ scooter }) {
  * The scooters a courier can take for a delivery (HE-183, API of HE-31): the courier gives the
  * distance of the delivery, the API answers with the available scooters of the courier's own store
  * that have the range for it (BR1) and are of a type that serves that distance (BR14). The courier
- * can then narrow the list by type, on the page.
+ * can then narrow the list by type, on the page, and start a use of one of them for the delivery
+ * (HE-32): the platform unlocks it (BR12), or says which rule refuses it.
  */
 export default function AvailableScootersPage({ title }) {
   const [distance, setDistance] = useState('')
@@ -47,6 +59,11 @@ export default function AvailableScootersPage({ title }) {
   const [scooters, setScooters] = useState(null)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [address, setAddress] = useState('')
+  /** The distance of the list shown, sent when a use starts. */
+  const [searchedKm, setSearchedKm] = useState(null)
+  const [starting, setStarting] = useState(false)
+  const [started, setStarted] = useState(null)
   /** The number of the last search, so that an older answer never replaces a newer one. */
   const lastSearch = useRef(0)
 
@@ -65,6 +82,7 @@ export default function AvailableScootersPage({ title }) {
     const searchNumber = lastSearch.current + 1
     lastSearch.current = searchNumber
     setError(null)
+    setStarted(null)
     setBusy(true)
     try {
       const response = await apiFetch(`/api/v1/scooters?available=true&deliveryDistanceKm=${encodeURIComponent(km)}`)
@@ -77,6 +95,7 @@ export default function AvailableScootersPage({ title }) {
       const list = await response.json()
       if (lastSearch.current === searchNumber) {
         setScooters(list)
+        setSearchedKm(km)
       }
     } catch {
       if (lastSearch.current === searchNumber) {
@@ -87,6 +106,47 @@ export default function AvailableScootersPage({ title }) {
       if (lastSearch.current === searchNumber) {
         setBusy(false)
       }
+    }
+  }
+
+  /**
+   * A use starts for the distance of the list shown: once the courier changes the distance, that
+   * list no longer fits the delivery, so it goes until the next search.
+   */
+  function changeDistance(value) {
+    setDistance(value)
+    if (scooters !== null) {
+      lastSearch.current += 1
+      setScooters(null)
+      setSearchedKm(null)
+      setBusy(false)
+    }
+  }
+
+  async function startUse(code) {
+    if (address.trim() === '') {
+      setError(ADDRESS_REQUIRED)
+      return
+    }
+    setError(null)
+    setStarting(true)
+    try {
+      const response = await sendJson('/api/v1/bookings', 'POST',
+        { scooterCode: code, deliveryAddress: address.trim(), deliveryDistanceKm: searchedKm })
+      if (response.status === 401) {
+        return
+      }
+      if (!response.ok) {
+        setError(await problemMessage(response, START_FAILED))
+        return
+      }
+      const use = await response.json()
+      setStarted(use)
+      setScooters(null)
+    } catch {
+      setError(START_FAILED)
+    } finally {
+      setStarting(false)
     }
   }
 
@@ -105,7 +165,17 @@ export default function AvailableScootersPage({ title }) {
             min="0"
             step="0.1"
             value={distance}
-            onChange={(event) => setDistance(event.target.value)}
+            onChange={(event) => changeDistance(event.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="delivery-address">Delivery address</label>
+          <input
+            id="delivery-address"
+            className="delivery-address"
+            type="text"
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
           />
         </div>
         <div className="field">
@@ -119,6 +189,11 @@ export default function AvailableScootersPage({ title }) {
         <button type="submit" disabled={busy}>Search</button>
       </form>
       {error && <p role="alert" className="error">{error}</p>}
+      {started && (
+        <p role="status" className="use-started" data-testid="use-started">
+          {`Use of ${started.scooterCode} started: the scooter is unlocked.`}
+        </p>
+      )}
       {scooters !== null && scooters.length === 0 && (
         <p className="scooters-empty">No scooter is available for this delivery.</p>
       )}
@@ -127,7 +202,9 @@ export default function AvailableScootersPage({ title }) {
       )}
       {shown.length > 0 && (
         <ul aria-label="Available scooters" className="scooter-list">
-          {shown.map((scooter) => <ScooterCard key={scooter.code} scooter={scooter} />)}
+          {shown.map((scooter) => (
+            <ScooterCard key={scooter.code} scooter={scooter} onStart={startUse} starting={starting} />
+          ))}
         </ul>
       )}
     </section>
