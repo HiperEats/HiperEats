@@ -22,8 +22,8 @@ import org.junit.jupiter.params.provider.CsvSource;
  */
 class RangeAndTypeCombinationsTest {
 
-    private static final RangeRule RANGE = new RangeRule(new BigDecimal("25"), new BigDecimal("50"),
-            new BigDecimal("1.2"));
+    private static final RangeRule RANGE =
+            new RangeRule(new BigDecimal("25"), new BigDecimal("50"), new BigDecimal("1.2"));
     private static final ScooterTypeRule TYPE = new ScooterTypeRule(new BigDecimal("2"));
 
     @ParameterizedTest(name = "{0}, {1} % battery, {2} km: BR1 and BR14 match the specification")
@@ -66,11 +66,7 @@ class RangeAndTypeCombinationsTest {
 
     /** Boundary of BR14: a standard scooter serves up to 2.00 km and not beyond. */
     @ParameterizedTest(name = "{0} for {1} km: type serves = {2}")
-    @CsvSource({
-        "STANDARD, 2.0, true",
-        "STANDARD, 2.01, false",
-        "LONG_RANGE, 3.0, true"
-    })
+    @CsvSource({"STANDARD, 2.0, true", "STANDARD, 2.01, false", "LONG_RANGE, 3.0, true"})
     @Requirement("HE-31")
     @DisplayName("BR14: a standard scooter serves a delivery up to 2.00 km, a long-range one serves any distance")
     void whenDistanceIsAroundTheStandardLimit_thenStandardServesUpTo2KmAndLongRangeServesAnyDistance(
@@ -83,7 +79,8 @@ class RangeAndTypeCombinationsTest {
     /** BR1: battery x full range >= 2 x distance x 1.2 (25 km standard, 50 km long-range). */
     private static boolean expectedRangeOk(ScooterType type, int battery, BigDecimal distance) {
         BigDecimal fullRangeKm = type == ScooterType.STANDARD ? new BigDecimal("25") : new BigDecimal("50");
-        BigDecimal estimatedRangeKm = fullRangeKm.multiply(BigDecimal.valueOf(battery))
+        BigDecimal estimatedRangeKm = fullRangeKm
+                .multiply(BigDecimal.valueOf(battery))
                 .divide(BigDecimal.valueOf(100), 4, RoundingMode.UNNECESSARY);
         BigDecimal requiredRangeKm = BigDecimal.valueOf(2).multiply(distance).multiply(new BigDecimal("1.2"));
         return estimatedRangeKm.compareTo(requiredRangeKm) >= 0;
