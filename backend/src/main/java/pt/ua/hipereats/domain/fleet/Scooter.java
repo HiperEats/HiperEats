@@ -36,6 +36,22 @@ public record Scooter(String code, ScooterType type, ScooterState state, long st
         return changeState(ScooterState.RETIRED, EnumSet.of(ScooterState.INACTIVE));
     }
 
+    /**
+     * A courier starts a use right away: only an available scooter goes into use, and the platform
+     * then unlocks it (HE-32, BR12).
+     */
+    public Scooter startUse() {
+        return changeState(ScooterState.IN_USE, EnumSet.of(ScooterState.AVAILABLE));
+    }
+
+    /**
+     * The courier who holds the reservation starts its use: the reserved scooter goes into use (HE-32,
+     * BR5). Whether the reservation is this courier's and still valid is checked by the use case.
+     */
+    public Scooter startReservedUse() {
+        return changeState(ScooterState.IN_USE, EnumSet.of(ScooterState.RESERVED));
+    }
+
     private Scooter changeState(ScooterState target, Set<ScooterState> allowedFrom) {
         if (!allowedFrom.contains(state)) {
             throw new ScooterStateChangeRefusedException(code, state, target);

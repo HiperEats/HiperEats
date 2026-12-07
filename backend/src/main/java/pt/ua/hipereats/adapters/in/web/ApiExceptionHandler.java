@@ -11,11 +11,16 @@ import pt.ua.hipereats.application.AccountDeactivatedException;
 import pt.ua.hipereats.application.AccountNotFoundException;
 import pt.ua.hipereats.application.CannotDeactivateLastAdminException;
 import pt.ua.hipereats.application.CannotDeactivateOwnAccountException;
+import pt.ua.hipereats.application.DeliveryNotAllowedException;
+import pt.ua.hipereats.application.DeliveryRequiredException;
+import pt.ua.hipereats.application.ReservationExpiredException;
+import pt.ua.hipereats.domain.booking.BookingNotFoundException;
 import pt.ua.hipereats.application.EmailAlreadyUsedException;
 import pt.ua.hipereats.application.IdentityProviderUnavailableException;
 import pt.ua.hipereats.application.InvalidCredentialsException;
 import pt.ua.hipereats.application.PasswordRejectedException;
 import pt.ua.hipereats.domain.account.InvalidAccountException;
+import pt.ua.hipereats.domain.booking.BookingRefusedException;
 import pt.ua.hipereats.domain.fleet.ScooterCodeAlreadyUsedException;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
 import pt.ua.hipereats.domain.fleet.ScooterStateChangeRefusedException;
@@ -124,6 +129,37 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail scooterStateChangeRefused(ScooterStateChangeRefusedException e) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
         problem.setTitle("Scooter state change refused");
+        return problem;
+    }
+
+    /** A business rule refuses the booking (HE-32): 422, naming the rule. */
+    @ExceptionHandler(BookingRefusedException.class)
+    ProblemDetail bookingRefused(BookingRefusedException e) {
+        ProblemDetail problem =
+                ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
+        problem.setTitle("Booking refused");
+        problem.setProperty("rule", e.rule());
+        return problem;
+    }
+
+    @ExceptionHandler({DeliveryRequiredException.class, DeliveryNotAllowedException.class})
+    ProblemDetail invalidDelivery(RuntimeException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    /** The courier's own reservation has expired (BR5): a state conflict, with its own message. */
+    @ExceptionHandler(ReservationExpiredException.class)
+    ProblemDetail reservationExpired(ReservationExpiredException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problem.setTitle("Reservation expired");
+        problem.setProperty("rule", "BR5");
+        return problem;
+    }
+
+    @ExceptionHandler(BookingNotFoundException.class)
+    ProblemDetail bookingNotFound(BookingNotFoundException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+        problem.setTitle("Booking not found");
         return problem;
     }
 
