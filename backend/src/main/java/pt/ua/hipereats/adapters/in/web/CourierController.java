@@ -1,5 +1,8 @@
 package pt.ua.hipereats.adapters.in.web;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -16,6 +19,7 @@ import pt.ua.hipereats.domain.shift.ShiftStatus;
 /** What the logged-in courier sees about themselves (HE-214: their shifts). */
 @RestController
 @RequestMapping("/api/v1/couriers/me")
+@Tag(name = "Couriers", description = "What the logged-in courier sees about themselves")
 public class CourierController {
 
     private final CourierShiftQuery shifts;
@@ -33,6 +37,9 @@ public class CourierController {
      */
     @GetMapping("/shift")
     @PreAuthorize("hasRole('COURIER')")
+    @Operation(summary = "Today's shifts of the logged-in courier and whether they are on one now")
+    @ApiResponse(responseCode = "200", description = "Today's shifts")
+    @ApiResponse(responseCode = "403", description = "Not a courier")
     public TodayShiftsResponse myShift(Authentication courier) {
         return TodayShiftsResponse.from(shifts.todayFor(courier.getName()));
     }

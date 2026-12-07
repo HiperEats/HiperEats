@@ -42,6 +42,13 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
+		<!-- OpenAPI description at /v3/api-docs and Swagger UI at /swagger-ui.html (HE-381).
+		     The 3.x line is the one built for Spring Boot 4. -->
+		<dependency>
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+			<version>3.2.1</version>
+		</dependency>
 		<!-- MQTT client of the telemetry adapter (HE-51). -->
 		<dependency>
 			<groupId>org.eclipse.paho</groupId>
