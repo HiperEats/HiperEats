@@ -40,6 +40,8 @@ services:
       # First admin, created at start-up when the platform has no admin yet (HE-35).
       FIRST_ADMIN_EMAIL: ${FIRST_ADMIN_EMAIL:-}
       FIRST_ADMIN_PASSWORD: ${FIRST_ADMIN_PASSWORD:-}
+      # Password of the demo accounts of db/demo (HE-477); while it is empty they cannot log in.
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
       # Telemetry adapter (HE-51): broker that carries the scooters' telemetry.
       HIPEREATS_TELEMETRY_BROKERURL: tcp://mosquitto:1883
     ports:

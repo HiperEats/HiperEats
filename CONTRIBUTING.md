@@ -33,6 +33,8 @@ Open <http://localhost:3000>: the page shows the status of the backend. The back
 
 **Demo shifts (HE-214).** With Docker Compose (here and on the deployment server), Flyway also runs `backend/src/main/resources/db/demo` at every start of the backend: every courier account gets two shifts a day, 11:00–15:00 and 18:00–22:00 (Europe/Lisbon), for the next 60 days, without touching the shifts it already has. A courier created while the backend runs gets them at the next start (`docker compose restart backend`). The tests never load them.
 
+**Demo fleet and accounts (HE-477).** `db/demo` also creates the three stores of the fleet simulator (Aveiro, Ílhavo, Águeda) with their 10 scooters each, and demo accounts of every role but admin, ending in `@demo.hipereats.test`. They log in with `DEMO_PASSWORD` from `.env`. It only adds what is missing, so the changes made in the demo stay after a restart. The list is in [docs/demo-data.md](docs/demo-data.md).
+
 Keycloak (HE-195) checks who the user is: it keeps the passwords and signs the access tokens. The backend still decides what each user can do, from the role and status of the account in its own database. A user needs both: an identity in Keycloak and an account in the backend with the same email.
 
 To work on one part without rebuilding the containers, run the backend and the frontend in separate terminals. Start only the database and Keycloak in Docker; the backend container must be stopped, because both use port 8080:
