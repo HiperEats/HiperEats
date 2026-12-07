@@ -18,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 import pt.ua.hipereats.application.port.out.ScooterCommandSender;
 
@@ -34,6 +35,7 @@ import pt.ua.hipereats.application.port.out.ScooterCommandSender;
  * yet.
  */
 @Component
+@Primary // the only sender while telemetry is on; LoggingScooterCommandSender exists only while it is off
 @EnableConfigurationProperties(TelemetryProperties.class)
 @ConditionalOnProperty(name = "hipereats.telemetry.enabled", havingValue = "true", matchIfMissing = true)
 public class MqttScooterCommandSender implements ScooterCommandSender {
@@ -148,7 +150,12 @@ public class MqttScooterCommandSender implements ScooterCommandSender {
                 MqttConnectOptions options = new MqttConnectOptions();
                 options.setCleanSession(true);
                 options.setConnectionTimeout(5);
-                newClient.connect(options);
+                try {
+                    newClient.connect(options);
+                } catch (MqttException e) {
+                    newClient.close();
+                    throw e;
+                }
                 client = newClient;
             }
             return client;
