@@ -93,6 +93,7 @@ public class AccountSteps {
     public void aCourierOfTheStoreIsLoggedIn(long storeId) {
         String email = "courier-" + UUID.randomUUID() + "@example.test";
         accounts.create(email, Role.COURIER, storeId);
+        loggedInEmail = email;
         accessToken = tokenOf(email, TestAccounts.PASSWORD);
     }
 
@@ -165,6 +166,11 @@ public class AccountSteps {
                 .header("Authorization", "Bearer " + token)
                 .exchange()
                 .expectStatus().isUnauthorized();
+    }
+
+    /** The response of another feature's step, for the generic checks here ("the request is forbidden"). */
+    void lastResponse(ResponseSpec response) {
+        this.response = response;
     }
 
     /** The token of the user who logged in last in the scenario, for the steps of other features. */

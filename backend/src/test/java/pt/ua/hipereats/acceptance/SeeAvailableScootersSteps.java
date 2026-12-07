@@ -79,6 +79,11 @@ public class SeeAvailableScootersSteps {
                 40.6405, -8.6538, true, null));
     }
 
+    /** The name in the feature of the store the courier works at (HE-32). */
+    String courierStoreName() {
+        return courierStore;
+    }
+
     @Given("a courier who works at store {string}")
     public void aCourierWhoWorksAtStore(String store) {
         store(store);
