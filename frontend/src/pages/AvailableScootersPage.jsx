@@ -4,6 +4,12 @@ import './AvailableScootersPage.css'
 
 const LOAD_FAILED = 'The scooters could not be loaded. Try again.'
 const INVALID_DISTANCE = 'Enter a delivery distance greater than 0 km.'
+const TOO_MANY_DECIMALS = 'Enter the delivery distance with at most 2 decimal places (for example 1.25 km).'
+
+/** The API keeps distances to the hundredth of a km (HE-32): "1.005" would be refused when the use starts. */
+function hasAtMostTwoDecimals(value) {
+  return /^\d*(\.\d{0,2})?$/.test(value.trim())
+}
 const ADDRESS_REQUIRED = 'Enter the delivery address before starting a use.'
 const START_FAILED = 'The use could not be started. Try again.'
 
@@ -79,6 +85,11 @@ export default function AvailableScootersPage({ title }) {
       setScooters(null)
       return
     }
+    if (!hasAtMostTwoDecimals(distance)) {
+      setError(TOO_MANY_DECIMALS)
+      setScooters(null)
+      return
+    }
     const searchNumber = lastSearch.current + 1
     lastSearch.current = searchNumber
     setError(null)
@@ -142,6 +153,7 @@ export default function AvailableScootersPage({ title }) {
       }
       const use = await response.json()
       setStarted(use)
+      setAddress('')
       setScooters(null)
     } catch {
       setError(START_FAILED)
@@ -163,7 +175,7 @@ export default function AvailableScootersPage({ title }) {
             type="number"
             inputMode="decimal"
             min="0"
-            step="0.1"
+            step="0.01"
             value={distance}
             onChange={(event) => changeDistance(event.target.value)}
           />

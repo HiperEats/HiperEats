@@ -153,7 +153,12 @@ public class MqttScooterCommandSender implements ScooterCommandSender {
                 try {
                     newClient.connect(options);
                 } catch (MqttException e) {
-                    newClient.close();
+                    // The failure to connect is what matters: a failure to close is kept beside it.
+                    try {
+                        newClient.close();
+                    } catch (MqttException closing) {
+                        e.addSuppressed(closing);
+                    }
                     throw e;
                 }
                 client = newClient;
