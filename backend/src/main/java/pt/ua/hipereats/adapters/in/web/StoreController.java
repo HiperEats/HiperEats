@@ -1,5 +1,8 @@
 package pt.ua.hipereats.adapters.in.web;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +20,7 @@ import pt.ua.hipereats.domain.fleet.StoreSummary;
  */
 @RestController
 @RequestMapping("/api/v1/stores")
+@Tag(name = "Stores", description = "The stores of the chain and the state of their fleet")
 public class StoreController {
 
     private final StoreQuery stores;
@@ -29,6 +33,9 @@ public class StoreController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
+    @Operation(summary = "List the stores, in order of name (admin and operator)")
+    @ApiResponse(responseCode = "200", description = "The stores")
+    @ApiResponse(responseCode = "403", description = "Not an admin or an operator")
     public List<StoreSummary> list() {
         return stores.listStores();
     }
@@ -36,6 +43,9 @@ public class StoreController {
     /** How many scooters of each store are in each state, and those in maintenance or with low battery (BR8). */
     @GetMapping("/fleet-state")
     @PreAuthorize("hasAnyRole('OPERATOR', 'TECHNICIAN')")
+    @Operation(summary = "Count the scooters of each store in each state (operator and technician)")
+    @ApiResponse(responseCode = "200", description = "The fleet state of each store")
+    @ApiResponse(responseCode = "403", description = "Not an operator or a technician")
     public List<StoreFleetState> fleetState() {
         return fleet.fleetState();
     }

@@ -28,9 +28,10 @@ class FleetFactoryTest {
     void whenStoreHasSevenStandardAndThreeLongRange_thenCodesFollowThatOrder() {
         List<SimulatedScooter> aveiro = factory.create(STORES).subList(0, 10);
 
-        assertThat(aveiro).extracting(SimulatedScooter::code)
-                .containsExactly("AV-01", "AV-02", "AV-03", "AV-04", "AV-05",
-                        "AV-06", "AV-07", "AV-08", "AV-09", "AV-10");
+        assertThat(aveiro)
+                .extracting(SimulatedScooter::code)
+                .containsExactly(
+                        "AV-01", "AV-02", "AV-03", "AV-04", "AV-05", "AV-06", "AV-07", "AV-08", "AV-09", "AV-10");
         assertThat(aveiro.subList(0, 7)).allMatch(s -> s.type() == ScooterType.STANDARD);
         assertThat(aveiro.subList(7, 10)).allMatch(s -> s.type() == ScooterType.LONG_RANGE);
     }

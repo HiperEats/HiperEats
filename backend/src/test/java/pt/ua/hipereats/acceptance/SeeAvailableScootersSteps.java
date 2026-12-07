@@ -45,9 +45,12 @@ public class SeeAvailableScootersSteps {
     private String courierStore;
     private List<Map<String, Object>> listed;
 
-    public SeeAvailableScootersSteps(RestTestClient client, DataSource dataSource,
-                                     RecordTelemetryUseCase telemetry, Clock clock,
-                                     AccountSteps accounts) {
+    public SeeAvailableScootersSteps(
+            RestTestClient client,
+            DataSource dataSource,
+            RecordTelemetryUseCase telemetry,
+            Clock clock,
+            AccountSteps accounts) {
         this.client = client;
         this.data = new FleetTestData(dataSource);
         this.telemetry = telemetry;
@@ -71,12 +74,10 @@ public class SeeAvailableScootersSteps {
         return codes.computeIfAbsent(featureCode, c -> FleetTestData.uniqueCode());
     }
 
-    private void putScooter(String store, ScooterType type, String featureCode, int battery,
-                            ScooterState state) {
+    private void putScooter(String store, ScooterType type, String featureCode, int battery, ScooterState state) {
         String code = code(featureCode);
         data.addScooter(store(store), code, type, state);
-        telemetry.record(new TelemetryReading(code, OffsetDateTime.now(clock), battery,
-                40.6405, -8.6538, true, null));
+        telemetry.record(new TelemetryReading(code, OffsetDateTime.now(clock), battery, 40.6405, -8.6538, true, null));
     }
 
     @Given("a courier who works at store {string}")
@@ -105,8 +106,7 @@ public class SeeAvailableScootersSteps {
     }
 
     @Given("store {string} has a {scooterType} scooter {string} with battery {int} % that is {scooterState}")
-    public void storeHasAScooterThatIs(String store, ScooterType type, String code, int battery,
-                                       ScooterState state) {
+    public void storeHasAScooterThatIs(String store, ScooterType type, String code, int battery, ScooterState state) {
         putScooter(store, type, code, battery, state);
     }
 
@@ -116,8 +116,9 @@ public class SeeAvailableScootersSteps {
                 .uri("/api/v1/scooters?available=true&deliveryDistanceKm={km}", distanceKm.toPlainString())
                 .header("Authorization", "Bearer " + accounts.accessToken())
                 .exchange()
-                .expectStatus().isOk()
-                .returnResult(new ParameterizedTypeReference<List<Map<String, Object>>>() { })
+                .expectStatus()
+                .isOk()
+                .returnResult(new ParameterizedTypeReference<List<Map<String, Object>>>() {})
                 .getResponseBody();
     }
 
@@ -137,7 +138,8 @@ public class SeeAvailableScootersSteps {
 
     @Then("scooter {string} is shown as {scooterType} with battery {int} %")
     public void scooterIsShownAs(String code, ScooterType type, int battery) {
-        assertThat(listed).filteredOn(scooter -> code(code).equals(scooter.get("code")))
+        assertThat(listed)
+                .filteredOn(scooter -> code(code).equals(scooter.get("code")))
                 .singleElement()
                 .satisfies(scooter -> {
                     assertThat(scooter.get("type")).isEqualTo(type.name());

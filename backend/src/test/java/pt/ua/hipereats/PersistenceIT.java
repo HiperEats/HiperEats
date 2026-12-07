@@ -32,17 +32,15 @@ class PersistenceIT {
 
     @Test
     void whenApplicationStarts_thenFlywayAppliesTheBaselineMigration() throws SQLException {
-        String baselineApplied =
-                queryForString("SELECT success FROM flyway_schema_history WHERE version = '1'");
+        String baselineApplied = queryForString("SELECT success FROM flyway_schema_history WHERE version = '1'");
 
         assertThat(baselineApplied).isEqualTo("t");
     }
 
     @Test
-    void whenNamesAreSortedInTheDatabase_thenCaseAndAccentsFollowLanguageRules()
-            throws SQLException {
-        List<String> sorted = queryForStrings(
-                "SELECT name FROM (VALUES ('Zebra'), ('\u00c9vora'), ('Aveiro'), ('braga'),"
+    void whenNamesAreSortedInTheDatabase_thenCaseAndAccentsFollowLanguageRules() throws SQLException {
+        List<String> sorted =
+                queryForStrings("SELECT name FROM (VALUES ('Zebra'), ('\u00c9vora'), ('Aveiro'), ('braga'),"
                         + " ('\u00c1gueda')) AS t(name) ORDER BY name");
 
         assertThat(sorted).containsExactly("\u00c1gueda", "Aveiro", "braga", "\u00c9vora", "Zebra");

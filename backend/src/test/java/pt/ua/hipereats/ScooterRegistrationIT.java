@@ -45,13 +45,13 @@ class ScooterRegistrationIT {
     @BeforeEach
     void setUp() {
         data = new FleetTestData(dataSource);
-        UserAccount account = accounts.create(
-                "operator-" + UUID.randomUUID() + "@example.test", Role.OPERATOR);
+        UserAccount account = accounts.create("operator-" + UUID.randomUUID() + "@example.test", Role.OPERATOR);
         operator = "Bearer " + accounts.tokenOf(account);
     }
 
     private ResponseSpec register(String code, String type, long storeId) {
-        return client.post().uri("/api/v1/scooters")
+        return client.post()
+                .uri("/api/v1/scooters")
                 .header("Authorization", operator)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("""
@@ -72,15 +72,21 @@ class ScooterRegistrationIT {
 
         register(code, "LONG_RANGE", storeId).expectStatus().isCreated();
 
-        client.get().uri("/api/v1/scooters/{code}", code)
+        client.get()
+                .uri("/api/v1/scooters/{code}", code)
                 .header("Authorization", operator)
                 .exchange()
-                .expectStatus().isOk()
+                .expectStatus()
+                .isOk()
                 .expectBody()
-                .jsonPath("$.code").isEqualTo(code)
-                .jsonPath("$.type").isEqualTo("LONG_RANGE")
-                .jsonPath("$.state").isEqualTo("INACTIVE")
-                .jsonPath("$.storeId").isEqualTo(storeId);
+                .jsonPath("$.code")
+                .isEqualTo(code)
+                .jsonPath("$.type")
+                .isEqualTo("LONG_RANGE")
+                .jsonPath("$.state")
+                .isEqualTo("INACTIVE")
+                .jsonPath("$.storeId")
+                .isEqualTo(storeId);
         assertThat(data.countScooters(storeId)).isEqualTo(1);
     }
 
@@ -102,8 +108,11 @@ class ScooterRegistrationIT {
     void whenStoreDoesNotExist_thenNotFoundAndNothingIsStored() {
         String code = FleetTestData.uniqueCode();
 
-        register(code, Long.MAX_VALUE).expectStatus().isNotFound()
-                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON);
+        register(code, Long.MAX_VALUE)
+                .expectStatus()
+                .isNotFound()
+                .expectHeader()
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON);
 
         assertThat(data.countScootersWithCode(code)).isZero();
     }
@@ -127,7 +136,9 @@ class ScooterRegistrationIT {
                 statuses.add(pool.submit(() -> {
                     start.await();
                     return register(FleetTestData.uniqueCode(), storeId)
-                            .returnResult().getStatus().value();
+                            .returnResult()
+                            .getStatus()
+                            .value();
                 }));
             }
             start.countDown();

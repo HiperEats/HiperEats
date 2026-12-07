@@ -116,11 +116,21 @@
   display: none;
 }
 
-.fleet-count-available { border-left-color: #1a7f37; }
-.fleet-count-reserved { border-left-color: #0969da; }
-.fleet-count-in_use { border-left-color: #8250df; }
-.fleet-count-maintenance { border-left-color: #bc4c00; }
-.fleet-count-inactive { border-left-color: #8c959f; }
+.fleet-count-available {
+  border-left-color: #1a7f37;
+}
+.fleet-count-reserved {
+  border-left-color: #0969da;
+}
+.fleet-count-in_use {
+  border-left-color: #8250df;
+}
+.fleet-count-maintenance {
+  border-left-color: #bc4c00;
+}
+.fleet-count-inactive {
+  border-left-color: #8c959f;
+}
 
 .fleet-lists {
   display: grid;

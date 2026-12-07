@@ -19,7 +19,9 @@ function ScooterCard({ scooter }) {
   return (
     <li className="scooter-card">
       <div className="scooter-main">
-        <span className="scooter-code" data-testid="scooter-code">{scooter.code}</span>
+        <span className="scooter-code" data-testid="scooter-code">
+          {scooter.code}
+        </span>
         <span className={`scooter-type scooter-type-${scooter.type.toLowerCase()}`}>{TYPE_NAMES[scooter.type]}</span>
       </div>
       <div className="scooter-battery">
@@ -50,9 +52,12 @@ export default function AvailableScootersPage({ title }) {
   /** The number of the last search, so that an older answer never replaces a newer one. */
   const lastSearch = useRef(0)
 
-  useEffect(() => () => {
-    lastSearch.current = -1
-  }, [])
+  useEffect(
+    () => () => {
+      lastSearch.current = -1
+    },
+    [],
+  )
 
   async function search(event) {
     event.preventDefault()
@@ -116,9 +121,15 @@ export default function AvailableScootersPage({ title }) {
             <option value="LONG_RANGE">Long range</option>
           </select>
         </div>
-        <button type="submit" disabled={busy}>Search</button>
+        <button type="submit" disabled={busy}>
+          Search
+        </button>
       </form>
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
       {scooters !== null && scooters.length === 0 && (
         <p className="scooters-empty">No scooter is available for this delivery.</p>
       )}
@@ -127,7 +138,9 @@ export default function AvailableScootersPage({ title }) {
       )}
       {shown.length > 0 && (
         <ul aria-label="Available scooters" className="scooter-list">
-          {shown.map((scooter) => <ScooterCard key={scooter.code} scooter={scooter} />)}
+          {shown.map((scooter) => (
+            <ScooterCard key={scooter.code} scooter={scooter} />
+          ))}
         </ul>
       )}
     </section>

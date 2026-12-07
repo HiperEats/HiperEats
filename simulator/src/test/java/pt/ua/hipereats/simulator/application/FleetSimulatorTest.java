@@ -64,7 +64,8 @@ class FleetSimulatorTest {
     void whenTick_thenOneReadingPerScooter() {
         simulator.tick();
 
-        assertThat(publisher.telemetry).extracting(TelemetryMessage::scooterCode)
+        assertThat(publisher.telemetry)
+                .extracting(TelemetryMessage::scooterCode)
                 .containsExactly("AV-01", "AV-02");
     }
 
@@ -87,8 +88,8 @@ class FleetSimulatorTest {
         simulator.handleCommand("AV-01", unlock("cmd-1"));
 
         assertThat(av01.locked()).isFalse();
-        assertThat(publisher.acks).containsExactly(
-                new CommandAck("cmd-1", "AV-01", "UNLOCK", "2026-11-25T19:40:00.000Z"));
+        assertThat(publisher.acks)
+                .containsExactly(new CommandAck("cmd-1", "AV-01", "UNLOCK", "2026-11-25T19:40:00.000Z"));
     }
 
     @Test
@@ -140,8 +141,13 @@ class FleetSimulatorTest {
     @Test
     void whenClockHasMilliseconds_thenTimestampsKeepThem() {
         Clock withMillis = Clock.fixed(Instant.parse("2026-11-25T19:40:00.123456Z"), ZoneId.of("Europe/Lisbon"));
-        FleetSimulator precise = new FleetSimulator(List.of(av01), new TripPlanner(new Random(42), 0.60, 0.35, 0.0,
-                2.0, 3.0, 1.2), publisher, withMillis, Duration.ofMillis(200), 20);
+        FleetSimulator precise = new FleetSimulator(
+                List.of(av01),
+                new TripPlanner(new Random(42), 0.60, 0.35, 0.0, 2.0, 3.0, 1.2),
+                publisher,
+                withMillis,
+                Duration.ofMillis(200),
+                20);
 
         precise.tick();
         precise.handleCommand("AV-01", unlock("cmd-1"));
@@ -174,8 +180,7 @@ class FleetSimulatorTest {
                 throw new IllegalStateException("cannot plan");
             }
         };
-        FleetSimulator broken = new FleetSimulator(List.of(av01), failing, publisher, CLOCK,
-                Duration.ofSeconds(5), 20);
+        FleetSimulator broken = new FleetSimulator(List.of(av01), failing, publisher, CLOCK, Duration.ofSeconds(5), 20);
 
         assertThatIllegalStateException().isThrownBy(() -> broken.handleCommand("AV-01", unlock("cmd-1")));
         assertThatIllegalStateException().isThrownBy(() -> broken.handleCommand("AV-01", unlock("cmd-1")));
@@ -186,8 +191,13 @@ class FleetSimulatorTest {
 
     private FleetSimulator withBattery(double battery) {
         SimulatedScooter scooter = new SimulatedScooter("AV-01", ScooterType.STANDARD, STORE, battery, 4);
-        return new FleetSimulator(List.of(scooter), new TripPlanner(new Random(42), 0.60, 0.35, 0.0, 2.0, 3.0, 1.2),
-                publisher, CLOCK, Duration.ofSeconds(5), 20);
+        return new FleetSimulator(
+                List.of(scooter),
+                new TripPlanner(new Random(42), 0.60, 0.35, 0.0, 2.0, 3.0, 1.2),
+                publisher,
+                CLOCK,
+                Duration.ofSeconds(5),
+                20);
     }
 
     @ParameterizedTest
@@ -231,8 +241,13 @@ class FleetSimulatorTest {
     @Test
     void whenClockHasTrailingZeros_thenTimestampStillHasThreeDecimals() {
         Clock clock = Clock.fixed(Instant.parse("2026-11-25T19:40:00.370Z"), ZoneId.of("Europe/Lisbon"));
-        FleetSimulator precise = new FleetSimulator(List.of(av01), new TripPlanner(new Random(42), 0.60, 0.35, 0.0,
-                2.0, 3.0, 1.2), publisher, clock, Duration.ofSeconds(5), 20);
+        FleetSimulator precise = new FleetSimulator(
+                List.of(av01),
+                new TripPlanner(new Random(42), 0.60, 0.35, 0.0, 2.0, 3.0, 1.2),
+                publisher,
+                clock,
+                Duration.ofSeconds(5),
+                20);
 
         precise.tick();
 
@@ -242,8 +257,13 @@ class FleetSimulatorTest {
     @Test
     void whenSummerTime_thenTimestampHasTheLisbonOffset() {
         Clock clock = Clock.fixed(Instant.parse("2026-07-01T10:00:00Z"), ZoneId.of("Europe/Lisbon"));
-        FleetSimulator summer = new FleetSimulator(List.of(av01), new TripPlanner(new Random(42), 0.60, 0.35, 0.0,
-                2.0, 3.0, 1.2), publisher, clock, Duration.ofSeconds(5), 20);
+        FleetSimulator summer = new FleetSimulator(
+                List.of(av01),
+                new TripPlanner(new Random(42), 0.60, 0.35, 0.0, 2.0, 3.0, 1.2),
+                publisher,
+                clock,
+                Duration.ofSeconds(5),
+                20);
 
         summer.tick();
 

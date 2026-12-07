@@ -13,6 +13,9 @@ import pt.ua.hipereats.domain.fleet.ScooterState;
  * @param lowBattery      the scooters that are not retired and whose latest battery is at or below the
  *                        alert level (BR8), the emptiest first, then by code
  */
-public record StoreFleetState(long storeId, String storeName, Map<ScooterState, Integer> scootersByState,
-                              List<FleetScooter> inMaintenance, List<FleetScooter> lowBattery) {
-}
+public record StoreFleetState(
+        long storeId,
+        String storeName,
+        Map<ScooterState, Integer> scootersByState,
+        List<FleetScooter> inMaintenance,
+        List<FleetScooter> lowBattery) {}

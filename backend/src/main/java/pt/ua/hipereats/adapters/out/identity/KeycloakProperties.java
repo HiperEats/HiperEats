@@ -21,10 +21,11 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param clientSecret the secret of that client
  */
 @ConfigurationProperties("hipereats.keycloak")
-public record KeycloakProperties(@DefaultValue("http://localhost:8081") URI url,
-                                 @DefaultValue("hipereats") String realm,
-                                 @DefaultValue("hipereats-backend") String clientId,
-                                 String clientSecret) {
+public record KeycloakProperties(
+        @DefaultValue("http://localhost:8081") URI url,
+        @DefaultValue("hipereats") String realm,
+        @DefaultValue("hipereats-backend") String clientId,
+        String clientSecret) {
 
     /** A random secret has many characters; a short one is a placeholder left in {@code .env}. */
     static final int MIN_SECRET_LENGTH = 32;

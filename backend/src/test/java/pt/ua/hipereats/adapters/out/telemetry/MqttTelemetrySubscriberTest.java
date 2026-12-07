@@ -52,8 +52,9 @@ class MqttTelemetrySubscriberTest {
 
     @Test
     void whenMessageIsInvalid_thenItIsDroppedWithoutError() {
-        assertThatNoException().isThrownBy(() -> subscriber.handle("hipereats/scooters/AV-01/telemetry",
-                "this is not json".getBytes(StandardCharsets.UTF_8)));
+        assertThatNoException()
+                .isThrownBy(() -> subscriber.handle(
+                        "hipereats/scooters/AV-01/telemetry", "this is not json".getBytes(StandardCharsets.UTF_8)));
 
         assertThat(useCase.received).isEmpty();
     }

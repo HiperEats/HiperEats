@@ -59,40 +59,56 @@ class AuthenticationIT {
     }
 
     private RestTestClient.ResponseSpec logIn(String email, String password) {
-        return client.post().uri("/api/v1/sessions")
+        return client.post()
+                .uri("/api/v1/sessions")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("email", email, "password", password))
                 .exchange();
     }
 
     private RestTestClient.ResponseSpec listUsersWith(String token) {
-        return client.get().uri("/api/v1/users").header("Authorization", "Bearer " + token).exchange();
+        return client.get()
+                .uri("/api/v1/users")
+                .header("Authorization", "Bearer " + token)
+                .exchange();
     }
 
     @Test
     @Requirement("HE-28")
     void whenThePasswordIsRight_thenKeycloakTokenAndTheRoleOfThePlatformAreReturned() {
         logIn("Sofia@Example.test", TestAccounts.PASSWORD)
-                .expectStatus().isOk()
+                .expectStatus()
+                .isOk()
                 .expectBody()
-                .jsonPath("$.email").isEqualTo("sofia@example.test")
-                .jsonPath("$.role").isEqualTo("ADMIN")
-                .jsonPath("$.tokenType").isEqualTo("Bearer")
-                .jsonPath("$.accessToken").isNotEmpty()
-                .jsonPath("$.expiresAt").isNotEmpty();
+                .jsonPath("$.email")
+                .isEqualTo("sofia@example.test")
+                .jsonPath("$.role")
+                .isEqualTo("ADMIN")
+                .jsonPath("$.tokenType")
+                .isEqualTo("Bearer")
+                .jsonPath("$.accessToken")
+                .isNotEmpty()
+                .jsonPath("$.expiresAt")
+                .isNotEmpty();
     }
 
     @Test
     @Requirement("HE-28")
     void whenThePasswordIsWrongOrTheEmailUnknown_thenTheSame401IsAnswered() {
         logIn("sofia@example.test", "wrong-password")
-                .expectStatus().isUnauthorized()
+                .expectStatus()
+                .isUnauthorized()
                 .expectBody()
-                .jsonPath("$.detail").isEqualTo("Wrong email or password")
-                .jsonPath("$.accessToken").doesNotExist();
+                .jsonPath("$.detail")
+                .isEqualTo("Wrong email or password")
+                .jsonPath("$.accessToken")
+                .doesNotExist();
         logIn("nobody@example.test", "wrong-password")
-                .expectStatus().isUnauthorized()
-                .expectBody().jsonPath("$.detail").isEqualTo("Wrong email or password");
+                .expectStatus()
+                .isUnauthorized()
+                .expectBody()
+                .jsonPath("$.detail")
+                .isEqualTo("Wrong email or password");
     }
 
     @Test
@@ -101,8 +117,11 @@ class AuthenticationIT {
         identityProvider.register("stranger@example.test", TestAccounts.PASSWORD);
 
         logIn("stranger@example.test", TestAccounts.PASSWORD)
-                .expectStatus().isUnauthorized()
-                .expectBody().jsonPath("$.detail").isEqualTo("Wrong email or password");
+                .expectStatus()
+                .isUnauthorized()
+                .expectBody()
+                .jsonPath("$.detail")
+                .isEqualTo("Wrong email or password");
     }
 
     @Test
@@ -117,10 +136,16 @@ class AuthenticationIT {
     @Test
     @Requirement("HE-28")
     void whenNoTokenIsSent_thenTheApiAnswers401WithAProblemDetail() {
-        client.get().uri("/api/v1/users").exchange()
-                .expectStatus().isUnauthorized()
-                .expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
-                .expectBody().jsonPath("$.status").isEqualTo(401);
+        client.get()
+                .uri("/api/v1/users")
+                .exchange()
+                .expectStatus()
+                .isUnauthorized()
+                .expectHeader()
+                .contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.status")
+                .isEqualTo(401);
     }
 
     /** Same claims as a real token of Sofia, but signed by a key that is not the realm's. */
@@ -131,11 +156,16 @@ class AuthenticationIT {
         NimbusJwtEncoder forger = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(forgerKey)));
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
-                .issuer(keycloak.issuer()).subject("forged").claim("azp", keycloak.clientId())
+                .issuer(keycloak.issuer())
+                .subject("forged")
+                .claim("azp", keycloak.clientId())
                 .claim("email", "sofia@example.test")
-                .issuedAt(now).expiresAt(now.plusSeconds(600)).build();
+                .issuedAt(now)
+                .expiresAt(now.plusSeconds(600))
+                .build();
         String forged = forger.encode(JwtEncoderParameters.from(
-                JwsHeader.with(SignatureAlgorithm.RS256).keyId("forger").build(), claims)).getTokenValue();
+                        JwsHeader.with(SignatureAlgorithm.RS256).keyId("forger").build(), claims))
+                .getTokenValue();
 
         listUsersWith(forged).expectStatus().isUnauthorized();
     }
@@ -164,11 +194,17 @@ class AuthenticationIT {
         accounts.save(sofia.deactivate(Instant.now()));
 
         logIn("sofia@example.test", TestAccounts.PASSWORD)
-                .expectStatus().isUnauthorized()
-                .expectBody().jsonPath("$.detail").isEqualTo("This account has been deactivated");
+                .expectStatus()
+                .isUnauthorized()
+                .expectBody()
+                .jsonPath("$.detail")
+                .isEqualTo("This account has been deactivated");
         logIn("sofia@example.test", "wrong-password")
-                .expectStatus().isUnauthorized()
-                .expectBody().jsonPath("$.detail").isEqualTo("Wrong email or password");
+                .expectStatus()
+                .isUnauthorized()
+                .expectBody()
+                .jsonPath("$.detail")
+                .isEqualTo("Wrong email or password");
     }
 
     @Test
@@ -179,18 +215,22 @@ class AuthenticationIT {
 
         // A token states its issue time in whole seconds, so one from the same second as the
         // deactivation is still refused: log in again until a token from a later second is accepted.
-        await().atMost(Duration.ofSeconds(5)).pollInterval(Duration.ofMillis(250)).untilAsserted(() -> {
-            String newToken = logIn("sofia@example.test", TestAccounts.PASSWORD)
-                    .expectStatus().isOk()
-                    .returnResult(SessionBody.class).getResponseBody().accessToken();
-            listUsersWith(newToken).expectStatus().isOk();
-        });
+        await().atMost(Duration.ofSeconds(5))
+                .pollInterval(Duration.ofMillis(250))
+                .untilAsserted(() -> {
+                    String newToken = logIn("sofia@example.test", TestAccounts.PASSWORD)
+                            .expectStatus()
+                            .isOk()
+                            .returnResult(SessionBody.class)
+                            .getResponseBody()
+                            .accessToken();
+                    listUsersWith(newToken).expectStatus().isOk();
+                });
 
         listUsersWith(oldToken).expectStatus().isUnauthorized();
     }
 
-    record SessionBody(String accessToken) {
-    }
+    record SessionBody(String accessToken) {}
 
     @Test
     void whenPublicEndpointsAreCalledWithoutToken_thenTheyAnswer() {

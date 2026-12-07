@@ -31,19 +31,20 @@ public class KeycloakTestcontainersConfiguration {
     GenericContainer<?> keycloak() {
         return new GenericContainer<>(IMAGE)
                 .withEnv("KEYCLOAK_CLIENT_SECRET", CLIENT_SECRET)
-                .withCopyFileToContainer(MountableFile.forHostPath("../infra/keycloak/hipereats-realm.json"),
+                .withCopyFileToContainer(
+                        MountableFile.forHostPath("../infra/keycloak/hipereats-realm.json"),
                         "/opt/keycloak/data/import/hipereats-realm.json")
                 .withCommand("start-dev", "--import-realm")
                 .withExposedPorts(PORT)
-                .waitingFor(Wait.forHttp("/realms/hipereats").forPort(PORT)
-                        .withStartupTimeout(Duration.ofMinutes(3)));
+                .waitingFor(Wait.forHttp("/realms/hipereats").forPort(PORT).withStartupTimeout(Duration.ofMinutes(3)));
     }
 
     /** Points the backend at this Keycloak, as {@code KEYCLOAK_URL} and the secret do in Docker Compose. */
     @Bean
     DynamicPropertyRegistrar keycloakProperties(GenericContainer<?> keycloak) {
         return registry -> {
-            registry.add("hipereats.keycloak.url",
+            registry.add(
+                    "hipereats.keycloak.url",
                     () -> "http://" + keycloak.getHost() + ":" + keycloak.getMappedPort(PORT));
             registry.add("hipereats.keycloak.client-secret", () -> CLIENT_SECRET);
         };

@@ -13,10 +13,10 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.http.HttpMethod;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -49,12 +49,13 @@ class CourierControllerTest {
      * name of the authentication is the account's email; {@code sub} is Keycloak's own user id.
      */
     private static RequestPostProcessor courier() {
-        Jwt token = Jwt.withTokenValue("token").header("alg", "none")
+        Jwt token = Jwt.withTokenValue("token")
+                .header("alg", "none")
                 .subject("0b6f6f0e-6c1d-4a51-9d55-2f0d3c1a7e10")
                 .claim("email", RITA)
                 .build();
-        return authentication(new JwtAuthenticationToken(token,
-                List.of(new SimpleGrantedAuthority("ROLE_COURIER")), RITA));
+        return authentication(
+                new JwtAuthenticationToken(token, List.of(new SimpleGrantedAuthority("ROLE_COURIER")), RITA));
     }
 
     private static RequestPostProcessor loggedInAs(String role) {
@@ -64,11 +65,19 @@ class CourierControllerTest {
     @Test
     @Requirement("HE-214")
     void whenCourierHasShiftsToday_thenEachShowsItsStartEndAndStatusWithTheLisbonOffset() {
-        given(shifts.todayFor(RITA)).willReturn(new TodayShifts(LocalDate.of(2026, 7, 15), true, List.of(
-                new CourierShift(OffsetDateTime.parse("2026-07-15T11:00:00+01:00"),
-                        OffsetDateTime.parse("2026-07-15T15:00:00+01:00"), ShiftStatus.CURRENT),
-                new CourierShift(OffsetDateTime.parse("2026-07-15T18:00:00+01:00"),
-                        OffsetDateTime.parse("2026-07-15T22:00:00+01:00"), ShiftStatus.UPCOMING))));
+        given(shifts.todayFor(RITA))
+                .willReturn(new TodayShifts(
+                        LocalDate.of(2026, 7, 15),
+                        true,
+                        List.of(
+                                new CourierShift(
+                                        OffsetDateTime.parse("2026-07-15T11:00:00+01:00"),
+                                        OffsetDateTime.parse("2026-07-15T15:00:00+01:00"),
+                                        ShiftStatus.CURRENT),
+                                new CourierShift(
+                                        OffsetDateTime.parse("2026-07-15T18:00:00+01:00"),
+                                        OffsetDateTime.parse("2026-07-15T22:00:00+01:00"),
+                                        ShiftStatus.UPCOMING))));
 
         MvcTestResult result = mvc.get().uri(MY_SHIFT).with(courier()).exchange();
 
@@ -119,8 +128,8 @@ class CourierControllerTest {
     @ValueSource(strings = {"POST", "PUT", "PATCH", "DELETE"})
     @Requirement("HE-214")
     void whenACourierTriesToChangeTheShift_thenMethodNotAllowed(String method) {
-        MvcTestResult result = mvc.perform(
-                MockMvcRequestBuilders.request(HttpMethod.valueOf(method), MY_SHIFT).with(courier()));
+        MvcTestResult result = mvc.perform(MockMvcRequestBuilders.request(HttpMethod.valueOf(method), MY_SHIFT)
+                .with(courier()));
 
         assertThat(result).as(method).hasStatus(HttpStatus.METHOD_NOT_ALLOWED);
         then(shifts).shouldHaveNoInteractions();

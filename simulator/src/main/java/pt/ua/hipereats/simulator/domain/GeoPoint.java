@@ -22,10 +22,12 @@ public record GeoPoint(double latitude, double longitude) {
         double bearing = Math.toRadians(bearingDegrees);
         double lat1 = Math.toRadians(latitude);
         double lon1 = Math.toRadians(longitude);
-        double lat2 = Math.asin(Math.sin(lat1) * Math.cos(angular)
-                + Math.cos(lat1) * Math.sin(angular) * Math.cos(bearing));
-        double lon2 = lon1 + Math.atan2(Math.sin(bearing) * Math.sin(angular) * Math.cos(lat1),
-                Math.cos(angular) - Math.sin(lat1) * Math.sin(lat2));
+        double lat2 =
+                Math.asin(Math.sin(lat1) * Math.cos(angular) + Math.cos(lat1) * Math.sin(angular) * Math.cos(bearing));
+        double lon2 = lon1
+                + Math.atan2(
+                        Math.sin(bearing) * Math.sin(angular) * Math.cos(lat1),
+                        Math.cos(angular) - Math.sin(lat1) * Math.sin(lat2));
         return new GeoPoint(Math.toDegrees(lat2), Math.toDegrees(lon2));
     }
 
@@ -35,7 +37,6 @@ public record GeoPoint(double latitude, double longitude) {
      */
     public GeoPoint towards(GeoPoint to, double fraction) {
         return new GeoPoint(
-                latitude + (to.latitude - latitude) * fraction,
-                longitude + (to.longitude - longitude) * fraction);
+                latitude + (to.latitude - latitude) * fraction, longitude + (to.longitude - longitude) * fraction);
     }
 }

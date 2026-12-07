@@ -16,9 +16,12 @@ class ActiveAccountTokenValidatorTest {
     private static final Instant ISSUED_AT = Instant.parse("2026-11-28T10:00:00Z");
 
     private static Jwt tokenOfRita() {
-        return Jwt.withTokenValue("token").header("alg", "RS256")
-                .subject("518ab527-6b7e-4fe0-87fe-a9f516d6471c").claim("email", "Rita@Example.test")
-                .issuedAt(ISSUED_AT).build();
+        return Jwt.withTokenValue("token")
+                .header("alg", "RS256")
+                .subject("518ab527-6b7e-4fe0-87fe-a9f516d6471c")
+                .claim("email", "Rita@Example.test")
+                .issuedAt(ISSUED_AT)
+                .build();
     }
 
     /** Keycloak's user id ({@code sub}) is not the email: the account is found by the email claim. */
@@ -38,7 +41,8 @@ class ActiveAccountTokenValidatorTest {
 
         OAuth2TokenValidatorResult result = validator.validate(tokenOfRita());
 
-        assertThat(result.getErrors()).extracting(error -> error.getErrorCode())
+        assertThat(result.getErrors())
+                .extracting(error -> error.getErrorCode())
                 .containsExactly(OAuth2ErrorCodes.INVALID_TOKEN);
     }
 

@@ -32,13 +32,14 @@ public record SimulatorProperties(
     public SimulatorProperties {
         require(mqtt != null, "simulator.mqtt is required");
         require(delivery != null, "simulator.delivery is required");
-        require(telemetryInterval != null && telemetryInterval.isPositive(),
+        require(
+                telemetryInterval != null && telemetryInterval.isPositive(),
                 "simulator.telemetry-interval must be positive");
         require(speedKmh > 0, "simulator.speed-kmh must be positive");
         require(faultProbability >= 0 && faultProbability <= 1, "simulator.fault-probability must be 0 to 1");
-        require(standardBatteryUsePerKm > 0 && longRangeBatteryUsePerKm > 0,
-                "battery use per km must be positive");
-        require(initialBatteryMin >= 0 && initialBatteryMin <= initialBatteryMax && initialBatteryMax <= 100,
+        require(standardBatteryUsePerKm > 0 && longRangeBatteryUsePerKm > 0, "battery use per km must be positive");
+        require(
+                initialBatteryMin >= 0 && initialBatteryMin <= initialBatteryMax && initialBatteryMax <= 100,
                 "initial battery must satisfy 0 <= min <= max <= 100");
         require(stores != null && !stores.isEmpty(), "simulator.stores needs at least one store");
         Set<String> codes = new HashSet<>();
@@ -60,7 +61,8 @@ public record SimulatorProperties(
         public Mqtt {
             require(brokerUrl != null && !brokerUrl.isBlank(), "simulator.mqtt.broker-url is required");
             require(clientId != null && !clientId.isBlank(), "simulator.mqtt.client-id is required");
-            require(reconnectInterval != null && reconnectInterval.isPositive(),
+            require(
+                    reconnectInterval != null && reconnectInterval.isPositive(),
                     "simulator.mqtt.reconnect-interval must be positive");
         }
 
@@ -88,29 +90,39 @@ public record SimulatorProperties(
      * @param longRangeMaxKm delivery radius, farthest delivery of a long-range scooter (BR2)
      * @param rangeMargin    margin on the round trip (BR1: 1.2 means 20 %)
      */
-    public record Delivery(double nearShare, double middleShare, double standardMaxKm, double longRangeMaxKm,
-                           double rangeMargin) {
+    public record Delivery(
+            double nearShare, double middleShare, double standardMaxKm, double longRangeMaxKm, double rangeMargin) {
         public Delivery {
-            require(nearShare >= 0 && middleShare >= 0 && nearShare + middleShare <= 1,
+            require(
+                    nearShare >= 0 && middleShare >= 0 && nearShare + middleShare <= 1,
                     "delivery shares must be positive and add up to 1 at most");
-            require(standardMaxKm > 0 && standardMaxKm <= longRangeMaxKm,
+            require(
+                    standardMaxKm > 0 && standardMaxKm <= longRangeMaxKm,
                     "simulator.delivery: 0 < standard-max-km <= long-range-max-km");
             require(rangeMargin >= 1, "simulator.delivery.range-margin must be at least 1");
         }
     }
 
     /** A store and its fleet. Boxed types, so a missing field is detected instead of becoming 0. */
-    public record StoreProperties(String code, String name, Double latitude, Double longitude,
-                                  Integer standardScooters, Integer longRangeScooters) {
+    public record StoreProperties(
+            String code,
+            String name,
+            Double latitude,
+            Double longitude,
+            Integer standardScooters,
+            Integer longRangeScooters) {
         public StoreProperties {
             require(code != null && !code.isBlank(), "every store needs a code (give every field of every store)");
             require(name != null && !name.isBlank(), "store " + code + " needs a name");
             require(latitude != null && longitude != null, "store " + code + " needs latitude and longitude");
-            require(latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180,
+            require(
+                    latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180,
                     "store " + code + " has invalid coordinates");
-            require(standardScooters != null && longRangeScooters != null,
+            require(
+                    standardScooters != null && longRangeScooters != null,
                     "store " + code + " needs its number of standard and long-range scooters");
-            require(standardScooters >= 0 && longRangeScooters >= 0,
+            require(
+                    standardScooters >= 0 && longRangeScooters >= 0,
                     "store " + code + " cannot have a negative number of scooters");
         }
     }

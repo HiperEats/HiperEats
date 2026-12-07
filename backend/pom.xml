@@ -42,6 +42,13 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
+		<!-- OpenAPI description at /v3/api-docs and Swagger UI at /swagger-ui.html (HE-381).
+		     The 3.x line is the one built for Spring Boot 4. -->
+		<dependency>
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+			<version>3.2.1</version>
+		</dependency>
 		<!-- MQTT client of the telemetry adapter (HE-51). -->
 		<dependency>
 			<groupId>org.eclipse.paho</groupId>
@@ -154,6 +161,22 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+			</plugin>
+			<!-- Code style (HE-189): Palantir Java Format, a variant of google-java-format with four-space
+			     indentation and 120-character lines. "mvn spotless:apply" formats the code;
+			     "mvn spotless:check" fails when a file is not formatted (CI runs it). -->
+			<plugin>
+				<groupId>com.diffplug.spotless</groupId>
+				<artifactId>spotless-maven-plugin</artifactId>
+				<version>3.12.0</version>
+				<configuration>
+					<java>
+						<palantirJavaFormat>
+							<version>2.103.0</version>
+						</palantirJavaFormat>
+						<removeUnusedImports/>
+					</java>
+				</configuration>
 			</plugin>
 			<!-- Sets the property org.mockito:mockito-core:jar to the path of the Mockito jar,
 			     so that the test plugins can load Mockito as a Java agent (JDK 21+). -->

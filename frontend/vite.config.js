@@ -24,10 +24,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.{js,jsx}'],
       exclude: ['src/**/*.test.{js,jsx}', 'src/setupTests.js', 'src/test/**'],
-      reporter: [
-        'text',
-        ['lcovonly', { projectRoot: fileURLToPath(new URL('..', import.meta.url)) }],
-      ],
+      reporter: ['text', ['lcovonly', { projectRoot: fileURLToPath(new URL('..', import.meta.url)) }]],
     },
   },
 })

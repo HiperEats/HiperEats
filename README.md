@@ -28,7 +28,7 @@ Every member is also a developer.
 | Resource | Link |
 |---|---|
 | Jira backlog | [HiperEats backlog](https://hipereats.atlassian.net/jira/software/projects/HE/boards/2/backlog) |
-| API documentation (Swagger UI) | _TBD_ |
+| API documentation (Swagger UI) | http://deti-tqs-19.ua.pt:8080/swagger-ui.html (UA network or VPN); locally <http://localhost:8080/swagger-ui.html>. OpenAPI description at `/v3/api-docs` |
 | Static analysis dashboard | _TBD_ |
 | Observability dashboard | _TBD_ |
 | Deployed application | http://deti-tqs-19.ua.pt:3000 (UA network or VPN), deployed from `main` by the [CD workflow](.github/workflows/cd.yml); see [docs/deployment.md](docs/deployment.md) |

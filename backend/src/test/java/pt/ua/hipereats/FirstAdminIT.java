@@ -37,14 +37,19 @@ class FirstAdminIT {
     @Test
     @Requirement("HE-35")
     void whenThePlatformHasNoAdmin_thenTheFirstAdminIsCreatedAndCanLogIn() {
-        assertThat(firstAdmin.createFirstAdminIfNone("first-admin@example.test", "First-admin-1")).isTrue();
+        assertThat(firstAdmin.createFirstAdminIfNone("first-admin@example.test", "First-admin-1"))
+                .isTrue();
 
-        client.post().uri("/api/v1/sessions")
+        client.post()
+                .uri("/api/v1/sessions")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("email", "first-admin@example.test", "password", "First-admin-1"))
                 .exchange()
-                .expectStatus().isOk()
-                .expectBody().jsonPath("$.role").isEqualTo("ADMIN");
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.role")
+                .isEqualTo("ADMIN");
     }
 
     @Test
@@ -52,6 +57,7 @@ class FirstAdminIT {
     void whenThePlatformAlreadyHasAnAdmin_thenNoOtherIsCreated() {
         testAccounts.create("sofia@example.test", Role.ADMIN);
 
-        assertThat(firstAdmin.createFirstAdminIfNone("first-admin@example.test", "First-admin-1")).isFalse();
+        assertThat(firstAdmin.createFirstAdminIfNone("first-admin@example.test", "First-admin-1"))
+                .isFalse();
     }
 }

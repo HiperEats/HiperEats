@@ -60,6 +60,22 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
+			<!-- Code style (HE-189): Palantir Java Format, a variant of google-java-format with four-space
+			     indentation and 120-character lines. "mvn spotless:apply" formats the code;
+			     "mvn spotless:check" fails when a file is not formatted (CI runs it). -->
+			<plugin>
+				<groupId>com.diffplug.spotless</groupId>
+				<artifactId>spotless-maven-plugin</artifactId>
+				<version>3.12.0</version>
+				<configuration>
+					<java>
+						<palantirJavaFormat>
+							<version>2.103.0</version>
+						</palantirJavaFormat>
+						<removeUnusedImports/>
+					</java>
+				</configuration>
+			</plugin>
 			<!-- Test coverage, as in the backend. The agent goes into the argLine of Surefire and Failsafe,
 			     which both write to target/jacoco.exec, so the report of "mvn verify" covers the unit and
 			     integration tests together. SonarCloud reads target/site/jacoco/jacoco.xml

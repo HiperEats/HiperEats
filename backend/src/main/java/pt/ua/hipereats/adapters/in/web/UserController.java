@@ -1,5 +1,8 @@
 package pt.ua.hipereats.adapters.in.web;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.net.URI;
 import java.util.Arrays;
 import java.util.List;
@@ -28,6 +31,7 @@ import pt.ua.hipereats.domain.account.UserAccount;
 /** The accounts of the platform, for the admin only (AGENTS.md, section 5: {@code /users}). */
 @RestController
 @RequestMapping("/api/v1/users")
+@Tag(name = "Users", description = "The accounts of the platform (admin only)")
 @PreAuthorize("hasRole('ADMIN')")
 public class UserController {
 
@@ -35,8 +39,10 @@ public class UserController {
     private final ChangeAccountStatusUseCase changeStatus;
     private final CreateAccountUseCase createAccount;
 
-    public UserController(ListAccountsQuery listAccounts, ChangeAccountStatusUseCase changeStatus,
-                          CreateAccountUseCase createAccount) {
+    public UserController(
+            ListAccountsQuery listAccounts,
+            ChangeAccountStatusUseCase changeStatus,
+            CreateAccountUseCase createAccount) {
         this.listAccounts = listAccounts;
         this.changeStatus = changeStatus;
         this.createAccount = createAccount;
@@ -48,10 +54,22 @@ public class UserController {
      * {@code Location}. The role is checked here, so an unknown one is a clear {@code 400}.
      */
     @PostMapping
+    @Operation(summary = "Create an account with its role, store and initial password")
+    @ApiResponse(responseCode = "201", description = "Account created; Location has its address")
+    @ApiResponse(
+            responseCode = "400",
+            description = "Invalid account (unknown role, missing store) or a password against the policy")
+    @ApiResponse(responseCode = "403", description = "Not an admin")
+    @ApiResponse(responseCode = "404", description = "The store does not exist")
+    @ApiResponse(responseCode = "409", description = "The email is already used by another account")
+    @ApiResponse(responseCode = "503", description = "Keycloak is not available; try again in a few seconds")
     public ResponseEntity<UserResponse> create(@RequestBody NewAccountRequest request) {
         UserAccount account = createAccount.createAccount(new NewAccount(
                 request.email(), request.name(), roleOf(request.role()), request.storeId(), request.password()));
-        URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(account.id()).toUri();
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}")
+                .buildAndExpand(account.id())
+                .toUri();
         return ResponseEntity.created(location).body(UserResponse.from(account));
     }
 
@@ -59,12 +77,15 @@ public class UserController {
         try {
             return Role.valueOf(name.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException | NullPointerException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Unknown role: " + name + "; one of " + Arrays.toString(Role.values()));
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Unknown role: " + name + "; one of " + Arrays.toString(Role.values()));
         }
     }
 
     @GetMapping
+    @Operation(summary = "List every account")
+    @ApiResponse(responseCode = "200", description = "The accounts")
+    @ApiResponse(responseCode = "403", description = "Not an admin")
     public List<UserResponse> list() {
         return listAccounts.listAccounts().stream().map(UserResponse::from).toList();
     }
@@ -74,16 +95,23 @@ public class UserController {
      * and its history stay; only logging in and using the API stop.
      */
     @PatchMapping("/{id}")
-    public UserResponse changeStatus(@PathVariable long id, @RequestBody StatusChange change,
-                                     @AuthenticationPrincipal Jwt admin) {
+    @Operation(summary = "Deactivate an account or activate it again")
+    @ApiResponse(responseCode = "200", description = "The account with its new status")
+    @ApiResponse(responseCode = "400", description = "The body has no active field")
+    @ApiResponse(responseCode = "403", description = "Not an admin")
+    @ApiResponse(responseCode = "404", description = "The account does not exist")
+    @ApiResponse(
+            responseCode = "422",
+            description = "The admin's own account, or the last active admin, cannot be deactivated")
+    public UserResponse changeStatus(
+            @PathVariable long id, @RequestBody StatusChange change, @AuthenticationPrincipal Jwt admin) {
         if (change.active() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Send {\"active\": true} or {\"active\": false}");
         }
         return UserResponse.from(changeStatus.setActive(id, change.active(), TokenClaims.email(admin)));
     }
 
-    public record StatusChange(Boolean active) {
-    }
+    public record StatusChange(Boolean active) {}
 
     /** The body of {@code POST /api/v1/users}; {@code storeId} only for couriers and technicians. */
     public record NewAccountRequest(String email, String name, String role, Long storeId, String password) {
@@ -98,8 +126,8 @@ public class UserController {
     /** An account as the API shows it; never with a password, which only the identity provider keeps. */
     public record UserResponse(Long id, String email, String name, Role role, Long storeId, boolean active) {
         static UserResponse from(UserAccount account) {
-            return new UserResponse(account.id(), account.email(), account.name(), account.role(), account.storeId(),
-                    account.active());
+            return new UserResponse(
+                    account.id(), account.email(), account.name(), account.role(), account.storeId(), account.active());
         }
     }
 }
