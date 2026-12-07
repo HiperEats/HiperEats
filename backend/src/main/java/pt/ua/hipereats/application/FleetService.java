@@ -22,8 +22,7 @@ import pt.ua.hipereats.domain.fleet.StoreSummary;
 /** Fleet management use cases. */
 @Service
 public class FleetService
-        implements StoreQuery, RegisterScooterUseCase, ChangeScooterStateUseCase, RetireScooterUseCase,
-        ScooterQuery {
+        implements StoreQuery, RegisterScooterUseCase, ChangeScooterStateUseCase, RetireScooterUseCase, ScooterQuery {
 
     private final StoreRepository stores;
     private final ScooterRepository scooters;
@@ -40,8 +39,8 @@ public class FleetService
     @Override
     @Transactional
     public Scooter register(RegisterScooterCommand command) {
-        Store store = stores.findAndLock(command.storeId())
-                .orElseThrow(() -> new StoreNotFoundException(command.storeId()));
+        Store store =
+                stores.findAndLock(command.storeId()).orElseThrow(() -> new StoreNotFoundException(command.storeId()));
         Scooter scooter = store.registerScooter(command.code(), command.type());
         scooters.add(scooter);
         return scooter;
@@ -76,8 +75,7 @@ public class FleetService
      * booking, for example) cannot start from the state this one read.
      */
     private Scooter changeState(String code, UnaryOperator<Scooter> change) {
-        Scooter scooter = scooters.findAndLock(code)
-                .orElseThrow(() -> new ScooterNotFoundException(code));
+        Scooter scooter = scooters.findAndLock(code).orElseThrow(() -> new ScooterNotFoundException(code));
         Scooter changed = change.apply(scooter);
         scooters.update(changed, scooter.state());
         return changed;

@@ -36,9 +36,9 @@ class FleetPersistenceAdapter implements StoreRepository, ScooterRepository {
      */
     @Override
     public Optional<Store> findAndLock(long storeId) {
-        return stores.findByIdForUpdate(storeId).map(store -> new Store(
-                store.getId(), store.getFleetCapacity(),
-                Math.toIntExact(scooters.countByStoreId(storeId))));
+        return stores.findByIdForUpdate(storeId)
+                .map(store -> new Store(
+                        store.getId(), store.getFleetCapacity(), Math.toIntExact(scooters.countByStoreId(storeId))));
     }
 
     @Override
@@ -94,8 +94,8 @@ class FleetPersistenceAdapter implements StoreRepository, ScooterRepository {
     public void update(Scooter scooter, ScooterState from) {
         int changed = scooters.updateState(scooter.code(), from, scooter.state());
         if (changed != 1) {
-            throw new OptimisticLockingFailureException("Scooter " + scooter.code()
-                    + " is no longer " + from + "; its state was not changed");
+            throw new OptimisticLockingFailureException(
+                    "Scooter " + scooter.code() + " is no longer " + from + "; its state was not changed");
         }
     }
 }

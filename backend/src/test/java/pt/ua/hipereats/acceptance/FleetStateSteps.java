@@ -36,7 +36,8 @@ public class FleetStateSteps {
 
     @When("the user opens the fleet state")
     public void theUserOpensTheFleetState() {
-        response = client.get().uri("/api/v1/stores/fleet-state")
+        response = client.get()
+                .uri("/api/v1/stores/fleet-state")
                 .header("Authorization", "Bearer " + accounts.accessToken())
                 .exchange();
     }
@@ -52,8 +53,9 @@ public class FleetStateSteps {
 
     private Map<String, Object> stateOf(String store) {
         if (stores == null) {
-            stores = response.expectStatus().isOk()
-                    .returnResult(new ParameterizedTypeReference<List<Map<String, Object>>>() { })
+            stores = response.expectStatus()
+                    .isOk()
+                    .returnResult(new ParameterizedTypeReference<List<Map<String, Object>>>() {})
                     .getResponseBody();
         }
         long id = fleet.store(store);
@@ -64,23 +66,24 @@ public class FleetStateSteps {
     }
 
     @SuppressWarnings("unchecked")
-    @Then("store {string} has {int} available, {int} in use, {int} maintenance, {int} reserved and {int} inactive scooters")
-    public void storeHasScootersByState(String store, int available, int inUse, int maintenance,
-                                        int reserved, int inactive) {
+    @Then(
+            "store {string} has {int} available, {int} in use, {int} maintenance, {int} reserved and {int} inactive scooters")
+    public void storeHasScootersByState(
+            String store, int available, int inUse, int maintenance, int reserved, int inactive) {
         Map<String, Object> byState = (Map<String, Object>) stateOf(store).get("scootersByState");
-        assertThat(byState).containsOnly(
-                Map.entry("AVAILABLE", available),
-                Map.entry("IN_USE", inUse),
-                Map.entry("MAINTENANCE", maintenance),
-                Map.entry("RESERVED", reserved),
-                Map.entry("INACTIVE", inactive));
+        assertThat(byState)
+                .containsOnly(
+                        Map.entry("AVAILABLE", available),
+                        Map.entry("IN_USE", inUse),
+                        Map.entry("MAINTENANCE", maintenance),
+                        Map.entry("RESERVED", reserved),
+                        Map.entry("INACTIVE", inactive));
     }
 
     @SuppressWarnings("unchecked")
     private List<Object> codesIn(String store, String list) {
-        return ((List<Map<String, Object>>) stateOf(store).get(list)).stream()
-                .map(scooter -> scooter.get("code"))
-                .toList();
+        return ((List<Map<String, Object>>) stateOf(store).get(list))
+                .stream().map(scooter -> scooter.get("code")).toList();
     }
 
     @Then("the scooters in maintenance of store {string} are {string}")

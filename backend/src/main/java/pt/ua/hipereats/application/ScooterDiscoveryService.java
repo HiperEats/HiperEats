@@ -27,9 +27,12 @@ public class ScooterDiscoveryService implements AvailableScootersQuery {
     private final RangeRule rangeRule;
     private final ScooterTypeRule typeRule;
 
-    public ScooterDiscoveryService(ScooterRepository scooters, TelemetryRepository telemetry,
-                                   UserAccountRepository accounts, RangeRule rangeRule,
-                                   ScooterTypeRule typeRule) {
+    public ScooterDiscoveryService(
+            ScooterRepository scooters,
+            TelemetryRepository telemetry,
+            UserAccountRepository accounts,
+            RangeRule rangeRule,
+            ScooterTypeRule typeRule) {
         this.scooters = scooters;
         this.telemetry = telemetry;
         this.accounts = accounts;
@@ -47,15 +50,15 @@ public class ScooterDiscoveryService implements AvailableScootersQuery {
         return scooters.findByStoreAndState(courierStore.get(), ScooterState.AVAILABLE).stream()
                 .filter(scooter -> typeRule.serves(scooter.type(), deliveryDistanceKm))
                 .flatMap(scooter -> withBattery(scooter).stream())
-                .filter(scooter -> rangeRule.covers(scooter.type(), scooter.batteryPercent(),
-                        deliveryDistanceKm))
+                .filter(scooter -> rangeRule.covers(scooter.type(), scooter.batteryPercent(), deliveryDistanceKm))
                 .sorted(Comparator.comparing(AvailableScooter::code))
                 .toList();
     }
 
     /** The scooter with its latest reported battery, or empty if it has not reported yet. */
     private Optional<AvailableScooter> withBattery(Scooter scooter) {
-        return telemetry.findLatest(scooter.code()).map(reading ->
-                new AvailableScooter(scooter.code(), scooter.type(), reading.batteryPercent()));
+        return telemetry
+                .findLatest(scooter.code())
+                .map(reading -> new AvailableScooter(scooter.code(), scooter.type(), reading.batteryPercent()));
     }
 }

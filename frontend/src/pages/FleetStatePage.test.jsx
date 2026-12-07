@@ -74,23 +74,32 @@ describe('FleetStatePage (HE-61)', () => {
     await screen.findByRole('region', { name: 'Aveiro' })
 
     const list = within(storeSection('Aveiro')).getByRole('list', { name: 'In maintenance' })
-    expect(within(list).getAllByRole('listitem').map((item) => within(item).getByTestId('scooter-code').textContent))
-      .toEqual(['AV-04', 'AV-05'])
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => within(item).getByTestId('scooter-code').textContent),
+    ).toEqual(['AV-04', 'AV-05'])
   })
 
   it('shows the battery of the scooters in maintenance, or a dash when it has not reported yet', async () => {
     await openPage(json(200, [AVEIRO]))
     await screen.findByRole('region', { name: 'Aveiro' })
 
-    const [noReading, withReading] = within(within(storeSection('Aveiro')).getByRole('list', { name: 'In maintenance' }))
-      .getAllByRole('listitem')
+    const [noReading, withReading] = within(
+      within(storeSection('Aveiro')).getByRole('list', { name: 'In maintenance' }),
+    ).getAllByRole('listitem')
     expect(within(noReading).getByTestId('battery')).toHaveTextContent('—')
     expect(within(withReading).getByTestId('battery')).toHaveTextContent('40%')
   })
 
   it('shows how many scooters each store has in all', async () => {
-    await openPage(json(200, [AVEIRO, ILHAVO, { ...ILHAVO, storeId: 3, storeName: 'Porto',
-      scootersByState: { ...ILHAVO.scootersByState, AVAILABLE: 1 } }]))
+    await openPage(
+      json(200, [
+        AVEIRO,
+        ILHAVO,
+        { ...ILHAVO, storeId: 3, storeName: 'Porto', scootersByState: { ...ILHAVO.scootersByState, AVAILABLE: 1 } },
+      ]),
+    )
     await screen.findByRole('region', { name: 'Aveiro' })
 
     expect(within(storeSection('Aveiro')).getByTestId('store-total')).toHaveTextContent('8 scooters')
@@ -103,7 +112,9 @@ describe('FleetStatePage (HE-61)', () => {
     await screen.findByRole('region', { name: 'Aveiro' })
 
     expect(within(storeSection('Aveiro')).getByTestId('count-RESERVED').parentElement).toHaveClass('fleet-count-zero')
-    expect(within(storeSection('Aveiro')).getByTestId('count-AVAILABLE').parentElement).not.toHaveClass('fleet-count-zero')
+    expect(within(storeSection('Aveiro')).getByTestId('count-AVAILABLE').parentElement).not.toHaveClass(
+      'fleet-count-zero',
+    )
   })
 
   it('lists the scooters with low battery with their battery level, in the order of the API (BR8)', async () => {
@@ -147,7 +158,8 @@ describe('FleetStatePage (HE-61)', () => {
     expect(loadSession()).toBeNull()
   })
 
-  it.each(['COURIER', 'CHAIN_MANAGER', 'ADMIN'])('when %s opens it, shows the forbidden page and does not call the API',
+  it.each(['COURIER', 'CHAIN_MANAGER', 'ADMIN'])(
+    'when %s opens it, shows the forbidden page and does not call the API',
     (role) => {
       stubApi()
       loggedInAs(role)
@@ -155,5 +167,6 @@ describe('FleetStatePage (HE-61)', () => {
 
       expect(screen.getByRole('heading', { name: 'Forbidden' })).toBeInTheDocument()
       expect(fetch).not.toHaveBeenCalledWith(FLEET_STATE, expect.anything())
-    })
+    },
+  )
 })

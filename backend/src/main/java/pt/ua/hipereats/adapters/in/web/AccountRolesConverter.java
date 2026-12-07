@@ -42,8 +42,8 @@ public class AccountRolesConverter {
         } catch (DataAccessException e) {
             throw new AccountCheckUnavailableException(e);
         }
-        List<GrantedAuthority> authorities = role
-                .<GrantedAuthority>map(r -> new SimpleGrantedAuthority("ROLE_" + r.name()))
+        List<GrantedAuthority> authorities = role.<GrantedAuthority>map(
+                        r -> new SimpleGrantedAuthority("ROLE_" + r.name()))
                 .map(List::of)
                 .orElse(List.of());
         return new JwtAuthenticationToken(token, authorities, email);

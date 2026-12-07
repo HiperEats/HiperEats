@@ -94,8 +94,9 @@ class ScooterDiscoveryServiceTest {
         private final Map<String, UserAccount> accounts = new HashMap<>();
 
         void courier(String email, Long storeId) {
-            accounts.put(email, new UserAccount((long) accounts.size() + 1, email, "Courier", Role.COURIER,
-                    storeId, true, null));
+            accounts.put(
+                    email,
+                    new UserAccount((long) accounts.size() + 1, email, "Courier", Role.COURIER, storeId, true, null));
         }
 
         @Override
@@ -132,8 +133,11 @@ class ScooterDiscoveryServiceTest {
     private final InMemoryScooters scooters = new InMemoryScooters();
     private final InMemoryTelemetry telemetry = new InMemoryTelemetry();
     private final InMemoryAccounts accounts = new InMemoryAccounts();
-    private final ScooterDiscoveryService service = new ScooterDiscoveryService(scooters, telemetry,
-            accounts, new RangeRule(new BigDecimal("25"), new BigDecimal("50"), new BigDecimal("1.2")),
+    private final ScooterDiscoveryService service = new ScooterDiscoveryService(
+            scooters,
+            telemetry,
+            accounts,
+            new RangeRule(new BigDecimal("25"), new BigDecimal("50"), new BigDecimal("1.2")),
             new ScooterTypeRule(new BigDecimal("2")));
 
     {
@@ -142,12 +146,10 @@ class ScooterDiscoveryServiceTest {
         accounts.courier(NO_STORE, null);
     }
 
-    private void scooter(String code, ScooterType type, ScooterState state, long storeId,
-                         int batteryPercent) {
+    private void scooter(String code, ScooterType type, ScooterState state, long storeId, int batteryPercent) {
         scooters.add(new Scooter(code, type, state, storeId));
-        telemetry.saveLatest(new TelemetryReading(code,
-                OffsetDateTime.parse("2026-11-27T19:40:00.000Z"), batteryPercent,
-                40.6405, -8.6538, true, null));
+        telemetry.saveLatest(new TelemetryReading(
+                code, OffsetDateTime.parse("2026-11-27T19:40:00.000Z"), batteryPercent, 40.6405, -8.6538, true, null));
     }
 
     private List<String> codesAvailableTo(String courier, BigDecimal deliveryDistanceKm) {

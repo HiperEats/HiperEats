@@ -17,12 +17,12 @@ final class TokenClaims {
     static final String EMAIL = "email";
     /** Whether Keycloak verified the email; the backend accepts only tokens where it is true. */
     static final String EMAIL_VERIFIED = "email_verified";
+
     static final String USERNAME = "preferred_username";
     /** The client the token was issued to ("authorized party"). */
     static final String AUTHORIZED_PARTY = "azp";
 
-    private TokenClaims() {
-    }
+    private TokenClaims() {}
 
     /**
      * The email of the token, normalized as the accounts store it; the username when the token has

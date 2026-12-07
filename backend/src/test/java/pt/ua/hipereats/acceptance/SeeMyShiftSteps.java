@@ -53,7 +53,9 @@ public class SeeMyShiftSteps {
     }
 
     private void shift(LocalDate day, LocalTime from, LocalTime to) {
-        data.addShift(loggedInAccount(), day.atTime(from).atZone(LISBON).toInstant(),
+        data.addShift(
+                loggedInAccount(),
+                day.atTime(from).atZone(LISBON).toInstant(),
                 day.atTime(to).atZone(LISBON).toInstant());
     }
 
@@ -70,14 +72,18 @@ public class SeeMyShiftSteps {
     @When("the courier asks for their shift")
     @When("the user asks for their shift")
     public void asksForTheirShift() {
-        response = client.get().uri("/api/v1/couriers/me/shift")
+        response = client.get()
+                .uri("/api/v1/couriers/me/shift")
                 .header("Authorization", "Bearer " + accounts.accessToken())
                 .exchange();
     }
 
     private ShiftsBody shifts() {
         if (shifts == null) {
-            shifts = response.expectStatus().isOk().returnResult(ShiftsBody.class).getResponseBody();
+            shifts = response.expectStatus()
+                    .isOk()
+                    .returnResult(ShiftsBody.class)
+                    .getResponseBody();
         }
         return shifts;
     }
@@ -117,8 +123,8 @@ public class SeeMyShiftSteps {
     }
 
     /** The words of the feature for each status of a shift. */
-    private static final Map<String, String> STATUS = Map.of(
-            "over", "PAST", "in progress", "CURRENT", "still to come", "UPCOMING");
+    private static final Map<String, String> STATUS =
+            Map.of("over", "PAST", "in progress", "CURRENT", "still to come", "UPCOMING");
 
     @ParameterType("over|in progress|still to come")
     public String shiftStatus(String words) {
@@ -128,7 +134,8 @@ public class SeeMyShiftSteps {
     @Then("the shift from {time} to {time} is {shiftStatus}")
     public void theShiftIs(LocalTime from, LocalTime to, String status) {
         assertThat(shifts().shifts())
-                .filteredOn(shift -> inLisbon(shift.startsAt()).equals(from) && inLisbon(shift.endsAt()).equals(to))
+                .filteredOn(shift -> inLisbon(shift.startsAt()).equals(from)
+                        && inLisbon(shift.endsAt()).equals(to))
                 .singleElement()
                 .extracting(ShiftBody::status)
                 .isEqualTo(status);
@@ -140,9 +147,7 @@ public class SeeMyShiftSteps {
     }
 
     /** The answer of GET /api/v1/couriers/me/shift. */
-    record ShiftsBody(LocalDate date, boolean onShift, List<ShiftBody> shifts) {
-    }
+    record ShiftsBody(LocalDate date, boolean onShift, List<ShiftBody> shifts) {}
 
-    record ShiftBody(OffsetDateTime startsAt, OffsetDateTime endsAt, String status) {
-    }
+    record ShiftBody(OffsetDateTime startsAt, OffsetDateTime endsAt, String status) {}
 }

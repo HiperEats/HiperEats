@@ -37,17 +37,30 @@ public class SimulatorConfiguration {
         // One seeded generator: the same seed gives the same fleet and the same trips.
         Random random = new Random(properties.seed());
         List<Store> stores = properties.stores().stream()
-                .map(s -> new Store(s.code(), s.name(), new GeoPoint(s.latitude(), s.longitude()),
-                        s.standardScooters(), s.longRangeScooters()))
+                .map(s -> new Store(
+                        s.code(),
+                        s.name(),
+                        new GeoPoint(s.latitude(), s.longitude()),
+                        s.standardScooters(),
+                        s.longRangeScooters()))
                 .toList();
-        FleetFactory factory = new FleetFactory(random, properties.standardBatteryUsePerKm(),
-                properties.longRangeBatteryUsePerKm(), properties.initialBatteryMin(), properties.initialBatteryMax());
+        FleetFactory factory = new FleetFactory(
+                random,
+                properties.standardBatteryUsePerKm(),
+                properties.longRangeBatteryUsePerKm(),
+                properties.initialBatteryMin(),
+                properties.initialBatteryMax());
         SimulatorProperties.Delivery delivery = properties.delivery();
-        TripPlanner planner = new TripPlanner(random, delivery.nearShare(), delivery.middleShare(),
-                properties.faultProbability(), delivery.standardMaxKm(), delivery.longRangeMaxKm(),
+        TripPlanner planner = new TripPlanner(
+                random,
+                delivery.nearShare(),
+                delivery.middleShare(),
+                properties.faultProbability(),
+                delivery.standardMaxKm(),
+                delivery.longRangeMaxKm(),
                 delivery.rangeMargin());
-        return new FleetSimulator(factory.create(stores), planner, gateway, clock,
-                properties.telemetryInterval(), properties.speedKmh());
+        return new FleetSimulator(
+                factory.create(stores), planner, gateway, clock, properties.telemetryInterval(), properties.speedKmh());
     }
 
     /** Connects to the broker once everything is created; commands go to the simulator. */

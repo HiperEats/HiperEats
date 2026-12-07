@@ -64,8 +64,10 @@ class StoreControllerTest {
     void whenAnAdminOrOperatorAsksForTheStores_thenEachOneIsListedWithItsIdAndName(String role) {
         given(stores.listStores()).willReturn(List.of(new StoreSummary(1L, "Aveiro"), new StoreSummary(2L, "Ílhavo")));
 
-        assertThat(mvc.get().uri("/api/v1/stores").with(userWith(role)).exchange()).hasStatusOk()
-                .bodyJson().isStrictlyEqualTo("""
+        assertThat(mvc.get().uri("/api/v1/stores").with(userWith(role)).exchange())
+                .hasStatusOk()
+                .bodyJson()
+                .isStrictlyEqualTo("""
                         [{"id": 1, "name": "Aveiro"}, {"id": 2, "name": "Ílhavo"}]
                         """);
     }
@@ -74,7 +76,8 @@ class StoreControllerTest {
     @ValueSource(strings = {"COURIER", "TECHNICIAN", "CHAIN_MANAGER"})
     @Requirement("HE-35")
     void whenAnotherRoleAsksForTheStores_thenItIsForbidden(String role) {
-        assertThat(mvc.get().uri("/api/v1/stores").with(userWith(role)).exchange()).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(mvc.get().uri("/api/v1/stores").with(userWith(role)).exchange())
+                .hasStatus(HttpStatus.FORBIDDEN);
         then(stores).shouldHaveNoInteractions();
     }
 
@@ -93,14 +96,28 @@ class StoreControllerTest {
     @ValueSource(strings = {"OPERATOR", "TECHNICIAN"})
     @Requirement("HE-61")
     void whenAnOperatorOrTechnicianAsksForTheFleetState_thenEachStoreIsShownWithItsCountsAndLists(String role) {
-        given(fleetState.fleetState()).willReturn(List.of(new StoreFleetState(1L, "Aveiro",
-                Map.of(ScooterState.INACTIVE, 0, ScooterState.AVAILABLE, 2, ScooterState.RESERVED, 0,
-                        ScooterState.IN_USE, 1, ScooterState.MAINTENANCE, 1),
-                List.of(new FleetScooter("AV-04", ScooterType.STANDARD, ScooterState.MAINTENANCE, null)),
-                List.of(new FleetScooter("AV-02", ScooterType.LONG_RANGE, ScooterState.AVAILABLE, 12)))));
+        given(fleetState.fleetState())
+                .willReturn(List.of(new StoreFleetState(
+                        1L,
+                        "Aveiro",
+                        Map.of(
+                                ScooterState.INACTIVE,
+                                0,
+                                ScooterState.AVAILABLE,
+                                2,
+                                ScooterState.RESERVED,
+                                0,
+                                ScooterState.IN_USE,
+                                1,
+                                ScooterState.MAINTENANCE,
+                                1),
+                        List.of(new FleetScooter("AV-04", ScooterType.STANDARD, ScooterState.MAINTENANCE, null)),
+                        List.of(new FleetScooter("AV-02", ScooterType.LONG_RANGE, ScooterState.AVAILABLE, 12)))));
 
-        assertThat(mvc.get().uri(FLEET_STATE).with(userWith(role)).exchange()).hasStatusOk()
-                .bodyJson().isStrictlyEqualTo("""
+        assertThat(mvc.get().uri(FLEET_STATE).with(userWith(role)).exchange())
+                .hasStatusOk()
+                .bodyJson()
+                .isStrictlyEqualTo("""
                         [{
                           "storeId": 1,
                           "storeName": "Aveiro",

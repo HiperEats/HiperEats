@@ -35,8 +35,10 @@ public class UserController {
     private final ChangeAccountStatusUseCase changeStatus;
     private final CreateAccountUseCase createAccount;
 
-    public UserController(ListAccountsQuery listAccounts, ChangeAccountStatusUseCase changeStatus,
-                          CreateAccountUseCase createAccount) {
+    public UserController(
+            ListAccountsQuery listAccounts,
+            ChangeAccountStatusUseCase changeStatus,
+            CreateAccountUseCase createAccount) {
         this.listAccounts = listAccounts;
         this.changeStatus = changeStatus;
         this.createAccount = createAccount;
@@ -51,7 +53,10 @@ public class UserController {
     public ResponseEntity<UserResponse> create(@RequestBody NewAccountRequest request) {
         UserAccount account = createAccount.createAccount(new NewAccount(
                 request.email(), request.name(), roleOf(request.role()), request.storeId(), request.password()));
-        URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(account.id()).toUri();
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}")
+                .buildAndExpand(account.id())
+                .toUri();
         return ResponseEntity.created(location).body(UserResponse.from(account));
     }
 
@@ -59,8 +64,8 @@ public class UserController {
         try {
             return Role.valueOf(name.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException | NullPointerException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Unknown role: " + name + "; one of " + Arrays.toString(Role.values()));
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Unknown role: " + name + "; one of " + Arrays.toString(Role.values()));
         }
     }
 
@@ -74,16 +79,15 @@ public class UserController {
      * and its history stay; only logging in and using the API stop.
      */
     @PatchMapping("/{id}")
-    public UserResponse changeStatus(@PathVariable long id, @RequestBody StatusChange change,
-                                     @AuthenticationPrincipal Jwt admin) {
+    public UserResponse changeStatus(
+            @PathVariable long id, @RequestBody StatusChange change, @AuthenticationPrincipal Jwt admin) {
         if (change.active() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Send {\"active\": true} or {\"active\": false}");
         }
         return UserResponse.from(changeStatus.setActive(id, change.active(), TokenClaims.email(admin)));
     }
 
-    public record StatusChange(Boolean active) {
-    }
+    public record StatusChange(Boolean active) {}
 
     /** The body of {@code POST /api/v1/users}; {@code storeId} only for couriers and technicians. */
     public record NewAccountRequest(String email, String name, String role, Long storeId, String password) {
@@ -98,8 +102,8 @@ public class UserController {
     /** An account as the API shows it; never with a password, which only the identity provider keeps. */
     public record UserResponse(Long id, String email, String name, Role role, Long storeId, boolean active) {
         static UserResponse from(UserAccount account) {
-            return new UserResponse(account.id(), account.email(), account.name(), account.role(), account.storeId(),
-                    account.active());
+            return new UserResponse(
+                    account.id(), account.email(), account.name(), account.role(), account.storeId(), account.active());
         }
     }
 }

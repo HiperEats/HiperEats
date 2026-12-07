@@ -110,7 +110,7 @@ pt.ua.hipereats/
 
 ## 8. Frontend
 
-- React with Vite (JavaScript, JSX). Lint with oxlint (`.oxlintrc.json`); unit tests with Vitest and React Testing Library, next to the component (`App.test.jsx`).
+- React with Vite (JavaScript, JSX). Format with Prettier (`.prettierrc.json`) and lint with oxlint (`.oxlintrc.json`); unit tests with Vitest and React Testing Library, next to the component (`App.test.jsx`).
 - In development, Vite forwards `/api` to the backend on `localhost:8080`; in Docker, nginx does the same. Always call the API with relative paths (`/api/v1/...`).
 - One web UI with views per role; the backend is the source of truth for permissions.
 - Use semantic HTML and labelled form fields (accessibility checks are a valued practice). Add `data-testid` attributes where Playwright needs stable selectors.
@@ -140,17 +140,20 @@ Backend (in `backend/`, Java 21):
 - `./mvnw test`: unit tests (`*Test`, Surefire)
 - `./mvnw clean verify`: unit and integration tests (`*IT`, Failsafe), packaging and the JaCoCo coverage report of all the tests (`target/site/jacoco/`)
 - `./mvnw spring-boot:run`: run on `localhost:8080`
+- `./mvnw spotless:apply`: format the Java code (Palantir Java Format); CI runs `./mvnw spotless:check`
 
 Simulator (in `simulator/`, Java 21):
 
 - `./mvnw test`: unit tests (`*Test`, Surefire)
 - `./mvnw clean verify`: unit and integration tests (`*IT`, Failsafe, needs Docker), packaging and the JaCoCo coverage report of all the tests (`target/site/jacoco/`)
+- `./mvnw spotless:apply`: format the Java code; CI runs `./mvnw spotless:check`
 
 Frontend (in `frontend/`, Node 22):
 
 - `npm ci`: install dependencies
 - `npm test`: unit tests (Vitest)
 - `npm run coverage`: unit tests with coverage (`coverage/lcov.info`, read by SonarCloud; CI runs this instead of `npm test`)
+- `npm run format`: format the code (Prettier); CI runs `npm run format:check`
 - `npm run lint`: lint (oxlint)
 - `npm run dev`: development server on `localhost:5173`
 - `npm run build`: production build into `dist/`
@@ -163,4 +166,4 @@ Whole stack (repository root):
 
 Backend alone with `./mvnw spring-boot:run` needs a database and Keycloak: start them with `docker compose up -d db keycloak` and pass the values of `.env` as `DB_URL`, `DB_USER`, `DB_PASSWORD` and `KEYCLOAK_CLIENT_SECRET` (the command is in `CONTRIBUTING.md`). The password is stored in the `db-data` volume the first time the database starts: after changing `POSTGRES_PASSWORD` (or `POSTGRES_USER`, `POSTGRES_DB`), run `docker compose down -v`, which erases the local data. Integration tests (`./mvnw verify`) need Docker running, because Testcontainers starts PostgreSQL and Keycloak.
 
-Run the tests of every part you changed before opening a pull request.
+Format the code and run the tests of every part you changed before opening a pull request. CI fails on code that is not formatted.

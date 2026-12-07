@@ -34,8 +34,11 @@ public class FleetStateService implements FleetStateQuery {
     private final TelemetryRepository telemetry;
     private final LowBatteryRule lowBatteryRule;
 
-    public FleetStateService(StoreRepository stores, ScooterRepository scooters, TelemetryRepository telemetry,
-                             LowBatteryRule lowBatteryRule) {
+    public FleetStateService(
+            StoreRepository stores,
+            ScooterRepository scooters,
+            TelemetryRepository telemetry,
+            LowBatteryRule lowBatteryRule) {
         this.stores = stores;
         this.scooters = scooters;
         this.telemetry = telemetry;
@@ -53,14 +56,17 @@ public class FleetStateService implements FleetStateQuery {
                 .filter(scooter -> scooter.state() != ScooterState.RETIRED)
                 .map(this::withBattery)
                 .toList();
-        return new StoreFleetState(store.id(), store.name(), countByState(fleet),
+        return new StoreFleetState(
+                store.id(),
+                store.name(),
+                countByState(fleet),
                 fleet.stream()
                         .filter(scooter -> scooter.state() == ScooterState.MAINTENANCE)
                         .sorted(Comparator.comparing(FleetScooter::code))
                         .toList(),
                 fleet.stream()
-                        .filter(scooter -> scooter.batteryPercent() != null
-                                && lowBatteryRule.isLow(scooter.batteryPercent()))
+                        .filter(scooter ->
+                                scooter.batteryPercent() != null && lowBatteryRule.isLow(scooter.batteryPercent()))
                         .sorted(EMPTIEST_FIRST)
                         .toList());
     }
@@ -77,7 +83,10 @@ public class FleetStateService implements FleetStateQuery {
     }
 
     private FleetScooter withBattery(Scooter scooter) {
-        Integer battery = telemetry.findLatest(scooter.code()).map(TelemetryReading::batteryPercent).orElse(null);
+        Integer battery = telemetry
+                .findLatest(scooter.code())
+                .map(TelemetryReading::batteryPercent)
+                .orElse(null);
         return new FleetScooter(scooter.code(), scooter.type(), scooter.state(), battery);
     }
 }

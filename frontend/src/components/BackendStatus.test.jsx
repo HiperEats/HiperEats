@@ -8,10 +8,13 @@ describe('BackendStatus', () => {
   })
 
   it('shows that the backend is up when the status endpoint answers UP', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({ service: 'hipereats-backend', status: 'UP' }),
-    }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ service: 'hipereats-backend', status: 'UP' }),
+      }),
+    )
 
     render(<BackendStatus />)
 
@@ -28,10 +31,13 @@ describe('BackendStatus', () => {
   })
 
   it('shows that the backend is unreachable when it answers a status other than UP', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({ service: 'hipereats-backend', status: 'DOWN' }),
-    }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ service: 'hipereats-backend', status: 'DOWN' }),
+      }),
+    )
 
     render(<BackendStatus />)
 

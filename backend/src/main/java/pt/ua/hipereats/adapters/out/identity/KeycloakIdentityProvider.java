@@ -49,7 +49,9 @@ public class KeycloakIdentityProvider implements IdentityProvider {
     public KeycloakIdentityProvider(KeycloakProperties properties, Clock clock) {
         properties.requireClientSecret();
         this.properties = properties;
-        this.http = RestClient.builder().requestFactory(KeycloakHttp.requestFactory()).build();
+        this.http = RestClient.builder()
+                .requestFactory(KeycloakHttp.requestFactory())
+                .build();
         this.clock = clock;
     }
 
@@ -67,7 +69,8 @@ public class KeycloakIdentityProvider implements IdentityProvider {
             if (isInvalidGrant(e)) {
                 throw new InvalidCredentialsException();
             }
-            throw new IdentityProviderUnavailableException("Keycloak refused the log-in request: " + e.getStatusCode(), e);
+            throw new IdentityProviderUnavailableException(
+                    "Keycloak refused the log-in request: " + e.getStatusCode(), e);
         } catch (RestClientException e) {
             throw new IdentityProviderUnavailableException("Keycloak could not be reached", e);
         }
@@ -76,13 +79,19 @@ public class KeycloakIdentityProvider implements IdentityProvider {
     @Override
     public void register(String email, String password) {
         Map<String, Object> user = Map.of(
-                "username", email,
-                "email", email,
-                "enabled", true,
-                "emailVerified", true,
-                "credentials", List.of(Map.of("type", "password", "value", password, "temporary", false)));
+                "username",
+                email,
+                "email",
+                email,
+                "enabled",
+                true,
+                "emailVerified",
+                true,
+                "credentials",
+                List.of(Map.of("type", "password", "value", password, "temporary", false)));
         try {
-            http.post().uri(properties.usersUri())
+            http.post()
+                    .uri(properties.usersUri())
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + serviceAccountToken())
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(user)
@@ -93,7 +102,8 @@ public class KeycloakIdentityProvider implements IdentityProvider {
                 throw new EmailAlreadyUsedException(email);
             }
             String reason = errorOf(e);
-            if (e.getStatusCode() == HttpStatus.BAD_REQUEST && reason.toLowerCase(Locale.ROOT).contains("password")) {
+            if (e.getStatusCode() == HttpStatus.BAD_REQUEST
+                    && reason.toLowerCase(Locale.ROOT).contains("password")) {
                 throw new PasswordRejectedException(reason);
             }
             if (e.getStatusCode() == HttpStatus.BAD_REQUEST) {
@@ -117,9 +127,10 @@ public class KeycloakIdentityProvider implements IdentityProvider {
                     .uri(properties.usersUri() + "?exact=true&email={email}", email)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                     .retrieve()
-                    .body(new ParameterizedTypeReference<>() { });
+                    .body(new ParameterizedTypeReference<>() {});
             for (Map<String, Object> user : users == null ? List.<Map<String, Object>>of() : users) {
-                http.delete().uri(properties.usersUri() + "/{id}", user.get("id"))
+                http.delete()
+                        .uri(properties.usersUri() + "/{id}", user.get("id"))
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .retrieve()
                         .toBodilessEntity();
@@ -137,7 +148,8 @@ public class KeycloakIdentityProvider implements IdentityProvider {
     }
 
     private TokenResponse requestToken(MultiValueMap<String, String> form) {
-        TokenResponse token = http.post().uri(properties.tokenUri())
+        TokenResponse token = http.post()
+                .uri(properties.tokenUri())
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .body(form)
                 .retrieve()
@@ -173,7 +185,8 @@ public class KeycloakIdentityProvider implements IdentityProvider {
             }
             return Stream.of(error.errorMessage(), error.errorDescription(), error.error())
                     .filter(text -> text != null && !text.isBlank())
-                    .findFirst().orElse("");
+                    .findFirst()
+                    .orElse("");
         } catch (RuntimeException unreadable) {
             return "";
         }
@@ -189,17 +202,16 @@ public class KeycloakIdentityProvider implements IdentityProvider {
     }
 
     /** The part of the token endpoint's answer the backend uses. */
-    record TokenResponse(@JsonProperty("access_token") String accessToken,
-                         @JsonProperty("expires_in") long expiresIn) {
-    }
+    record TokenResponse(
+            @JsonProperty("access_token") String accessToken,
+            @JsonProperty("expires_in") long expiresIn) {}
 
     /** An OAuth error answer, such as {@code {"error": "invalid_grant", ...}}. */
-    record OAuthError(String error) {
-    }
+    record OAuthError(String error) {}
 
     /** An error answer of the Admin API, such as {@code {"errorMessage": "...", ...}}. */
-    record AdminError(String errorMessage,
-                      @JsonProperty("error_description") String errorDescription,
-                      String error) {
-    }
+    record AdminError(
+            String errorMessage,
+            @JsonProperty("error_description") String errorDescription,
+            String error) {}
 }

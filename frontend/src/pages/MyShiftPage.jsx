@@ -93,10 +93,16 @@ export default function MyShiftPage({ title }) {
         <h2>{title}</h2>
         {today !== null && <p className="my-shift-date">{longDate(today.date)}</p>}
       </header>
-      {error && <p role="alert" className="error" data-testid="shift-error">{error}</p>}
+      {error && (
+        <p role="alert" className="error" data-testid="shift-error">
+          {error}
+        </p>
+      )}
       {today === null && !error && <p>Loading your shift…</p>}
       {today !== null && today.shifts.length === 0 && (
-        <p className="shift-empty" data-testid="no-shift">You have no shift today.</p>
+        <p className="shift-empty" data-testid="no-shift">
+          You have no shift today.
+        </p>
       )}
       {today !== null && today.shifts.length > 0 && (
         <>

@@ -17,15 +17,25 @@ const STATE_UNKNOWN = 'The current state could not be read. Find the scooter aga
 // Retiring cannot be undone, so it is confirmed first.
 const STATE_ACTIONS = [
   {
-    label: 'Activate', target: 'AVAILABLE', from: ['INACTIVE'], testId: 'scooter-activate',
+    label: 'Activate',
+    target: 'AVAILABLE',
+    from: ['INACTIVE'],
+    testId: 'scooter-activate',
     hint: 'Only an inactive scooter can be activated.',
   },
   {
-    label: 'Deactivate', target: 'INACTIVE', from: ['AVAILABLE', 'MAINTENANCE'], testId: 'scooter-deactivate',
+    label: 'Deactivate',
+    target: 'INACTIVE',
+    from: ['AVAILABLE', 'MAINTENANCE'],
+    testId: 'scooter-deactivate',
     hint: 'Only an available scooter or one in maintenance can be deactivated.',
   },
   {
-    label: 'Retire', target: 'RETIRED', from: ['INACTIVE'], testId: 'scooter-retire', confirm: true,
+    label: 'Retire',
+    target: 'RETIRED',
+    from: ['INACTIVE'],
+    testId: 'scooter-retire',
+    confirm: true,
     hint: 'Only an inactive scooter can be retired.',
   },
 ]
@@ -190,36 +200,60 @@ export default function ScootersPage({ title }) {
       <h2>{title}</h2>
       <form className="inline-form" onSubmit={find} noValidate>
         <label htmlFor="find-code">Scooter code</label>
-        <input id="find-code" required autoComplete="off" value={code} onChange={(event) => setCode(event.target.value)}
-               data-testid="find-code"
-               {...(codeError ? { 'aria-invalid': true, 'aria-describedby': 'find-code-error' } : {})} />
-        <button type="submit" disabled={busy} data-testid="find-submit">Find</button>
-        {codeError && <p id="find-code-error" className="error" data-testid="find-code-error">{codeError}</p>}
+        <input
+          id="find-code"
+          required
+          autoComplete="off"
+          value={code}
+          onChange={(event) => setCode(event.target.value)}
+          data-testid="find-code"
+          {...(codeError ? { 'aria-invalid': true, 'aria-describedby': 'find-code-error' } : {})}
+        />
+        <button type="submit" disabled={busy} data-testid="find-submit">
+          Find
+        </button>
+        {codeError && (
+          <p id="find-code-error" className="error" data-testid="find-code-error">
+            {codeError}
+          </p>
+        )}
       </form>
 
       {message && (
-        <p role="alert" className="error" tabIndex={-1} ref={messageRef} data-testid="scooter-message">{message}</p>
+        <p role="alert" className="error" tabIndex={-1} ref={messageRef} data-testid="scooter-message">
+          {message}
+        </p>
       )}
 
       {scooter && (
         <section aria-label={`Scooter ${scooter.code}`} data-testid="scooter">
           <ScooterDetails scooter={scooter} storeName={storeNames.get(scooter.storeId)} />
           {notice && (
-            <p role="status" className="notice" tabIndex={-1} ref={noticeRef} data-testid="scooter-notice">{notice}</p>
+            <p role="status" className="notice" tabIndex={-1} ref={noticeRef} data-testid="scooter-notice">
+              {notice}
+            </p>
           )}
           {scooter.state !== 'RETIRED' && (
             // A button the current state does not allow is disabled and says why, in a hint below the
             // buttons tied to it with aria-describedby.
             <div className="actions">
               {STATE_ACTIONS.map(({ label, target, from, testId, confirm }) => (
-                <button key={target} type="button" ref={confirm ? retireRef : undefined}
-                        disabled={busy || confirmingRetire || !from.includes(scooter.state)}
-                        aria-describedby={from.includes(scooter.state) ? undefined : `${testId}-hint`}
-                        onClick={() => (confirm ? setConfirmingRetire(true) : changeState(target))}
-                        data-testid={testId}>{label}</button>
+                <button
+                  key={target}
+                  type="button"
+                  ref={confirm ? retireRef : undefined}
+                  disabled={busy || confirmingRetire || !from.includes(scooter.state)}
+                  aria-describedby={from.includes(scooter.state) ? undefined : `${testId}-hint`}
+                  onClick={() => (confirm ? setConfirmingRetire(true) : changeState(target))}
+                  data-testid={testId}
+                >
+                  {label}
+                </button>
               ))}
               {STATE_ACTIONS.filter(({ from }) => !from.includes(scooter.state)).map(({ hint, testId }) => (
-                <p key={testId} id={`${testId}-hint`} className="hint" data-testid={`${testId}-hint`}>{hint}</p>
+                <p key={testId} id={`${testId}-hint`} className="hint" data-testid={`${testId}-hint`}>
+                  {hint}
+                </p>
               ))}
             </div>
           )}
@@ -228,15 +262,29 @@ export default function ScootersPage({ title }) {
             // It is modal: the state buttons are disabled while it is open and the focus stays in it.
             // The focus starts on Cancel, the safe choice; Escape cancels too, and the focus goes
             // back to Retire.
-            <div role="alertdialog" aria-modal="true" aria-labelledby="retire-title" aria-describedby="retire-text"
-                 className="confirmation" data-testid="retire-confirmation" onKeyDown={confirmationKeyDown}>
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="retire-title"
+              aria-describedby="retire-text"
+              className="confirmation"
+              data-testid="retire-confirmation"
+              onKeyDown={confirmationKeyDown}
+            >
               <h3 id="retire-title">Retire scooter {scooter.code}?</h3>
               <p id="retire-text">This cannot be undone: a retired scooter never changes state again.</p>
               <div className="actions">
-                <button type="button" disabled={busy} onClick={() => changeState('RETIRED')}
-                        data-testid="retire-confirm">Yes, retire {scooter.code}</button>
-                <button type="button" autoFocus onClick={cancelRetire}
-                        data-testid="retire-cancel">Cancel</button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => changeState('RETIRED')}
+                  data-testid="retire-confirm"
+                >
+                  Yes, retire {scooter.code}
+                </button>
+                <button type="button" autoFocus onClick={cancelRetire} data-testid="retire-cancel">
+                  Cancel
+                </button>
               </div>
             </div>
           )}

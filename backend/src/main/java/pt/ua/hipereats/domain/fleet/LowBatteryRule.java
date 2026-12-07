@@ -10,8 +10,8 @@ public record LowBatteryRule(int alertLevelPercent) {
 
     public LowBatteryRule {
         if (alertLevelPercent < 0 || alertLevelPercent > 100) {
-            throw new IllegalArgumentException("The low-battery alert level must be between 0 and 100 %: "
-                    + alertLevelPercent);
+            throw new IllegalArgumentException(
+                    "The low-battery alert level must be between 0 and 100 %: " + alertLevelPercent);
         }
     }
 

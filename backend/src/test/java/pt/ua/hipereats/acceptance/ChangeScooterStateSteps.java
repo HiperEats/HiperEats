@@ -23,7 +23,8 @@ public class ChangeScooterStateSteps {
     }
 
     private void changeStateTo(ScooterState state) {
-        change = client.patch().uri("/api/v1/scooters/{code}", scooter.code())
+        change = client.patch()
+                .uri("/api/v1/scooters/{code}", scooter.code())
                 .header("Authorization", scooter.bearer())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("""
@@ -49,7 +50,6 @@ public class ChangeScooterStateSteps {
 
     @Then("the change is refused")
     public void theChangeIsRefused() {
-        change.expectStatus().isEqualTo(409)
-                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON);
+        change.expectStatus().isEqualTo(409).expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON);
     }
 }

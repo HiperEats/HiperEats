@@ -39,8 +39,11 @@ public class ScooterController {
     private final RetireScooterUseCase retireScooter;
     private final AvailableScootersQuery availableScooters;
 
-    public ScooterController(RegisterScooterUseCase registerScooter, ScooterQuery scooterQuery,
-            ChangeScooterStateUseCase changeScooterState, RetireScooterUseCase retireScooter,
+    public ScooterController(
+            RegisterScooterUseCase registerScooter,
+            ScooterQuery scooterQuery,
+            ChangeScooterStateUseCase changeScooterState,
+            RetireScooterUseCase retireScooter,
             AvailableScootersQuery availableScooters) {
         this.registerScooter = registerScooter;
         this.scooterQuery = scooterQuery;
@@ -63,7 +66,8 @@ public class ScooterController {
 
     @GetMapping("/{code}")
     public ScooterResponse find(@PathVariable String code) {
-        return scooterQuery.findByCode(code)
+        return scooterQuery
+                .findByCode(code)
                 .map(ScooterResponse::from)
                 .orElseThrow(() -> new ScooterNotFoundException(code));
     }
@@ -76,14 +80,15 @@ public class ScooterController {
      */
     @PatchMapping("/{code}")
     @PreAuthorize("hasRole('OPERATOR')")
-    public ScooterResponse changeState(@PathVariable String code,
-            @RequestBody ChangeScooterStateRequest request) {
+    public ScooterResponse changeState(@PathVariable String code, @RequestBody ChangeScooterStateRequest request) {
         Scooter scooter = switch (request.state()) {
             case AVAILABLE -> changeScooterState.activate(code);
             case INACTIVE -> changeScooterState.deactivate(code);
             case RETIRED -> retireScooter.retire(code);
-            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "The operator can only set the state to AVAILABLE, INACTIVE or RETIRED");
+            default ->
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "The operator can only set the state to AVAILABLE, INACTIVE or RETIRED");
         };
         return ScooterResponse.from(scooter);
     }
@@ -98,11 +103,10 @@ public class ScooterController {
      */
     @GetMapping(params = "available=true")
     @PreAuthorize("hasRole('COURIER')")
-    public List<AvailableScooterResponse> available(@RequestParam BigDecimal deliveryDistanceKm,
-                                                    Authentication courier) {
+    public List<AvailableScooterResponse> available(
+            @RequestParam BigDecimal deliveryDistanceKm, Authentication courier) {
         if (deliveryDistanceKm.signum() <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "deliveryDistanceKm must be greater than 0");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "deliveryDistanceKm must be greater than 0");
         }
         return availableScooters.availableFor(courier.getName(), deliveryDistanceKm).stream()
                 .map(AvailableScooterResponse::from)

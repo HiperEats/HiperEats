@@ -8,8 +8,7 @@ public final class MqttTopics {
     /** Every scooter's commands; "+" is the MQTT single-level wildcard. */
     public static final String ALL_COMMANDS = PREFIX + "+/commands";
 
-    private MqttTopics() {
-    }
+    private MqttTopics() {}
 
     public static String telemetry(String scooterCode) {
         return PREFIX + scooterCode + "/telemetry";

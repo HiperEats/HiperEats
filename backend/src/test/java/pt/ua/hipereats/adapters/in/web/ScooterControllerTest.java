@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Import;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -33,9 +33,9 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import pt.ua.hipereats.application.port.in.AvailableScooter;
 import pt.ua.hipereats.application.port.in.AvailableScootersQuery;
+import pt.ua.hipereats.application.port.in.ChangeScooterStateUseCase;
 import pt.ua.hipereats.application.port.in.RegisterScooterCommand;
 import pt.ua.hipereats.application.port.in.RegisterScooterUseCase;
-import pt.ua.hipereats.application.port.in.ChangeScooterStateUseCase;
 import pt.ua.hipereats.application.port.in.RetireScooterUseCase;
 import pt.ua.hipereats.application.port.in.ScooterQuery;
 import pt.ua.hipereats.domain.fleet.Scooter;
@@ -83,7 +83,8 @@ class ScooterControllerTest {
     }
 
     private MvcTestResult post(String json, JwtRequestPostProcessor user) {
-        return mvc.post().uri("/api/v1/scooters")
+        return mvc.post()
+                .uri("/api/v1/scooters")
                 .with(user)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json)
@@ -92,28 +93,28 @@ class ScooterControllerTest {
 
     /** Invalid input is answered with a ProblemDetail and never reaches the use case. */
     private void assertBadRequest(MvcTestResult result) {
-        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST)
-                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
         then(registerScooter).should(never()).register(any());
     }
 
     @Test
     @Requirement("HE-29")
     void whenScooterIsRegistered_thenCreatedWithItsLocation() {
-        given(registerScooter.register(any())).willReturn(
-                new Scooter("AV-08", ScooterType.LONG_RANGE, ScooterState.INACTIVE, 1L));
+        given(registerScooter.register(any()))
+                .willReturn(new Scooter("AV-08", ScooterType.LONG_RANGE, ScooterState.INACTIVE, 1L));
 
         MvcTestResult result = post("""
                 {"code": "AV-08", "type": "LONG_RANGE", "storeId": 1}
                 """);
 
-        assertThat(result).hasStatus(HttpStatus.CREATED)
-                .headers().hasValue(HttpHeaders.LOCATION, "/api/v1/scooters/AV-08");
+        assertThat(result)
+                .hasStatus(HttpStatus.CREATED)
+                .headers()
+                .hasValue(HttpHeaders.LOCATION, "/api/v1/scooters/AV-08");
         assertThat(result).bodyJson().isLenientlyEqualTo("""
                 {"code": "AV-08", "type": "LONG_RANGE", "state": "INACTIVE", "storeId": 1}
                 """);
-        then(registerScooter).should()
-                .register(new RegisterScooterCommand("AV-08", ScooterType.LONG_RANGE, 1L));
+        then(registerScooter).should().register(new RegisterScooterCommand("AV-08", ScooterType.LONG_RANGE, 1L));
     }
 
     @Test
@@ -124,7 +125,8 @@ class ScooterControllerTest {
 
         MvcTestResult result = post(REGISTER_AV01);
 
-        assertThat(result).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+        assertThat(result)
+                .hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
                 .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
         assertThat(result).bodyJson().extractingPath("$.rule").isEqualTo("BR13");
     }
@@ -134,17 +136,18 @@ class ScooterControllerTest {
     void whenStoreDoesNotExist_thenNotFound() {
         given(registerScooter.register(any())).willThrow(new StoreNotFoundException(1L));
 
-        assertThat(post(REGISTER_AV01)).hasStatus(HttpStatus.NOT_FOUND)
+        assertThat(post(REGISTER_AV01))
+                .hasStatus(HttpStatus.NOT_FOUND)
                 .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
     @Test
     @Requirement("HE-29")
     void whenCodeIsAlreadyUsed_thenConflict() {
-        given(registerScooter.register(any()))
-                .willThrow(new ScooterCodeAlreadyUsedException("AV-01"));
+        given(registerScooter.register(any())).willThrow(new ScooterCodeAlreadyUsedException("AV-01"));
 
-        assertThat(post(REGISTER_AV01)).hasStatus(HttpStatus.CONFLICT)
+        assertThat(post(REGISTER_AV01))
+                .hasStatus(HttpStatus.CONFLICT)
                 .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
@@ -181,8 +184,8 @@ class ScooterControllerTest {
     @Requirement("HE-29")
     void whenCodeHasTheMaximumLength_thenItIsAccepted() {
         String code = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAA-01";
-        given(registerScooter.register(any())).willReturn(
-                new Scooter(code, ScooterType.STANDARD, ScooterState.INACTIVE, 1L));
+        given(registerScooter.register(any()))
+                .willReturn(new Scooter(code, ScooterType.STANDARD, ScooterState.INACTIVE, 1L));
 
         MvcTestResult result = post("""
                 {"code": "%s", "type": "STANDARD", "storeId": 1}
@@ -218,10 +221,13 @@ class ScooterControllerTest {
     @Test
     @Requirement("HE-29")
     void whenScooterExists_thenItIsReturned() {
-        given(scooterQuery.findByCode("AV-01")).willReturn(Optional.of(
-                new Scooter("AV-01", ScooterType.STANDARD, ScooterState.INACTIVE, 1L)));
+        given(scooterQuery.findByCode("AV-01"))
+                .willReturn(Optional.of(new Scooter("AV-01", ScooterType.STANDARD, ScooterState.INACTIVE, 1L)));
 
-        MvcTestResult result = mvc.get().uri("/api/v1/scooters/AV-01").with(loggedInAs("COURIER")).exchange();
+        MvcTestResult result = mvc.get()
+                .uri("/api/v1/scooters/AV-01")
+                .with(loggedInAs("COURIER"))
+                .exchange();
 
         assertThat(result).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"code": "AV-01", "type": "STANDARD", "state": "INACTIVE", "storeId": 1}
@@ -233,10 +239,12 @@ class ScooterControllerTest {
     void whenScooterDoesNotExist_thenNotFound() {
         given(scooterQuery.findByCode("XX-99")).willReturn(Optional.empty());
 
-        MvcTestResult result = mvc.get().uri("/api/v1/scooters/XX-99").with(loggedInAs("COURIER")).exchange();
+        MvcTestResult result = mvc.get()
+                .uri("/api/v1/scooters/XX-99")
+                .with(loggedInAs("COURIER"))
+                .exchange();
 
-        assertThat(result).hasStatus(HttpStatus.NOT_FOUND)
-                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(result).hasStatus(HttpStatus.NOT_FOUND).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
         assertThat(result).bodyJson().extractingPath("$.title").isEqualTo("Scooter not found");
         then(scooterQuery).should().findByCode("XX-99");
     }
@@ -252,12 +260,13 @@ class ScooterControllerTest {
      * or the claim through {@code TokenClaims.email}, passes.
      */
     private static RequestPostProcessor courier() {
-        Jwt token = Jwt.withTokenValue("token").header("alg", "none")
+        Jwt token = Jwt.withTokenValue("token")
+                .header("alg", "none")
                 .subject("0b6f6f0e-6c1d-4a51-9d55-2f0d3c1a7e10")
                 .claim("email", "Rita@Example.TEST")
                 .build();
-        return authentication(new JwtAuthenticationToken(token,
-                List.of(new SimpleGrantedAuthority("ROLE_COURIER")), RITA));
+        return authentication(
+                new JwtAuthenticationToken(token, List.of(new SimpleGrantedAuthority("ROLE_COURIER")), RITA));
     }
 
     private MvcTestResult getAvailable(String query) {
@@ -271,7 +280,9 @@ class ScooterControllerTest {
     @Test
     @Requirement("HE-31")
     void whenNoTokenIsSent_thenUnauthorizedAndNoScooterIsListed() {
-        MvcTestResult result = mvc.get().uri("/api/v1/scooters?available=true&deliveryDistanceKm=1").exchange();
+        MvcTestResult result = mvc.get()
+                .uri("/api/v1/scooters?available=true&deliveryDistanceKm=1")
+                .exchange();
 
         assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
         then(availableScooters).shouldHaveNoInteractions();
@@ -291,9 +302,10 @@ class ScooterControllerTest {
     @Test
     @Requirement("HE-31")
     void whenCourierAsksForAvailableScooters_thenEachShowsItsTypeAndBattery() {
-        given(availableScooters.availableFor(RITA, new BigDecimal("2.5"))).willReturn(List.of(
-                new AvailableScooter("AV-01", ScooterType.STANDARD, 80),
-                new AvailableScooter("AV-LR", ScooterType.LONG_RANGE, 60)));
+        given(availableScooters.availableFor(RITA, new BigDecimal("2.5")))
+                .willReturn(List.of(
+                        new AvailableScooter("AV-01", ScooterType.STANDARD, 80),
+                        new AvailableScooter("AV-LR", ScooterType.LONG_RANGE, 60)));
 
         MvcTestResult result = getAvailable("available=true&deliveryDistanceKm=2.5");
 
@@ -310,8 +322,8 @@ class ScooterControllerTest {
     @Test
     @Requirement("HE-31")
     void whenCourierSendsAStore_thenTheScootersOfTheCouriersOwnStoreAreListed() {
-        given(availableScooters.availableFor(RITA, BigDecimal.ONE)).willReturn(List.of(
-                new AvailableScooter("AV-01", ScooterType.STANDARD, 80)));
+        given(availableScooters.availableFor(RITA, BigDecimal.ONE))
+                .willReturn(List.of(new AvailableScooter("AV-01", ScooterType.STANDARD, 80)));
 
         MvcTestResult result = getAvailable("available=true&deliveryDistanceKm=1&storeId=2");
 
@@ -325,20 +337,26 @@ class ScooterControllerTest {
     void whenNoScooterIsAvailable_thenEmptyList() {
         given(availableScooters.availableFor(RITA, BigDecimal.ONE)).willReturn(List.of());
 
-        assertThat(getAvailable("available=true&deliveryDistanceKm=1")).hasStatusOk()
-                .bodyJson().isStrictlyEqualTo("[]");
+        assertThat(getAvailable("available=true&deliveryDistanceKm=1"))
+                .hasStatusOk()
+                .bodyJson()
+                .isStrictlyEqualTo("[]");
         then(availableScooters).should().availableFor(RITA, BigDecimal.ONE);
     }
 
     @ParameterizedTest
     @Requirement("HE-31")
-    @ValueSource(strings = {"available=true", "available=true&deliveryDistanceKm=far",
-            "available=true&deliveryDistanceKm=0", "available=true&deliveryDistanceKm=-1"})
+    @ValueSource(
+            strings = {
+                "available=true",
+                "available=true&deliveryDistanceKm=far",
+                "available=true&deliveryDistanceKm=0",
+                "available=true&deliveryDistanceKm=-1"
+            })
     void whenDeliveryDistanceIsMissingOrInvalid_thenBadRequest(String query) {
         MvcTestResult result = getAvailable(query);
 
-        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST)
-                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
         then(availableScooters).should(never()).availableFor(any(), any());
     }
 
@@ -352,8 +370,7 @@ class ScooterControllerTest {
     void whenTheAvailableFilterIsMissing_thenBadRequestAndNoScooterIsListed(String query) {
         MvcTestResult result = getAvailable(query);
 
-        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST)
-                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
         then(availableScooters).shouldHaveNoInteractions();
     }
 
@@ -362,7 +379,8 @@ class ScooterControllerTest {
     }
 
     private MvcTestResult patch(String code, String json, JwtRequestPostProcessor user) {
-        return mvc.patch().uri("/api/v1/scooters/{code}", code)
+        return mvc.patch()
+                .uri("/api/v1/scooters/{code}", code)
                 .with(user)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json)
@@ -371,8 +389,7 @@ class ScooterControllerTest {
 
     /** A state change that is not allowed here is answered with a ProblemDetail and changes nothing. */
     private void assertStateChangeBadRequest(MvcTestResult result) {
-        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST)
-                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
         then(changeScooterState).should(never()).activate(any());
         then(changeScooterState).should(never()).deactivate(any());
         then(retireScooter).should(never()).retire(any());
@@ -381,8 +398,8 @@ class ScooterControllerTest {
     @Test
     @Requirement("HE-30")
     void whenOperatorSetsTheStateToAvailable_thenTheScooterIsActivated() {
-        given(changeScooterState.activate("AV-01")).willReturn(
-                new Scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, 1L));
+        given(changeScooterState.activate("AV-01"))
+                .willReturn(new Scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, 1L));
 
         MvcTestResult result = patch("AV-01", """
                 {"state": "AVAILABLE"}
@@ -397,8 +414,8 @@ class ScooterControllerTest {
     @Test
     @Requirement("HE-30")
     void whenOperatorSetsTheStateToInactive_thenTheScooterIsDeactivated() {
-        given(changeScooterState.deactivate("AV-01")).willReturn(
-                new Scooter("AV-01", ScooterType.STANDARD, ScooterState.INACTIVE, 1L));
+        given(changeScooterState.deactivate("AV-01"))
+                .willReturn(new Scooter("AV-01", ScooterType.STANDARD, ScooterState.INACTIVE, 1L));
 
         MvcTestResult result = patch("AV-01", """
                 {"state": "INACTIVE"}
@@ -413,16 +430,17 @@ class ScooterControllerTest {
     @Test
     @Requirement("HE-30")
     void whenStateChangeIsRefused_thenConflict() {
-        given(changeScooterState.deactivate("AV-01")).willThrow(new ScooterStateChangeRefusedException(
-                "AV-01", ScooterState.IN_USE, ScooterState.INACTIVE));
+        given(changeScooterState.deactivate("AV-01"))
+                .willThrow(new ScooterStateChangeRefusedException("AV-01", ScooterState.IN_USE, ScooterState.INACTIVE));
 
         MvcTestResult result = patch("AV-01", """
                 {"state": "INACTIVE"}
                 """);
 
-        assertThat(result).hasStatus(HttpStatus.CONFLICT)
-                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
-        assertThat(result).bodyJson().extractingPath("$.detail")
+        assertThat(result).hasStatus(HttpStatus.CONFLICT).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.detail")
                 .isEqualTo("Scooter AV-01 cannot go from IN_USE to INACTIVE");
     }
 
@@ -430,15 +448,13 @@ class ScooterControllerTest {
     @Test
     @Requirement("HE-30")
     void whenScooterToDeactivateIsLockedByAnotherChange_thenConflict() {
-        given(changeScooterState.deactivate("AV-01"))
-                .willThrow(new CannotAcquireLockException("lock timeout"));
+        given(changeScooterState.deactivate("AV-01")).willThrow(new CannotAcquireLockException("lock timeout"));
 
         MvcTestResult result = patch("AV-01", """
                 {"state": "INACTIVE"}
                 """);
 
-        assertThat(result).hasStatus(HttpStatus.CONFLICT)
-                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(result).hasStatus(HttpStatus.CONFLICT).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
     @Test
@@ -450,8 +466,7 @@ class ScooterControllerTest {
                 {"state": "AVAILABLE"}
                 """);
 
-        assertThat(result).hasStatus(HttpStatus.NOT_FOUND)
-                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(result).hasStatus(HttpStatus.NOT_FOUND).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
     @Test
@@ -481,8 +496,8 @@ class ScooterControllerTest {
     @Test
     @Requirement("HE-37")
     void whenOperatorSetsTheStateToRetired_thenTheScooterIsRetired() {
-        given(retireScooter.retire("AV-01")).willReturn(
-                new Scooter("AV-01", ScooterType.STANDARD, ScooterState.RETIRED, 1L));
+        given(retireScooter.retire("AV-01"))
+                .willReturn(new Scooter("AV-01", ScooterType.STANDARD, ScooterState.RETIRED, 1L));
 
         MvcTestResult result = patch("AV-01", """
                 {"state": "RETIRED"}
@@ -497,16 +512,18 @@ class ScooterControllerTest {
     @Test
     @Requirement("HE-37")
     void whenRetirementIsRefused_thenConflict() {
-        given(retireScooter.retire("AV-01")).willThrow(new ScooterStateChangeRefusedException(
-                "AV-01", ScooterState.AVAILABLE, ScooterState.RETIRED));
+        given(retireScooter.retire("AV-01"))
+                .willThrow(
+                        new ScooterStateChangeRefusedException("AV-01", ScooterState.AVAILABLE, ScooterState.RETIRED));
 
         MvcTestResult result = patch("AV-01", """
                 {"state": "RETIRED"}
                 """);
 
-        assertThat(result).hasStatus(HttpStatus.CONFLICT)
-                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
-        assertThat(result).bodyJson().extractingPath("$.detail")
+        assertThat(result).hasStatus(HttpStatus.CONFLICT).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.detail")
                 .isEqualTo("Scooter AV-01 cannot go from AVAILABLE to RETIRED");
     }
 
@@ -519,8 +536,7 @@ class ScooterControllerTest {
                 {"state": "RETIRED"}
                 """);
 
-        assertThat(result).hasStatus(HttpStatus.NOT_FOUND)
-                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(result).hasStatus(HttpStatus.NOT_FOUND).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
     /** RESERVED is reached through bookings, never set by the operator. */
@@ -531,8 +547,7 @@ class ScooterControllerTest {
                 {"state": "RESERVED"}
                 """);
 
-        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST)
-                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
         then(retireScooter).should(never()).retire(any());
     }
 
@@ -540,21 +555,20 @@ class ScooterControllerTest {
     @Test
     @Requirement("HE-37")
     void whenScooterIsLockedByAnotherChange_thenConflict() {
-        given(retireScooter.retire("AV-01"))
-                .willThrow(new CannotAcquireLockException("lock timeout"));
+        given(retireScooter.retire("AV-01")).willThrow(new CannotAcquireLockException("lock timeout"));
 
         MvcTestResult result = patch("AV-01", """
                 {"state": "RETIRED"}
                 """);
 
-        assertThat(result).hasStatus(HttpStatus.CONFLICT)
-                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(result).hasStatus(HttpStatus.CONFLICT).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
     @Test
     @Requirement("HE-29")
     void whenNoTokenIsSent_thenUnauthorizedAndNothingIsRegistered() {
-        MvcTestResult result = mvc.post().uri("/api/v1/scooters")
+        MvcTestResult result = mvc.post()
+                .uri("/api/v1/scooters")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(REGISTER_AV01)
                 .exchange();
@@ -576,7 +590,8 @@ class ScooterControllerTest {
     @Test
     @Requirement("HE-30")
     void whenNoTokenIsSent_thenUnauthorizedAndTheStateDoesNotChange() {
-        MvcTestResult result = mvc.patch().uri("/api/v1/scooters/AV-01")
+        MvcTestResult result = mvc.patch()
+                .uri("/api/v1/scooters/AV-01")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"state": "INACTIVE"}
@@ -590,7 +605,8 @@ class ScooterControllerTest {
     @Test
     @Requirement("HE-37")
     void whenNoTokenIsSent_thenUnauthorizedAndNothingIsRetired() {
-        MvcTestResult result = mvc.patch().uri("/api/v1/scooters/AV-01")
+        MvcTestResult result = mvc.patch()
+                .uri("/api/v1/scooters/AV-01")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"state": "RETIRED"}

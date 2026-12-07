@@ -41,7 +41,9 @@ public class CourierController {
     public record TodayShiftsResponse(LocalDate date, boolean onShift, List<ShiftResponse> shifts) {
 
         static TodayShiftsResponse from(TodayShifts today) {
-            return new TodayShiftsResponse(today.date(), today.onShift(),
+            return new TodayShiftsResponse(
+                    today.date(),
+                    today.onShift(),
                     today.shifts().stream().map(ShiftResponse::from).toList());
         }
     }

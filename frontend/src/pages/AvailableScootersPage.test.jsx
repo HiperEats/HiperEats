@@ -100,7 +100,8 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
     expect(screen.getByText('No scooter of this type is available for this delivery.')).toBeInTheDocument()
   })
 
-  it.each(['0', '-1', ''])('when the distance is "%s", asks for a distance above 0 and does not call the API',
+  it.each(['0', '-1', ''])(
+    'when the distance is "%s", asks for a distance above 0 and does not call the API',
     async (distance) => {
       await openPage()
 
@@ -108,7 +109,8 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
 
       expect(screen.getByRole('alert')).toHaveTextContent('Enter a delivery distance greater than 0 km.')
       expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/v1/scooters'), expect.anything())
-    })
+    },
+  )
 
   it('when the scooters cannot be loaded, says so', async () => {
     await openPage({ [AVAILABLE_FOR_1_5_KM]: json(500, { status: 500 }) })

@@ -32,10 +32,11 @@ public record TelemetryMessage(
     private static final JsonMapper STRICT_JSON = JsonMapper.builder()
             .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
             .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
-            .withCoercionConfig(LogicalType.Textual, text -> text
-                    .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
-                    .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
-                    .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail))
+            .withCoercionConfig(
+                    LogicalType.Textual,
+                    text -> text.setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
+                            .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
+                            .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail))
             .build();
 
     /**
@@ -57,7 +58,7 @@ public record TelemetryMessage(
         if (timestamp == null || batteryPercent == null || latitude == null || longitude == null || locked == null) {
             throw new IllegalArgumentException("Telemetry message with a missing field: " + this);
         }
-        return new TelemetryReading(scooterCode, OffsetDateTime.parse(timestamp), batteryPercent,
-                latitude, longitude, locked, fault);
+        return new TelemetryReading(
+                scooterCode, OffsetDateTime.parse(timestamp), batteryPercent, latitude, longitude, locked, fault);
     }
 }

@@ -8,7 +8,6 @@ import pt.ua.hipereats.domain.fleet.ScooterType;
 public record ScooterResponse(String code, ScooterType type, ScooterState state, long storeId) {
 
     static ScooterResponse from(Scooter scooter) {
-        return new ScooterResponse(scooter.code(), scooter.type(), scooter.state(),
-                scooter.storeId());
+        return new ScooterResponse(scooter.code(), scooter.type(), scooter.state(), scooter.storeId());
     }
 }

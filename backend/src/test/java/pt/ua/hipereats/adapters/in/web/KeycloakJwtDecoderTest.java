@@ -55,9 +55,17 @@ class KeycloakJwtDecoderTest {
         NimbusJwtEncoder encoder = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(key)));
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
-                .issuer(keycloak.issuer()).subject("sofia").claim("email", "sofia@example.test")
-                .issuedAt(now).expiresAt(now.plusSeconds(600)).build();
+                .issuer(keycloak.issuer())
+                .subject("sofia")
+                .claim("email", "sofia@example.test")
+                .issuedAt(now)
+                .expiresAt(now.plusSeconds(600))
+                .build();
         return encoder.encode(JwtEncoderParameters.from(
-                JwsHeader.with(SignatureAlgorithm.RS256).keyId("realm-key").build(), claims)).getTokenValue();
+                        JwsHeader.with(SignatureAlgorithm.RS256)
+                                .keyId("realm-key")
+                                .build(),
+                        claims))
+                .getTokenValue();
     }
 }

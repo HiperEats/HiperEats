@@ -20,9 +20,23 @@ export default function App() {
     <AuthProvider>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
-        <Route element={<RequireRole><Layout /></RequireRole>}>
+        <Route
+          element={
+            <RequireRole>
+              <Layout />
+            </RequireRole>
+          }
+        >
           {PAGES.map(({ id, path, title, roles, component: Page }) => (
-            <Route key={id} path={path} element={<RequireRole roles={roles}><Page title={title} /></RequireRole>} />
+            <Route
+              key={id}
+              path={path}
+              element={
+                <RequireRole roles={roles}>
+                  <Page title={title} />
+                </RequireRole>
+              }
+            />
           ))}
           <Route path="/forbidden" element={<ForbiddenPage />} />
           <Route path="*" element={<Home />} />

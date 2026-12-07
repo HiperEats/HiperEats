@@ -29,8 +29,12 @@ public class SessionController {
     @PostMapping
     public SessionResponse logIn(@RequestBody LogInRequest request) {
         Session session = logIn.logIn(request.email(), request.password());
-        return new SessionResponse(session.accessToken(), "Bearer",
-                OffsetDateTime.ofInstant(session.expiresAt(), clock.getZone()), session.email(), session.role());
+        return new SessionResponse(
+                session.accessToken(),
+                "Bearer",
+                OffsetDateTime.ofInstant(session.expiresAt(), clock.getZone()),
+                session.email(),
+                session.role());
     }
 
     public record LogInRequest(String email, String password) {
@@ -42,7 +46,6 @@ public class SessionController {
         }
     }
 
-    public record SessionResponse(String accessToken, String tokenType, OffsetDateTime expiresAt, String email,
-                                  Role role) {
-    }
+    public record SessionResponse(
+            String accessToken, String tokenType, OffsetDateTime expiresAt, String email, Role role) {}
 }

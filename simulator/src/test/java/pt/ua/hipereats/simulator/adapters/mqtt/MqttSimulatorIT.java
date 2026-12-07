@@ -43,8 +43,8 @@ class MqttSimulatorIT {
     @Container
     static final GenericContainer<?> MOSQUITTO = new GenericContainer<>("eclipse-mosquitto:2")
             .withExposedPorts(1883)
-            .withCopyFileToContainer(MountableFile.forClasspathResource("mosquitto.conf"),
-                    "/mosquitto/config/mosquitto.conf");
+            .withCopyFileToContainer(
+                    MountableFile.forClasspathResource("mosquitto.conf"), "/mosquitto/config/mosquitto.conf");
 
     @DynamicPropertySource
     static void brokerUrl(DynamicPropertyRegistry registry) {
@@ -109,8 +109,8 @@ class MqttSimulatorIT {
                 {"commandId":"it-1","type":"UNLOCK","sentAt":"2026-11-25T19:40:00Z"}
                 """;
 
-        platform.publish("hipereats/scooters/AV-02/commands",
-                new MqttMessage(command.getBytes(StandardCharsets.UTF_8)));
+        platform.publish(
+                "hipereats/scooters/AV-02/commands", new MqttMessage(command.getBytes(StandardCharsets.UTF_8)));
 
         JsonNode ack = acks.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS);
         assertThat(ack).isNotNull();

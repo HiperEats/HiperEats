@@ -38,17 +38,21 @@ class AccountDeactivationIT {
     }
 
     private int deactivate(UserAccount target, String token) {
-        return client.patch().uri("/api/v1/users/{id}", target.id())
+        return client.patch()
+                .uri("/api/v1/users/{id}", target.id())
                 .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("active", false))
                 .exchange()
-                .returnResult().getStatus().value();
+                .returnResult()
+                .getStatus()
+                .value();
     }
 
     private int countActiveAdmins() {
         return jdbc.sql("SELECT count(*) FROM user_accounts WHERE role = 'ADMIN' AND active")
-                .query(Integer.class).single();
+                .query(Integer.class)
+                .single();
     }
 
     @Test
@@ -75,8 +79,8 @@ class AccountDeactivationIT {
                     return deactivate(sofia, anaToken);
                 });
                 start.countDown();
-                statuses = List.of(sofiaDeactivatesAna.get(30, TimeUnit.SECONDS),
-                        anaDeactivatesSofia.get(30, TimeUnit.SECONDS));
+                statuses = List.of(
+                        sofiaDeactivatesAna.get(30, TimeUnit.SECONDS), anaDeactivatesSofia.get(30, TimeUnit.SECONDS));
             } finally {
                 pool.shutdownNow();
             }
