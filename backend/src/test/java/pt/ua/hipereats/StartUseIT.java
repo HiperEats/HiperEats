@@ -63,7 +63,9 @@ class StartUseIT {
         clock.setTimeOfToday(LocalTime.of(19, 40));
         telemetry.record(new TelemetryReading(code, OffsetDateTime.now(clock), 80, 40.64, -8.65, true, null));
         courier = accounts.create("courier-" + UUID.randomUUID() + "@example.test", Role.COURIER, store);
-        data.addShift(courier.id(), clock.today().atTime(18, 0).atZone(LISBON).toInstant(),
+        data.addShift(
+                courier.id(),
+                clock.today().atTime(18, 0).atZone(LISBON).toInstant(),
                 clock.today().atTime(22, 0).atZone(LISBON).toInstant());
     }
 
@@ -78,11 +80,13 @@ class StartUseIT {
 
     @Test
     void whenNoToken_then401AndTheScooterStaysAvailable() {
-        client.post().uri("/api/v1/bookings")
+        client.post()
+                .uri("/api/v1/bookings")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body(code))
                 .exchange()
-                .expectStatus().isUnauthorized();
+                .expectStatus()
+                .isUnauthorized();
 
         assertThat(data.stateOf(code)).isEqualTo(ScooterState.AVAILABLE);
     }
@@ -90,26 +94,36 @@ class StartUseIT {
     @Test
     void whenCourierStartsAUse_thenTheUseIsStoredWithItsDeliveryAndShiftAndTheScooterIsUnlocked() {
         String token = "Bearer " + accounts.tokenOf(courier);
-        var created = client.post().uri("/api/v1/bookings")
+        var created = client.post()
+                .uri("/api/v1/bookings")
                 .header("Authorization", token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body(code))
                 .exchange()
-                .expectStatus().isCreated()
-                .expectHeader().exists("Location")
+                .expectStatus()
+                .isCreated()
+                .expectHeader()
+                .exists("Location")
                 .returnResult(String.class);
         assertThat(created.getResponseBody()).contains("\"status\":\"IN_USE\"", code);
 
         // The Location is the use itself, readable by its courier.
-        client.get().uri(created.getResponseHeaders().getLocation())
+        client.get()
+                .uri(created.getResponseHeaders().getLocation())
                 .header("Authorization", token)
                 .exchange()
-                .expectStatus().isOk()
-                .expectBody().jsonPath("$.scooterCode").isEqualTo(code);
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.scooterCode")
+                .isEqualTo(code);
 
-        Map<String, Object> stored = jdbc.sql("SELECT b.status, b.delivery_address, b.delivery_distance_km,"
-                        + " s.starts_at FROM bookings b JOIN shifts s ON s.id = b.shift_id WHERE b.scooter_code = :code")
-                .param("code", code).query().singleRow();
+        Map<String, Object> stored = jdbc.sql(
+                        "SELECT b.status, b.delivery_address, b.delivery_distance_km,"
+                                + " s.starts_at FROM bookings b JOIN shifts s ON s.id = b.shift_id WHERE b.scooter_code = :code")
+                .param("code", code)
+                .query()
+                .singleRow();
         assertThat(stored.get("status")).isEqualTo("IN_USE");
         assertThat(stored.get("delivery_address")).isEqualTo("Rua Direita 10, Aveiro");
         assertThat(stored.get("delivery_distance_km").toString()).isEqualTo("1.50");

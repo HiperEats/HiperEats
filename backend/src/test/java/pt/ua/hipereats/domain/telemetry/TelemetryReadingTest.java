@@ -44,8 +44,8 @@ class TelemetryReadingTest {
 
     @Test
     void whenFaultIsBlank_thenReadingIsRefused() {
-        assertThatIllegalArgumentException().isThrownBy(
-                () -> new TelemetryReading("AV-01", T0, 50, 40.64, -8.65, true, " "));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new TelemetryReading("AV-01", T0, 50, 40.64, -8.65, true, " "));
     }
 
     @Test
@@ -56,10 +56,10 @@ class TelemetryReadingTest {
 
     @Test
     void whenScooterCodeOrTimestampMissing_thenReadingIsRefused() {
-        assertThatIllegalArgumentException().isThrownBy(
-                () -> new TelemetryReading(" ", T0, 50, 40.64, -8.65, true, null));
-        assertThatIllegalArgumentException().isThrownBy(
-                () -> new TelemetryReading("AV-01", null, 50, 40.64, -8.65, true, null));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new TelemetryReading(" ", T0, 50, 40.64, -8.65, true, null));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new TelemetryReading("AV-01", null, 50, 40.64, -8.65, true, null));
     }
 
     @Test
@@ -75,8 +75,8 @@ class TelemetryReadingTest {
     @Test
     void whenSameInstantInAnotherOffset_thenReadingIsNotNewer() {
         TelemetryReading utc = reading(50, 40.64, -8.65);
-        TelemetryReading sameInstantPlusOne = new TelemetryReading("AV-01",
-                OffsetDateTime.parse("2026-11-25T20:40:00+01:00"), 50, 40.64, -8.65, true, null);
+        TelemetryReading sameInstantPlusOne = new TelemetryReading(
+                "AV-01", OffsetDateTime.parse("2026-11-25T20:40:00+01:00"), 50, 40.64, -8.65, true, null);
 
         assertThat(sameInstantPlusOne.isNewerThan(utc)).isFalse();
     }

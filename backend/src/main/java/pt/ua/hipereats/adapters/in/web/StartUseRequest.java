@@ -20,6 +20,7 @@ public record StartUseRequest(String scooterCode, String deliveryAddress, BigDec
 
     /** The column is NUMERIC(6, 2): kilometres to the hundredth (10 m). */
     private static final int MAX_DECIMALS = 2;
+
     private static final BigDecimal MAX_DISTANCE_KM = new BigDecimal("9999.99");
 
     public StartUseRequest {
@@ -35,7 +36,8 @@ public record StartUseRequest(String scooterCode, String deliveryAddress, BigDec
         if (deliveryDistanceKm != null && deliveryDistanceKm.signum() <= 0) {
             throw new IllegalArgumentException("deliveryDistanceKm must be positive");
         }
-        if (deliveryDistanceKm != null && deliveryDistanceKm.stripTrailingZeros().scale() > MAX_DECIMALS) {
+        if (deliveryDistanceKm != null
+                && deliveryDistanceKm.stripTrailingZeros().scale() > MAX_DECIMALS) {
             throw new IllegalArgumentException("deliveryDistanceKm has at most 2 decimal places");
         }
         if (deliveryDistanceKm != null && deliveryDistanceKm.compareTo(MAX_DISTANCE_KM) > 0) {

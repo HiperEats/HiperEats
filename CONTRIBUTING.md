@@ -29,7 +29,7 @@ docker compose up --build
 
 `.env` holds the database credentials, the Keycloak admin password, the secret of the backend's Keycloak client and the first admin (`FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD`, HE-35), and is never committed. Every `docker compose` command needs it. On a new installation the backend creates that admin at start-up, when the platform has no admin yet: log in with it and create the other accounts.
 
-Open <http://localhost:3000>: the page shows the status of the backend. The backend answers on <http://localhost:8080/api/status>, PostgreSQL listens on `localhost:5432` (this machine only), the Keycloak admin console on <http://localhost:8081> (this machine only; user `admin`, password `KEYCLOAK_ADMIN_PASSWORD`) and the MQTT broker on port 1883. Stop everything with `docker compose down`; the data stays in the `db-data` and `keycloak-data` volumes, and `docker compose down -v` erases it.
+Open <http://localhost:3000>: the page shows the status of the backend. The backend answers on <http://localhost:8080/api/status> and documents its API in Swagger UI at <http://localhost:8080/swagger-ui.html>, PostgreSQL listens on `localhost:5432` (this machine only), the Keycloak admin console on <http://localhost:8081> (this machine only; user `admin`, password `KEYCLOAK_ADMIN_PASSWORD`) and the MQTT broker on port 1883. Stop everything with `docker compose down`; the data stays in the `db-data` and `keycloak-data` volumes, and `docker compose down -v` erases it.
 
 **Demo shifts (HE-214).** With Docker Compose (here and on the deployment server), Flyway also runs `backend/src/main/resources/db/demo` at every start of the backend: every courier account gets two shifts a day, 11:00–15:00 and 18:00–22:00 (Europe/Lisbon), for the next 60 days, without touching the shifts it already has. A courier created while the backend runs gets them at the next start (`docker compose restart backend`). The tests never load them.
 
@@ -60,17 +60,20 @@ To work on one part without rebuilding the containers, run the backend and the f
 
 ## Run the tests
 
-Run the tests of every part you changed before opening a pull request. CI runs `./mvnw verify` (backend and simulator) and all the frontend commands, with `npm run coverage` in place of `npm test`.
+Format the code and run the tests of every part you changed before opening a pull request. CI runs `./mvnw spotless:check` and `./mvnw verify` (backend and simulator) and all the frontend commands, with `npm run format:check` in place of `npm run format` and `npm run coverage` in place of `npm test`.
 
 | Directory | Command | What it runs |
 |---|---|---|
 | `backend/` | `./mvnw test` | unit tests (`*Test`) |
 | `backend/` | `./mvnw clean verify` | unit, integration (`*IT`) and Cucumber acceptance tests, and the coverage report of all of them |
 | `backend/` | `./mvnw test -Dtest=StatusControllerTest` | one unit test class |
+| `backend/` | `./mvnw spotless:apply` | formats the Java code (`spotless:check` only checks it, as CI does) |
 | `simulator/` | `./mvnw test` | unit tests (`*Test`) |
 | `simulator/` | `./mvnw clean verify` | unit and integration (`*IT`) tests, with Mosquitto in Docker, and the coverage report of all of them |
+| `simulator/` | `./mvnw spotless:apply` | formats the Java code (`spotless:check` only checks it, as CI does) |
 | `frontend/` | `npm ci` | installs the dependencies, needed before the commands below |
 | `frontend/` | `npm run lint` | lint (oxlint) |
+| `frontend/` | `npm run format` | formats the code with Prettier (`npm run format:check` only checks it, as CI does) |
 | `frontend/` | `npm test` | unit tests (Vitest) |
 | `frontend/` | `npm run coverage` | unit tests with coverage, the report SonarCloud reads (`coverage/lcov.info`) |
 | `frontend/` | `npm run build` | production build |
@@ -181,12 +184,12 @@ The base images of the Dockerfiles and of `docker-compose.yml` are not scanned. 
 
 ## Code style
 
-- **Java:** [Google Java Style Guide](https://google.github.io/styleguide/javaguide.html). Four-space indentation is accepted to match IDE defaults.
+- **Java:** [Palantir Java Format](https://github.com/palantir/palantir-java-format) (HE-189): the [Google Java Style Guide](https://google.github.io/styleguide/javaguide.html) with four-space indentation and lines of up to 120 characters. Spotless applies it in the backend and the simulator: `./mvnw spotless:apply` formats the code and removes unused imports. CI runs `./mvnw spotless:check` and fails when a file is not formatted. IntelliJ IDEA can format the same way with the *palantir-java-format* plugin.
 - Everything in the repository is in English: code, comments, commits, pull requests and documents. Classes are nouns, methods are verbs, tests follow `whenX_thenY` (`whenBatteryBelowRequiredRange_thenBookingIsRefused`).
 - Business rules live in the domain/service layer, never in controllers or adapters. The package layout is in [AGENTS.md, section 3](AGENTS.md#3-architecture-rules-backend).
 - External systems (telemetry simulator, payment gateway) are reached only through a port interface and its adapter.
 - No secrets in the repository. Configuration comes from environment variables or GitHub Secrets.
-- **Frontend (React):** the code passes `npm run lint` (oxlint). _Style guide to define._
+- **Frontend (React):** [Prettier](https://prettier.io) (HE-189) formats the code, with the settings of `frontend/.prettierrc.json`: two-space indentation, single quotes, no semicolons and lines of up to 120 characters. `npm run format` formats it; CI runs `npm run format:check` and fails when a file is not formatted. The code also passes `npm run lint` (oxlint). Prettier is pinned to one exact version, because a new version can format the same code differently.
 
 ## Tests
 

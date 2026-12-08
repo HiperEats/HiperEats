@@ -62,14 +62,16 @@ class DemoShiftsIT {
     }
 
     private long account(Role role) {
-        return accounts.save(UserAccount.newAccount(role.name().toLowerCase() + "-" + UUID.randomUUID() + "@example.test", role)).id();
+        return accounts.save(UserAccount.newAccount(
+                        role.name().toLowerCase() + "-" + UUID.randomUUID() + "@example.test", role))
+                .id();
     }
 
     /** What Flyway does at every start where the demo data is on: migrate with db/demo. */
     private void startWithTheDemoData(String sessionZone, String firstDay) {
         HikariDataSource pool = (HikariDataSource) dataSource;
-        DriverManagerDataSource ownConnection = new DriverManagerDataSource(
-                pool.getJdbcUrl(), pool.getUsername(), pool.getPassword());
+        DriverManagerDataSource ownConnection =
+                new DriverManagerDataSource(pool.getJdbcUrl(), pool.getUsername(), pool.getPassword());
         Flyway.configure()
                 .dataSource(ownConnection)
                 .locations("classpath:db/demo")
@@ -87,7 +89,9 @@ class DemoShiftsIT {
     }
 
     private void deleteTheShiftsOf(long courier) {
-        jdbc.sql("DELETE FROM shifts WHERE courier_id = :courier").param("courier", courier).update();
+        jdbc.sql("DELETE FROM shifts WHERE courier_id = :courier")
+                .param("courier", courier)
+                .update();
     }
 
     private List<Instant> startsOf(long courierId) {
@@ -142,11 +146,12 @@ class DemoShiftsIT {
         assertThat(starts).hasSize(120);
         assertThat(starts).contains(lisbon(LocalDate.of(2027, 3, 29), "11:00"));
         assertThat(jdbc.sql("SELECT count(*) FROM shifts WHERE courier_id = :courier"
-                        + " AND ((starts_at AT TIME ZONE 'Europe/Lisbon')::time NOT IN (time '11:00', time '18:00')"
-                        + " OR ends_at - starts_at <> interval '4 hours')")
-                .param("courier", courier)
-                .query(Integer.class)
-                .single()).isZero();
+                                + " AND ((starts_at AT TIME ZONE 'Europe/Lisbon')::time NOT IN (time '11:00', time '18:00')"
+                                + " OR ends_at - starts_at <> interval '4 hours')")
+                        .param("courier", courier)
+                        .query(Integer.class)
+                        .single())
+                .isZero();
     }
 
     @Test

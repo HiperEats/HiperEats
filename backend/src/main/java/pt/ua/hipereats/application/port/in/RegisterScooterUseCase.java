@@ -1,9 +1,9 @@
 package pt.ua.hipereats.application.port.in;
 
-import pt.ua.hipereats.domain.fleet.ScooterCodeAlreadyUsedException;
-import pt.ua.hipereats.domain.fleet.StoreNotFoundException;
 import pt.ua.hipereats.domain.fleet.Scooter;
+import pt.ua.hipereats.domain.fleet.ScooterCodeAlreadyUsedException;
 import pt.ua.hipereats.domain.fleet.StoreAtCapacityException;
+import pt.ua.hipereats.domain.fleet.StoreNotFoundException;
 
 /** Inbound port: the operator registers a scooter at a store (HE-29). */
 public interface RegisterScooterUseCase {

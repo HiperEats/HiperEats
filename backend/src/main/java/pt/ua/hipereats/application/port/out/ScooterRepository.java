@@ -2,8 +2,8 @@ package pt.ua.hipereats.application.port.out;
 
 import java.util.List;
 import java.util.Optional;
-import pt.ua.hipereats.domain.fleet.ScooterCodeAlreadyUsedException;
 import pt.ua.hipereats.domain.fleet.Scooter;
+import pt.ua.hipereats.domain.fleet.ScooterCodeAlreadyUsedException;
 import pt.ua.hipereats.domain.fleet.ScooterState;
 
 /** Outbound port: the scooters of the fleet. */

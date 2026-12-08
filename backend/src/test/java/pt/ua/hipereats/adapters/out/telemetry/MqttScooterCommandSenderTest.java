@@ -34,13 +34,16 @@ class MqttScooterCommandSenderTest {
     @Test
     void whenTheBrokerIsSlow_thenUnlockReturnsAtOnce() throws Exception {
         CountDownLatch release = new CountDownLatch(1);
-        sender = new MqttScooterCommandSender(CLOCK, (topic, payload) -> {
-            try {
-                release.await();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }, Duration.ofMillis(10));
+        sender = new MqttScooterCommandSender(
+                CLOCK,
+                (topic, payload) -> {
+                    try {
+                        release.await();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                },
+                Duration.ofMillis(10));
 
         long start = System.nanoTime();
         sender.unlock("AV-01");
@@ -55,13 +58,16 @@ class MqttScooterCommandSenderTest {
         AtomicInteger calls = new AtomicInteger();
         List<String> sent = new CopyOnWriteArrayList<>();
         CountDownLatch delivered = new CountDownLatch(1);
-        sender = new MqttScooterCommandSender(CLOCK, (topic, payload) -> {
-            sent.add(new String(payload, StandardCharsets.UTF_8));
-            if (calls.incrementAndGet() < 3) {
-                throw new MqttException(MqttException.REASON_CODE_SERVER_CONNECT_ERROR);
-            }
-            delivered.countDown();
-        }, Duration.ofMillis(10));
+        sender = new MqttScooterCommandSender(
+                CLOCK,
+                (topic, payload) -> {
+                    sent.add(new String(payload, StandardCharsets.UTF_8));
+                    if (calls.incrementAndGet() < 3) {
+                        throw new MqttException(MqttException.REASON_CODE_SERVER_CONNECT_ERROR);
+                    }
+                    delivered.countDown();
+                },
+                Duration.ofMillis(10));
 
         sender.unlock("AV-01");
 
@@ -72,10 +78,13 @@ class MqttScooterCommandSenderTest {
     @Test
     void whenPublishingAlwaysFails_thenItStopsAfterTheLastAttempt() throws Exception {
         AtomicInteger calls = new AtomicInteger();
-        sender = new MqttScooterCommandSender(CLOCK, (topic, payload) -> {
-            calls.incrementAndGet();
-            throw new MqttException(MqttException.REASON_CODE_SERVER_CONNECT_ERROR);
-        }, Duration.ofMillis(1));
+        sender = new MqttScooterCommandSender(
+                CLOCK,
+                (topic, payload) -> {
+                    calls.incrementAndGet();
+                    throw new MqttException(MqttException.REASON_CODE_SERVER_CONNECT_ERROR);
+                },
+                Duration.ofMillis(1));
 
         sender.unlock("AV-01");
 
@@ -89,7 +98,7 @@ class MqttScooterCommandSenderTest {
 
     @Test
     void whenRetrying_thenTheWaitDoublesUpToTheMaximum() {
-        sender = new MqttScooterCommandSender(CLOCK, (topic, payload) -> { }, Duration.ofMillis(100));
+        sender = new MqttScooterCommandSender(CLOCK, (topic, payload) -> {}, Duration.ofMillis(100));
 
         assertThat(sender.backoff(1)).isEqualTo(Duration.ofMillis(100));
         assertThat(sender.backoff(2)).isEqualTo(Duration.ofMillis(200));

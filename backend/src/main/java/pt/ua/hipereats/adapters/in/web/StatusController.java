@@ -23,6 +23,5 @@ public class StatusController {
         return new StatusResponse(serviceName, "UP");
     }
 
-    public record StatusResponse(String service, String status) {
-    }
+    public record StatusResponse(String service, String status) {}
 }

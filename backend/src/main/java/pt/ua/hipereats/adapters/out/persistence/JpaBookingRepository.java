@@ -18,8 +18,9 @@ class JpaBookingRepository implements BookingRepository {
     /** Partial unique index of the migration: one active booking per courier (BR4). */
     static final String ONE_ACTIVE_PER_COURIER = "bookings_one_active_per_courier";
 
-    private static final List<BookingStatus> ACTIVE =
-            Arrays.stream(BookingStatus.values()).filter(BookingStatus::isActive).toList();
+    private static final List<BookingStatus> ACTIVE = Arrays.stream(BookingStatus.values())
+            .filter(BookingStatus::isActive)
+            .toList();
 
     private final BookingJpaRepository bookings;
 

@@ -100,16 +100,19 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
     expect(screen.getByText('No scooter of this type is available for this delivery.')).toBeInTheDocument()
   })
 
-  it.each(['1.005', '0.001'])('when the distance "%s" has more than 2 decimal places, says so and does not call the API',
+  it.each(['1.005', '0.001'])(
+    'when the distance "%s" has more than 2 decimal places, says so and does not call the API',
     async (distance) => {
       await openPage()
 
       searchFor(distance)
 
-      expect(screen.getByRole('alert'))
-        .toHaveTextContent('Enter the delivery distance with at most 2 decimal places (for example 1.25 km).')
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Enter the delivery distance with at most 2 decimal places (for example 1.25 km).',
+      )
       expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/v1/scooters'), expect.anything())
-    })
+    },
+  )
 
   it('accepts a distance with 2 decimal places, in steps of 0.01 km', async () => {
     await openPage({ '/api/v1/scooters?available=true&deliveryDistanceKm=1.25': json(200, [SC001]) })
@@ -120,7 +123,8 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
     expect(await screen.findByRole('list', { name: 'Available scooters' })).toBeInTheDocument()
   })
 
-  it.each(['0', '-1', ''])('when the distance is "%s", asks for a distance above 0 and does not call the API',
+  it.each(['0', '-1', ''])(
+    'when the distance is "%s", asks for a distance above 0 and does not call the API',
     async (distance) => {
       await openPage()
 
@@ -128,7 +132,8 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
 
       expect(screen.getByRole('alert')).toHaveTextContent('Enter a delivery distance greater than 0 km.')
       expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/v1/scooters'), expect.anything())
-    })
+    },
+  )
 
   it('when the scooters cannot be loaded, says so', async () => {
     await openPage({ [AVAILABLE_FOR_1_5_KM]: json(500, { status: 500 }) })
@@ -173,12 +178,16 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Start use of SC-002' }))
 
-      expect(await screen.findByTestId('use-started'))
-        .toHaveTextContent('Use of SC-002 started: the scooter is unlocked.')
+      expect(await screen.findByTestId('use-started')).toHaveTextContent(
+        'Use of SC-002 started: the scooter is unlocked.',
+      )
       const [, request] = fetch.mock.calls.find(([url]) => url === BOOKINGS)
       expect(request.method).toBe('POST')
-      expect(JSON.parse(request.body))
-        .toEqual({ scooterCode: 'SC-002', deliveryAddress: 'Rua Direita 10', deliveryDistanceKm: 1.5 })
+      expect(JSON.parse(request.body)).toEqual({
+        scooterCode: 'SC-002',
+        deliveryAddress: 'Rua Direita 10',
+        deliveryDistanceKm: 1.5,
+      })
       expect(request.headers.get('Authorization')).toBe('Bearer token-of-COURIER')
       expect(screen.queryByRole('list', { name: 'Available scooters' })).not.toBeInTheDocument()
       expect(screen.getByLabelText('Delivery address')).toHaveValue('')

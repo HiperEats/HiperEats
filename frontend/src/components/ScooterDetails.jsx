@@ -11,7 +11,9 @@ export default function ScooterDetails({ scooter, storeName, testId }) {
       <dt>Store</dt>
       <dd data-testid="scooter-store">{storeName ?? scooter.storeId}</dd>
       <dt>State</dt>
-      <dd data-testid="scooter-state" data-state={scooter.state}>{stateLabel(scooter.state)}</dd>
+      <dd data-testid="scooter-state" data-state={scooter.state}>
+        {stateLabel(scooter.state)}
+      </dd>
     </dl>
   )
 }

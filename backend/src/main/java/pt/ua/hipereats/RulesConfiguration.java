@@ -30,8 +30,7 @@ public class RulesConfiguration {
     }
 
     @Bean
-    LowBatteryRule lowBatteryRule(
-            @Value("${hipereats.rules.low-battery.alert-level-percent}") int alertLevelPercent) {
+    LowBatteryRule lowBatteryRule(@Value("${hipereats.rules.low-battery.alert-level-percent}") int alertLevelPercent) {
         return new LowBatteryRule(alertLevelPercent);
     }
 
@@ -41,8 +40,7 @@ public class RulesConfiguration {
     }
 
     @Bean
-    ReservationRule reservationRule(
-            @Value("${hipereats.rules.reservation.validity-minutes}") long validityMinutes) {
+    ReservationRule reservationRule(@Value("${hipereats.rules.reservation.validity-minutes}") long validityMinutes) {
         return new ReservationRule(Duration.ofMinutes(validityMinutes));
     }
 }

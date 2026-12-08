@@ -4,6 +4,7 @@ package pt.ua.hipereats.application;
 public class ReservationExpiredException extends RuntimeException {
 
     public ReservationExpiredException(String scooterCode) {
-        super("Your reservation of scooter " + scooterCode + " has expired; reserve it again or choose another scooter");
+        super("Your reservation of scooter " + scooterCode
+                + " has expired; reserve it again or choose another scooter");
     }
 }

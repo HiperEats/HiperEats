@@ -41,14 +41,20 @@ public class ShiftService implements CourierShiftQuery {
         Instant now = clock.instant();
         LocalDate today = LocalDate.ofInstant(now, LISBON);
         List<Shift> todays = accounts.findByEmail(courierEmail)
-                .map(courier -> shifts.findStartingBetween(courier.id(),
+                .map(courier -> shifts.findStartingBetween(
+                        courier.id(),
                         today.atStartOfDay(LISBON).toInstant(),
                         today.plusDays(1).atStartOfDay(LISBON).toInstant()))
                 .orElse(List.of());
         boolean onShift = todays.stream().anyMatch(shift -> shift.covers(now));
-        return new TodayShifts(today, onShift, todays.stream()
-                .map(shift -> new CourierShift(OffsetDateTime.ofInstant(shift.startsAt(), LISBON),
-                        OffsetDateTime.ofInstant(shift.endsAt(), LISBON), shift.statusAt(now)))
-                .toList());
+        return new TodayShifts(
+                today,
+                onShift,
+                todays.stream()
+                        .map(shift -> new CourierShift(
+                                OffsetDateTime.ofInstant(shift.startsAt(), LISBON),
+                                OffsetDateTime.ofInstant(shift.endsAt(), LISBON),
+                                shift.statusAt(now)))
+                        .toList());
     }
 }

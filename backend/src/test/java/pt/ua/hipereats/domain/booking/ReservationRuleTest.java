@@ -18,13 +18,15 @@ class ReservationRuleTest {
     @Test
     @DisplayName("BR5: a reservation is still valid at the end of its validity (15 min)")
     void whenTheValidityEndsNow_thenTheReservationIsStillValid() {
-        assertThat(rule.isValidAt(RESERVED_AT, RESERVED_AT.plus(Duration.ofMinutes(15)))).isTrue();
+        assertThat(rule.isValidAt(RESERVED_AT, RESERVED_AT.plus(Duration.ofMinutes(15))))
+                .isTrue();
     }
 
     @Test
     @DisplayName("BR5: a reservation has expired one second after its validity")
     void whenTheValidityEndedASecondAgo_thenTheReservationHasExpired() {
-        assertThat(rule.isValidAt(RESERVED_AT, RESERVED_AT.plus(Duration.ofMinutes(15)).plusSeconds(1)))
+        assertThat(rule.isValidAt(
+                        RESERVED_AT, RESERVED_AT.plus(Duration.ofMinutes(15)).plusSeconds(1)))
                 .isFalse();
     }
 }

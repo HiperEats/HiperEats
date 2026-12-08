@@ -4,7 +4,6 @@ package pt.ua.hipereats.domain.fleet;
 public class StoreAtCapacityException extends RuntimeException {
 
     public StoreAtCapacityException(long storeId, int fleetCapacity) {
-        super("BR13: store " + storeId + " is at its fleet capacity of " + fleetCapacity
-                + " scooters");
+        super("BR13: store " + storeId + " is at its fleet capacity of " + fleetCapacity + " scooters");
     }
 }

@@ -33,17 +33,19 @@ class StoreListIT {
         long zeta = fleet.createStore("ZZ store " + FleetTestData.uniqueCode(), 10);
         long alpha = fleet.createStore("AA store " + FleetTestData.uniqueCode(), 10);
 
-        StoreBody[] stores = client.get().uri("/api/v1/stores")
+        StoreBody[] stores = client.get()
+                .uri("/api/v1/stores")
                 .header("Authorization", "Bearer " + token)
                 .exchange()
-                .expectStatus().isOk()
-                .returnResult(StoreBody[].class).getResponseBody();
+                .expectStatus()
+                .isOk()
+                .returnResult(StoreBody[].class)
+                .getResponseBody();
 
         List<Long> ids = Arrays.stream(stores).map(StoreBody::id).toList();
         assertThat(ids).contains(alpha, zeta);
         assertThat(ids.indexOf(alpha)).isLessThan(ids.indexOf(zeta));
     }
 
-    record StoreBody(long id, String name) {
-    }
+    record StoreBody(long id, String name) {}
 }

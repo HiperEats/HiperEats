@@ -67,13 +67,19 @@ public class StartUseSteps {
     private LocalTime shiftEnd;
     /** The id of the logged-in courier's shift, once loaded. */
     private Long shiftId;
+
     private ResponseSpec response;
     private final List<HttpStatus> bothStatuses = new ArrayList<>();
     private String otherCourierToken;
 
-    public StartUseSteps(RestTestClient client, SeeAvailableScootersSteps fleet, AccountSteps accounts,
-                         TestAccounts testAccounts, TestClock clock, RecordingScooterCommandSender commands,
-                         DataSource dataSource) {
+    public StartUseSteps(
+            RestTestClient client,
+            SeeAvailableScootersSteps fleet,
+            AccountSteps accounts,
+            TestAccounts testAccounts,
+            TestClock clock,
+            RecordingScooterCommandSender commands,
+            DataSource dataSource) {
         this.client = client;
         this.fleet = fleet;
         this.accounts = accounts;
@@ -93,7 +99,9 @@ public class StartUseSteps {
 
     private long idOf(String email) {
         return jdbc.sql("SELECT id FROM user_accounts WHERE email = :email")
-                .param("email", email).query(Long.class).single();
+                .param("email", email)
+                .query(Long.class)
+                .single();
     }
 
     private Instant today(LocalTime time) {
@@ -103,8 +111,10 @@ public class StartUseSteps {
     private long addShift(long courierId) {
         data.addShift(courierId, today(shiftStart), today(shiftEnd));
         return jdbc.sql("SELECT id FROM shifts WHERE courier_id = :courier AND starts_at = :start")
-                .param("courier", courierId).param("start", Timestamp.from(today(shiftStart)))
-                .query(Long.class).single();
+                .param("courier", courierId)
+                .param("start", Timestamp.from(today(shiftStart)))
+                .query(Long.class)
+                .single();
     }
 
     /** The shift of the background, loaded once the courier has logged in (it needs the account). */
@@ -126,18 +136,20 @@ public class StartUseSteps {
             body.put("deliveryAddress", "Rua Direita 10, Aveiro");
             body.put("deliveryDistanceKm", distanceKm);
         }
-        return client.post().uri("/api/v1/bookings")
+        return client.post()
+                .uri("/api/v1/bookings")
                 .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body)
                 .exchange();
     }
 
-    private void putBooking(long courierId, String code, String status, Instant reservedAt, Instant startedAt,
-                            BigDecimal distanceKm) {
-        jdbc.sql("INSERT INTO bookings (courier_id, scooter_code, status, delivery_address, delivery_distance_km,"
-                        + " shift_id, reserved_at, started_at)"
-                        + " VALUES (:courier, :code, :status, 'Rua Direita 10, Aveiro', :km, :shift, :reserved, :started)")
+    private void putBooking(
+            long courierId, String code, String status, Instant reservedAt, Instant startedAt, BigDecimal distanceKm) {
+        jdbc.sql(
+                        "INSERT INTO bookings (courier_id, scooter_code, status, delivery_address, delivery_distance_km,"
+                                + " shift_id, reserved_at, started_at)"
+                                + " VALUES (:courier, :code, :status, 'Rua Direita 10, Aveiro', :km, :shift, :reserved, :started)")
                 .param("courier", courierId)
                 .param("code", code)
                 .param("status", status)
@@ -152,10 +164,19 @@ public class StartUseSteps {
     public void theCourierAlreadyHasAnActiveBooking(String booking) {
         boolean use = booking.equals("use");
         String other = "OTHER-" + UUID.randomUUID();
-        fleet.storeHasAScooterThatIs(fleetStoreOfCourier(), ScooterType.STANDARD, other, 80,
+        fleet.storeHasAScooterThatIs(
+                fleetStoreOfCourier(),
+                ScooterType.STANDARD,
+                other,
+                80,
                 use ? ScooterState.IN_USE : ScooterState.RESERVED);
         Instant now = clock.instant();
-        putBooking(courierId(), fleet.code(other), use ? "IN_USE" : "RESERVED", use ? null : now, use ? now : null,
+        putBooking(
+                courierId(),
+                fleet.code(other),
+                use ? "IN_USE" : "RESERVED",
+                use ? null : now,
+                use ? now : null,
                 BigDecimal.ONE);
     }
 
@@ -167,14 +188,16 @@ public class StartUseSteps {
     @Given("the courier reserved {string} at {time} for a delivery {bigdecimal} km away")
     public void theCourierReserved(String code, LocalTime at, BigDecimal distanceKm) {
         jdbc.sql("UPDATE scooters SET state = 'RESERVED' WHERE code = :code")
-                .param("code", fleet.code(code)).update();
+                .param("code", fleet.code(code))
+                .update();
         putBooking(courierId(), fleet.code(code), "RESERVED", today(at), null, distanceKm);
     }
 
     @Given("scooter {string} is in maintenance")
     public void scooterIsInMaintenance(String code) {
         jdbc.sql("UPDATE scooters SET state = 'MAINTENANCE' WHERE code = :code")
-                .param("code", fleet.code(code)).update();
+                .param("code", fleet.code(code))
+                .update();
     }
 
     @Given("another courier of store {string} is on shift")
@@ -225,17 +248,23 @@ public class StartUseSteps {
         }
     }
 
-    private HttpStatus race(CountDownLatch go, String token, String code, BigDecimal distanceKm) throws InterruptedException {
+    private HttpStatus race(CountDownLatch go, String token, String code, BigDecimal distanceKm)
+            throws InterruptedException {
         go.await();
-        return HttpStatus.valueOf(startUse(token, code, distanceKm).returnResult().getStatus().value());
+        return HttpStatus.valueOf(
+                startUse(token, code, distanceKm).returnResult().getStatus().value());
     }
 
     @Then("the use {}")
     public void theUse(String result) {
         if (result.equals("starts")) {
-            response.expectStatus().isCreated()
-                    .expectHeader().exists("Location")
-                    .expectBody().jsonPath("$.status").isEqualTo("IN_USE");
+            response.expectStatus()
+                    .isCreated()
+                    .expectHeader()
+                    .exists("Location")
+                    .expectBody()
+                    .jsonPath("$.status")
+                    .isEqualTo("IN_USE");
             return;
         }
         String prefix = "is refused because ";
@@ -243,8 +272,10 @@ public class StartUseSteps {
         if (refusal == null) {
             throw new IllegalArgumentException("Unknown result: " + result);
         }
-        var body = response.expectStatus().isEqualTo(refusal.status())
-                .expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+        var body = response.expectStatus()
+                .isEqualTo(refusal.status())
+                .expectHeader()
+                .contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
                 .expectBody();
         if (refusal.rule() != null) {
             body.jsonPath("$.rule").isEqualTo(refusal.rule());
@@ -277,6 +308,5 @@ public class StartUseSteps {
         assertThat(bothStatuses).containsExactlyInAnyOrder(HttpStatus.CREATED, HttpStatus.CONFLICT);
     }
 
-    private record Refusal(HttpStatus status, String rule) {
-    }
+    private record Refusal(HttpStatus status, String rule) {}
 }

@@ -9,5 +9,4 @@ package pt.ua.hipereats.simulator.domain;
  * @param standardScooters  number of standard scooters
  * @param longRangeScooters number of long-range scooters
  */
-public record Store(String code, String name, GeoPoint location, int standardScooters, int longRangeScooters) {
-}
+public record Store(String code, String name, GeoPoint location, int standardScooters, int longRangeScooters) {}

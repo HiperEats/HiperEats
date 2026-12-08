@@ -15,6 +15,7 @@ class MqttTopicsTest {
 
     @Test
     void whenCommandTopicReceived_thenScooterCodeIsExtracted() {
-        assertThat(MqttTopics.scooterCodeOf("hipereats/scooters/IL-07/commands")).isEqualTo("IL-07");
+        assertThat(MqttTopics.scooterCodeOf("hipereats/scooters/IL-07/commands"))
+                .isEqualTo("IL-07");
     }
 }

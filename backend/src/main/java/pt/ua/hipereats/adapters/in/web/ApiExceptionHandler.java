@@ -13,13 +13,13 @@ import pt.ua.hipereats.application.CannotDeactivateLastAdminException;
 import pt.ua.hipereats.application.CannotDeactivateOwnAccountException;
 import pt.ua.hipereats.application.DeliveryNotAllowedException;
 import pt.ua.hipereats.application.DeliveryRequiredException;
-import pt.ua.hipereats.application.ReservationExpiredException;
-import pt.ua.hipereats.domain.booking.BookingNotFoundException;
 import pt.ua.hipereats.application.EmailAlreadyUsedException;
 import pt.ua.hipereats.application.IdentityProviderUnavailableException;
 import pt.ua.hipereats.application.InvalidCredentialsException;
 import pt.ua.hipereats.application.PasswordRejectedException;
+import pt.ua.hipereats.application.ReservationExpiredException;
 import pt.ua.hipereats.domain.account.InvalidAccountException;
+import pt.ua.hipereats.domain.booking.BookingNotFoundException;
 import pt.ua.hipereats.domain.booking.BookingRefusedException;
 import pt.ua.hipereats.domain.fleet.ScooterCodeAlreadyUsedException;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
@@ -50,13 +50,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
      * client can try again in a few seconds.
      */
     @ExceptionHandler(IdentityProviderUnavailableException.class)
-    ProblemDetail identityProviderUnavailable(IdentityProviderUnavailableException exception,
-                                              HttpServletRequest request) {
+    ProblemDetail identityProviderUnavailable(
+            IdentityProviderUnavailableException exception, HttpServletRequest request) {
         logger.error("Identity provider unavailable", exception);
         String what = request.getRequestURI().startsWith("/api/v1/users")
-                ? "Accounts cannot be created" : "Logging in is not available";
-        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
-                what + " right now. Try again in a few seconds.");
+                ? "Accounts cannot be created"
+                : "Logging in is not available";
+        return ProblemDetail.forStatusAndDetail(
+                HttpStatus.SERVICE_UNAVAILABLE, what + " right now. Try again in a few seconds.");
     }
 
     /** The email is the login name, so two accounts cannot share it (HE-35). */
@@ -74,8 +75,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     /** Invalid input, like any other field (HE-35); the detail says what the password needs. */
     @ExceptionHandler(PasswordRejectedException.class)
     ProblemDetail passwordRejected(PasswordRejectedException exception) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
-                "The password must have at least 8 characters and must not be the email.");
+        return ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST, "The password must have at least 8 characters and must not be the email.");
     }
 
     @ExceptionHandler(AccountNotFoundException.class)
@@ -97,8 +98,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(StoreAtCapacityException.class)
     ProblemDetail storeAtCapacity(StoreAtCapacityException e) {
-        ProblemDetail problem =
-                ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
         problem.setTitle("Store at capacity");
         problem.setProperty("rule", "BR13");
         return problem;
@@ -135,8 +135,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     /** A business rule refuses the booking (HE-32): 422, naming the rule. */
     @ExceptionHandler(BookingRefusedException.class)
     ProblemDetail bookingRefused(BookingRefusedException e) {
-        ProblemDetail problem =
-                ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
         problem.setTitle("Booking refused");
         problem.setProperty("rule", e.rule());
         return problem;
@@ -169,8 +168,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
      */
     @ExceptionHandler(ConcurrencyFailureException.class)
     ProblemDetail concurrentChange(ConcurrencyFailureException e) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
-                "Another change of the same resource is in progress; try again");
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT, "Another change of the same resource is in progress; try again");
         problem.setTitle("Concurrent change");
         return problem;
     }

@@ -66,7 +66,15 @@ class BookingEntity {
     }
 
     Booking toDomain() {
-        return new Booking(id, courierId, scooterCode, status, deliveryAddress, deliveryDistanceKm, shiftId,
-                reservedAt, startedAt);
+        return new Booking(
+                id,
+                courierId,
+                scooterCode,
+                status,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt);
     }
 }

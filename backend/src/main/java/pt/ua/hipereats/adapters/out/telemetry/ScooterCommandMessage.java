@@ -16,7 +16,8 @@ record ScooterCommandMessage(String commandId, String type, String sentAt) {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     static ScooterCommandMessage unlock(String commandId, Instant sentAt) {
-        return new ScooterCommandMessage(commandId, "UNLOCK", sentAt.truncatedTo(ChronoUnit.MILLIS).toString());
+        return new ScooterCommandMessage(
+                commandId, "UNLOCK", sentAt.truncatedTo(ChronoUnit.MILLIS).toString());
     }
 
     static String topicOf(String scooterCode) {

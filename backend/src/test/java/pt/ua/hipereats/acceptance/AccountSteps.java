@@ -64,7 +64,8 @@ public class AccountSteps {
     }
 
     private ResponseSpec logIn(String email, String password) {
-        return client.post().uri("/api/v1/sessions")
+        return client.post()
+                .uri("/api/v1/sessions")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("email", email, "password", password))
                 .exchange();
@@ -99,7 +100,8 @@ public class AccountSteps {
 
     private String tokenOf(String email, String password) {
         return logIn(email, password)
-                .expectStatus().isOk()
+                .expectStatus()
+                .isOk()
                 .returnResult(SessionBody.class)
                 .getResponseBody()
                 .accessToken();
@@ -107,19 +109,24 @@ public class AccountSteps {
 
     /** The id of an account, as the admin sees it in the list of accounts. */
     private long idOf(String email) {
-        UserBody[] users = client.get().uri("/api/v1/users")
+        UserBody[] users = client.get()
+                .uri("/api/v1/users")
                 .header("Authorization", "Bearer " + adminToken)
                 .exchange()
-                .expectStatus().isOk()
+                .expectStatus()
+                .isOk()
                 .returnResult(UserBody[].class)
                 .getResponseBody();
-        return Arrays.stream(users).filter(u -> u.email().equals(email)).findFirst()
+        return Arrays.stream(users)
+                .filter(u -> u.email().equals(email))
+                .findFirst()
                 .orElseThrow(() -> new AssertionError("No account " + email))
                 .id();
     }
 
     private ResponseSpec deactivate(String email, String token) {
-        return client.patch().uri("/api/v1/users/{id}", idOf(email))
+        return client.patch()
+                .uri("/api/v1/users/{id}", idOf(email))
                 .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("active", false))
@@ -133,8 +140,12 @@ public class AccountSteps {
 
     @When("the admin deactivates the account {string}")
     public void theAdminDeactivatesTheAccount(String email) {
-        deactivate(email, adminToken).expectStatus().isOk()
-                .expectBody().jsonPath("$.active").isEqualTo(false);
+        deactivate(email, adminToken)
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.active")
+                .isEqualTo(false);
     }
 
     @When("the user tries to deactivate the account {string}")
@@ -144,8 +155,12 @@ public class AccountSteps {
 
     @Then("{string} cannot log in with password {string}")
     public void cannotLogInWithPassword(String email, String password) {
-        logIn(email, password).expectStatus().isUnauthorized()
-                .expectBody().jsonPath("$.accessToken").doesNotExist();
+        logIn(email, password)
+                .expectStatus()
+                .isUnauthorized()
+                .expectBody()
+                .jsonPath("$.accessToken")
+                .doesNotExist();
     }
 
     @Then("{string} can still log in with password {string}")
@@ -159,13 +174,15 @@ public class AccountSteps {
         // malformed, and the step would pass without testing the deactivation.
         String token = tokensByEmail.get(email);
         if (token == null) {
-            throw new AssertionError("No token of " + email + ": log in first with \"" + email
-                    + " is logged in with password ...\"");
+            throw new AssertionError(
+                    "No token of " + email + ": log in first with \"" + email + " is logged in with password ...\"");
         }
-        client.get().uri("/api/v1/users")
+        client.get()
+                .uri("/api/v1/users")
                 .header("Authorization", "Bearer " + token)
                 .exchange()
-                .expectStatus().isUnauthorized();
+                .expectStatus()
+                .isUnauthorized();
     }
 
     /** The response of another feature's step, for the generic checks here ("the request is forbidden"). */
@@ -195,14 +212,16 @@ public class AccountSteps {
 
     @When("the user tries to list the user accounts")
     public void theUserTriesToListTheUserAccounts() {
-        response = client.get().uri("/api/v1/users")
+        response = client.get()
+                .uri("/api/v1/users")
                 .header("Authorization", "Bearer " + accessToken)
                 .exchange();
     }
 
     @When("the user tries to change the rules of use")
     public void theUserTriesToChangeTheRulesOfUse() {
-        response = client.put().uri("/api/v1/rules")
+        response = client.put()
+                .uri("/api/v1/rules")
                 .header("Authorization", "Bearer " + accessToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("reservationValidityMinutes", 10))
@@ -211,18 +230,26 @@ public class AccountSteps {
 
     @Then("the login succeeds with the role {role}")
     public void theLoginSucceedsWithTheRole(Role role) {
-        response.expectStatus().isOk()
+        response.expectStatus()
+                .isOk()
                 .expectBody()
-                .jsonPath("$.role").isEqualTo(role.name())
-                .jsonPath("$.tokenType").isEqualTo("Bearer")
-                .jsonPath("$.accessToken").isNotEmpty()
-                .jsonPath("$.expiresAt").isNotEmpty();
+                .jsonPath("$.role")
+                .isEqualTo(role.name())
+                .jsonPath("$.tokenType")
+                .isEqualTo("Bearer")
+                .jsonPath("$.accessToken")
+                .isNotEmpty()
+                .jsonPath("$.expiresAt")
+                .isNotEmpty();
     }
 
     @Then("the login is refused")
     public void theLoginIsRefused() {
-        response.expectStatus().isUnauthorized()
-                .expectBody().jsonPath("$.accessToken").doesNotExist();
+        response.expectStatus()
+                .isUnauthorized()
+                .expectBody()
+                .jsonPath("$.accessToken")
+                .doesNotExist();
     }
 
     @Then("the request is refused as not authenticated")
@@ -266,7 +293,8 @@ public class AccountSteps {
         body.put("role", role);
         body.put("storeId", store == null ? null : stores.getOrDefault(store, NO_STORE));
         body.put("password", password);
-        return client.post().uri("/api/v1/users")
+        return client.post()
+                .uri("/api/v1/users")
                 .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body)
@@ -283,14 +311,18 @@ public class AccountSteps {
         response = createAccount(adminToken, email, role.name(), null, TestAccounts.PASSWORD);
     }
 
-    @When("the admin creates an account for {string} with the role {role} at store {string} and the initial password {string}")
+    @When(
+            "the admin creates an account for {string} with the role {role} at store {string} and the initial password {string}")
     public void theAdminCreatesAnAccountWithPassword(String email, Role role, String store, String password) {
         response = createAccount(adminToken, email, role.name(), store, password);
     }
 
-    @Given("the admin created an account for {string} with the role {role} at store {string} and the initial password {string}")
+    @Given(
+            "the admin created an account for {string} with the role {role} at store {string} and the initial password {string}")
     public void theAdminCreatedAnAccount(String email, Role role, String store, String password) {
-        createAccount(adminToken, email, role.name(), store, password).expectStatus().isCreated();
+        createAccount(adminToken, email, role.name(), store, password)
+                .expectStatus()
+                .isCreated();
     }
 
     @When("the admin creates an account for {string} with the unknown role {string} at store {string}")
@@ -310,10 +342,15 @@ public class AccountSteps {
 
     @Then("the account is created with the role {role}")
     public void theAccountIsCreatedWithTheRole(Role role) {
-        response.expectStatus().isCreated()
-                .expectHeader().exists("Location")
-                .expectBody().jsonPath("$.role").isEqualTo(role.name())
-                .jsonPath("$.active").isEqualTo(true);
+        response.expectStatus()
+                .isCreated()
+                .expectHeader()
+                .exists("Location")
+                .expectBody()
+                .jsonPath("$.role")
+                .isEqualTo(role.name())
+                .jsonPath("$.active")
+                .isEqualTo(true);
     }
 
     @Then("the account belongs to store {string}")
@@ -332,15 +369,15 @@ public class AccountSteps {
         if (status == null) {
             throw new IllegalArgumentException("Unknown reason: " + reason);
         }
-        response.expectStatus().isEqualTo(status)
-                .expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+        response.expectStatus()
+                .isEqualTo(status)
+                .expectHeader()
+                .contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
     /** The part of the login response the steps need. */
-    record SessionBody(String accessToken) {
-    }
+    record SessionBody(String accessToken) {}
 
     /** The part of an account in the list that the steps need. */
-    record UserBody(long id, String email) {
-    }
+    record UserBody(long id, String email) {}
 }

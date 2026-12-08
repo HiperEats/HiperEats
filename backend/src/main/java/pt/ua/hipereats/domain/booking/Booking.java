@@ -14,8 +14,16 @@ import java.util.Objects;
  * @param reservedAt         when the scooter was reserved; null for a use started right away
  * @param startedAt          when the use started; null while it is a reservation
  */
-public record Booking(Long id, long courierId, String scooterCode, BookingStatus status, String deliveryAddress,
-                      BigDecimal deliveryDistanceKm, long shiftId, Instant reservedAt, Instant startedAt) {
+public record Booking(
+        Long id,
+        long courierId,
+        String scooterCode,
+        BookingStatus status,
+        String deliveryAddress,
+        BigDecimal deliveryDistanceKm,
+        long shiftId,
+        Instant reservedAt,
+        Instant startedAt) {
 
     public Booking {
         Objects.requireNonNull(scooterCode, "scooterCode");
@@ -25,10 +33,23 @@ public record Booking(Long id, long courierId, String scooterCode, BookingStatus
     }
 
     /** A use started right away, without a reservation (HE-32). */
-    public static Booking startUse(long courierId, String scooterCode, String deliveryAddress,
-                                   BigDecimal deliveryDistanceKm, long shiftId, Instant at) {
-        return new Booking(null, courierId, scooterCode, BookingStatus.IN_USE, deliveryAddress,
-                deliveryDistanceKm, shiftId, null, at);
+    public static Booking startUse(
+            long courierId,
+            String scooterCode,
+            String deliveryAddress,
+            BigDecimal deliveryDistanceKm,
+            long shiftId,
+            Instant at) {
+        return new Booking(
+                null,
+                courierId,
+                scooterCode,
+                BookingStatus.IN_USE,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                null,
+                at);
     }
 
     /**
@@ -41,8 +62,16 @@ public record Booking(Long id, long courierId, String scooterCode, BookingStatus
         if (status != BookingStatus.RESERVED) {
             throw new IllegalStateException("Booking " + id + " is " + status + ", not a reservation");
         }
-        return new Booking(id, courierId, scooterCode, BookingStatus.IN_USE, deliveryAddress, deliveryDistanceKm,
-                currentShiftId, reservedAt, at);
+        return new Booking(
+                id,
+                courierId,
+                scooterCode,
+                BookingStatus.IN_USE,
+                deliveryAddress,
+                deliveryDistanceKm,
+                currentShiftId,
+                reservedAt,
+                at);
     }
 
     /** Whether the booking still holds its scooter (BR4). */
@@ -56,7 +85,15 @@ public record Booking(Long id, long courierId, String scooterCode, BookingStatus
 
     /** The same booking with the id it was stored with. */
     public Booking withId(long newId) {
-        return new Booking(newId, courierId, scooterCode, status, deliveryAddress, deliveryDistanceKm, shiftId,
-                reservedAt, startedAt);
+        return new Booking(
+                newId,
+                courierId,
+                scooterCode,
+                status,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt);
     }
 }

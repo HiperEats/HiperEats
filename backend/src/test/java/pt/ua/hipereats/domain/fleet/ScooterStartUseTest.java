@@ -48,7 +48,6 @@ class ScooterStartUseTest {
     void whenScooterIsNotReserved_thenAReservedUseCannotStart(ScooterState state) {
         Scooter scooter = scooterIn(state);
 
-        assertThatThrownBy(scooter::startReservedUse)
-                .isInstanceOf(ScooterStateChangeRefusedException.class);
+        assertThatThrownBy(scooter::startReservedUse).isInstanceOf(ScooterStateChangeRefusedException.class);
     }
 }

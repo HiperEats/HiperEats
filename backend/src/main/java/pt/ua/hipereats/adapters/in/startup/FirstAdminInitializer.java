@@ -45,7 +45,10 @@ public class FirstAdminInitializer implements ApplicationRunner {
         } catch (RuntimeException e) {
             // Keycloak down, a password against the policy, an invalid email or one already used by
             // another account: the backend starts all the same and the log says why.
-            LOG.error("Could not create the first admin {}: {}. Restart the backend to try again.", email, e.getMessage());
+            LOG.error(
+                    "Could not create the first admin {}: {}. Restart the backend to try again.",
+                    email,
+                    e.getMessage());
         }
     }
 }

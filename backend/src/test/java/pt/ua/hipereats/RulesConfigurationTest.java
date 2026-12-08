@@ -38,19 +38,23 @@ class RulesConfigurationTest {
     @Requirement("HE-31")
     @DisplayName("BR14: the limit of a standard scooter is read from hipereats.rules.scooter-type.standard-max-km")
     void whenStandardLimitIsConfiguredAt3Km_thenTheRuleUsesIt() {
-        application.withPropertyValues("hipereats.rules.scooter-type.standard-max-km=3")
+        application
+                .withPropertyValues("hipereats.rules.scooter-type.standard-max-km=3")
                 .run(context -> {
                     ScooterTypeRule rule = context.getBean(ScooterTypeRule.class);
 
-                    assertThat(rule.serves(ScooterType.STANDARD, new BigDecimal("3.00"))).isTrue();
-                    assertThat(rule.serves(ScooterType.STANDARD, new BigDecimal("3.01"))).isFalse();
+                    assertThat(rule.serves(ScooterType.STANDARD, new BigDecimal("3.00")))
+                            .isTrue();
+                    assertThat(rule.serves(ScooterType.STANDARD, new BigDecimal("3.01")))
+                            .isFalse();
                 });
     }
 
     @Test
     @Requirement("HE-31")
     void whenStandardLimitIsNotConfigured_thenApplicationDoesNotStart() {
-        application.run(context -> assertThat(context).getFailure()
+        application.run(context -> assertThat(context)
+                .getFailure()
                 .hasStackTraceContaining("hipereats.rules.scooter-type.standard-max-km"));
     }
 
@@ -58,7 +62,9 @@ class RulesConfigurationTest {
     @Requirement("HE-61")
     @DisplayName("BR8: the low-battery alert level is read from hipereats.rules.low-battery.alert-level-percent")
     void whenAlertLevelIsConfiguredAt20Percent_thenTheRuleUsesIt() {
-        application.withPropertyValues("hipereats.rules.scooter-type.standard-max-km=2",
+        application
+                .withPropertyValues(
+                        "hipereats.rules.scooter-type.standard-max-km=2",
                         "hipereats.rules.low-battery.alert-level-percent=20")
                 .run(context -> {
                     LowBatteryRule rule = context.getBean(LowBatteryRule.class);
@@ -81,7 +87,8 @@ class RulesConfigurationTest {
                         "hipereats.rules.scooter-type.standard-max-km=2",
                         "hipereats.rules.delivery-radius-km=3",
                         "hipereats.rules.reservation.validity-minutes=15")
-                .run(context -> assertThat(context).getFailure()
+                .run(context -> assertThat(context)
+                        .getFailure()
                         .hasStackTraceContaining("hipereats.rules.low-battery.alert-level-percent"));
     }
 
@@ -89,8 +96,9 @@ class RulesConfigurationTest {
     @Requirement("HE-32")
     @DisplayName("BR2: the delivery radius is read from hipereats.rules.delivery-radius-km")
     void whenDeliveryRadiusIsConfiguredAt4Km_thenTheRuleUsesIt() {
-        application.withPropertyValues("hipereats.rules.scooter-type.standard-max-km=2",
-                        "hipereats.rules.delivery-radius-km=4")
+        application
+                .withPropertyValues(
+                        "hipereats.rules.scooter-type.standard-max-km=2", "hipereats.rules.delivery-radius-km=4")
                 .run(context -> {
                     DeliveryRadiusRule rule = context.getBean(DeliveryRadiusRule.class);
 
@@ -103,14 +111,19 @@ class RulesConfigurationTest {
     @Requirement("HE-32")
     @DisplayName("BR5: the reservation validity is read from hipereats.rules.reservation.validity-minutes")
     void whenReservationValidityIsConfiguredAt10Minutes_thenTheRuleUsesIt() {
-        application.withPropertyValues("hipereats.rules.scooter-type.standard-max-km=2",
+        application
+                .withPropertyValues(
+                        "hipereats.rules.scooter-type.standard-max-km=2",
                         "hipereats.rules.reservation.validity-minutes=10")
                 .run(context -> {
                     ReservationRule rule = context.getBean(ReservationRule.class);
                     Instant reservedAt = Instant.parse("2026-12-07T19:00:00Z");
 
-                    assertThat(rule.isValidAt(reservedAt, reservedAt.plus(Duration.ofMinutes(10)))).isTrue();
-                    assertThat(rule.isValidAt(reservedAt, reservedAt.plus(Duration.ofMinutes(10)).plusSeconds(1)))
+                    assertThat(rule.isValidAt(reservedAt, reservedAt.plus(Duration.ofMinutes(10))))
+                            .isTrue();
+                    assertThat(rule.isValidAt(
+                                    reservedAt,
+                                    reservedAt.plus(Duration.ofMinutes(10)).plusSeconds(1)))
                             .isFalse();
                 });
     }

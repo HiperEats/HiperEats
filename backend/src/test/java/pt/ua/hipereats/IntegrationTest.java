@@ -26,7 +26,11 @@ import org.springframework.context.annotation.Import;
 @Documented
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
-@Import({PostgresTestcontainersConfiguration.class, KeycloakTestcontainersConfiguration.class, TestAccounts.class,
-        TestClockConfiguration.class, ScooterCommandsTestConfiguration.class})
-public @interface IntegrationTest {
-}
+@Import({
+    PostgresTestcontainersConfiguration.class,
+    KeycloakTestcontainersConfiguration.class,
+    TestAccounts.class,
+    TestClockConfiguration.class,
+    ScooterCommandsTestConfiguration.class
+})
+public @interface IntegrationTest {}

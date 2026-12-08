@@ -10,8 +10,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
-import pt.ua.hipereats.application.port.in.StartUseCommand;
 import pt.ua.hipereats.application.port.in.CourierBookingQuery;
+import pt.ua.hipereats.application.port.in.StartUseCommand;
 import pt.ua.hipereats.application.port.in.StartUseUseCase;
 import pt.ua.hipereats.application.port.out.BookingRepository;
 import pt.ua.hipereats.application.port.out.ScooterCommandSender;
@@ -67,10 +67,19 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
     private final TransactionOperations transaction;
 
     @SuppressWarnings("java:S107") // one port or rule per dependency
-    public StartUseService(UserAccountRepository accounts, ScooterRepository scooters, ShiftRepository shifts,
-                           BookingRepository bookings, TelemetryRepository telemetry, ScooterCommandSender commands,
-                           RangeRule rangeRule, ScooterTypeRule typeRule, DeliveryRadiusRule radiusRule,
-                           ReservationRule reservationRule, Clock clock, TransactionOperations transaction) {
+    public StartUseService(
+            UserAccountRepository accounts,
+            ScooterRepository scooters,
+            ShiftRepository shifts,
+            BookingRepository bookings,
+            TelemetryRepository telemetry,
+            ScooterCommandSender commands,
+            RangeRule rangeRule,
+            ScooterTypeRule typeRule,
+            DeliveryRadiusRule radiusRule,
+            ReservationRule reservationRule,
+            Clock clock,
+            TransactionOperations transaction) {
         this.accounts = accounts;
         this.scooters = scooters;
         this.shifts = shifts;
@@ -101,8 +110,8 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
     @Transactional(readOnly = true)
     public Optional<Booking> findForCourier(String courierEmail, long bookingId) {
         return accounts.findByEmail(UserAccount.normalizeEmail(courierEmail))
-                .flatMap(courier -> bookings.findById(bookingId)
-                        .filter(booking -> booking.courierId() == courier.id()));
+                .flatMap(
+                        courier -> bookings.findById(bookingId).filter(booking -> booking.courierId() == courier.id()));
     }
 
     private Booking startInTransaction(String courierEmail, StartUseCommand command) {
@@ -137,8 +146,13 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
                 throw new BookingRefusedException("BR4", "The courier already has an active booking");
             }
             checkDelivery(scooter, command);
-            use = Booking.startUse(courier.id(), scooter.code(), command.deliveryAddress().strip(),
-                    command.deliveryDistanceKm(), shiftId, now);
+            use = Booking.startUse(
+                    courier.id(),
+                    scooter.code(),
+                    command.deliveryAddress().strip(),
+                    command.deliveryDistanceKm(),
+                    shiftId,
+                    now);
         }
         scooters.update(inUse, scooter.state());
         return bookings.save(use);
@@ -158,23 +172,30 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
 
     private void checkDelivery(Scooter scooter, StartUseCommand command) {
         BigDecimal distance = command.deliveryDistanceKm();
-        if (distance == null || command.deliveryAddress() == null || command.deliveryAddress().isBlank()) {
+        if (distance == null
+                || command.deliveryAddress() == null
+                || command.deliveryAddress().isBlank()) {
             throw new DeliveryRequiredException();
         }
         if (!radiusRule.covers(distance)) {
-            throw new BookingRefusedException("BR2", "The delivery address is " + distance
-                    + " km from the store, beyond the delivery radius of " + radiusRule.radiusKm() + " km");
+            throw new BookingRefusedException(
+                    "BR2",
+                    "The delivery address is " + distance + " km from the store, beyond the delivery radius of "
+                            + radiusRule.radiusKm() + " km");
         }
         if (!typeRule.serves(scooter.type(), distance)) {
-            throw new BookingRefusedException("BR14", "A delivery " + distance
-                    + " km away needs a long-range scooter");
+            throw new BookingRefusedException("BR14", "A delivery " + distance + " km away needs a long-range scooter");
         }
-        int battery = telemetry.findLatest(scooter.code()).map(TelemetryReading::batteryPercent)
-                .orElseThrow(() -> new BookingRefusedException("BR1",
-                        "Scooter " + scooter.code() + " has not reported its battery yet"));
+        int battery = telemetry
+                .findLatest(scooter.code())
+                .map(TelemetryReading::batteryPercent)
+                .orElseThrow(() -> new BookingRefusedException(
+                        "BR1", "Scooter " + scooter.code() + " has not reported its battery yet"));
         if (!rangeRule.covers(scooter.type(), battery, distance)) {
-            throw new BookingRefusedException("BR1", "The battery (" + battery + " %) does not cover "
-                    + rangeRule.requiredRangeKm(distance) + " km, the round trip with its margin");
+            throw new BookingRefusedException(
+                    "BR1",
+                    "The battery (" + battery + " %) does not cover " + rangeRule.requiredRangeKm(distance)
+                            + " km, the round trip with its margin");
         }
     }
 }

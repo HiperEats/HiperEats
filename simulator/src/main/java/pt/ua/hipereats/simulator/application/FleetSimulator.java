@@ -35,14 +35,20 @@ public class FleetSimulator {
     private final Map<String, SimulatedScooter> fleet = new LinkedHashMap<>();
     /** Commands already handled, as "scooterCode/commandId": an id only identifies a command per scooter. */
     private final Set<String> handledCommands = new HashSet<>();
+
     private final TripPlanner tripPlanner;
     private final FleetPublisher publisher;
     private final Clock clock;
     private final Duration tickInterval;
     private final double speedKmh;
 
-    public FleetSimulator(List<SimulatedScooter> scooters, TripPlanner tripPlanner, FleetPublisher publisher,
-                          Clock clock, Duration tickInterval, double speedKmh) {
+    public FleetSimulator(
+            List<SimulatedScooter> scooters,
+            TripPlanner tripPlanner,
+            FleetPublisher publisher,
+            Clock clock,
+            Duration tickInterval,
+            double speedKmh) {
         scooters.forEach(scooter -> fleet.put(scooter.code(), scooter));
         this.tripPlanner = tripPlanner;
         this.publisher = publisher;
@@ -98,7 +104,10 @@ public class FleetSimulator {
             boolean started = scooter.unlock(tripPlanner.plan(scooter));
             // Only now: if the unlock fails, the same command sent again must not be acknowledged.
             handledCommands.add(handledCommand);
-            log.info("Unlock {} for {}: {}", command.commandId(), scooterCode,
+            log.info(
+                    "Unlock {} for {}: {}",
+                    command.commandId(),
+                    scooterCode,
                     started ? "trip started" : "already on a trip");
         }
         publisher.publishAck(new CommandAck(command.commandId(), scooterCode, command.type(), now()));

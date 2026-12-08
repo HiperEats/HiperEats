@@ -13,6 +13,7 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -28,7 +29,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
-import java.util.Optional;
 import pt.ua.hipereats.application.DeliveryNotAllowedException;
 import pt.ua.hipereats.application.DeliveryRequiredException;
 import pt.ua.hipereats.application.ReservationExpiredException;
@@ -65,29 +65,52 @@ class BookingControllerTest {
     @MockitoBean
     private CourierBookingQuery bookings;
 
-    private static final Booking USE = new Booking(42L, 1L, "AV-01", BookingStatus.IN_USE,
-            "Rua Direita 10, Aveiro", new BigDecimal("1.5"), 9L, null, Instant.parse("2026-12-07T19:40:00Z"));
+    private static final Booking USE = new Booking(
+            42L,
+            1L,
+            "AV-01",
+            BookingStatus.IN_USE,
+            "Rua Direita 10, Aveiro",
+            new BigDecimal("1.5"),
+            9L,
+            null,
+            Instant.parse("2026-12-07T19:40:00Z"));
 
     private static RequestPostProcessor courier() {
-        Jwt token = Jwt.withTokenValue("token").header("alg", "none").claim("email", RITA).build();
-        return authentication(new JwtAuthenticationToken(token,
-                List.of(new SimpleGrantedAuthority("ROLE_COURIER")), RITA));
+        Jwt token = Jwt.withTokenValue("token")
+                .header("alg", "none")
+                .claim("email", RITA)
+                .build();
+        return authentication(
+                new JwtAuthenticationToken(token, List.of(new SimpleGrantedAuthority("ROLE_COURIER")), RITA));
     }
 
     private MvcTestResult post(String body, RequestPostProcessor user) {
-        return mvc.post().uri(BOOKINGS).with(user).contentType(MediaType.APPLICATION_JSON).content(body).exchange();
+        return mvc.post()
+                .uri(BOOKINGS)
+                .with(user)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .exchange();
     }
 
     @Test
     void whenCourierStartsAUse_then201WithTheUseAndItsLocation() {
-        given(startUse.start(RITA, COMMAND)).willReturn(new Booking(42L, 1L, "AV-01", BookingStatus.IN_USE,
-                "Rua Direita 10, Aveiro", new BigDecimal("1.5"), 9L, null,
-                Instant.parse("2026-12-07T19:40:00Z")));
+        given(startUse.start(RITA, COMMAND))
+                .willReturn(new Booking(
+                        42L,
+                        1L,
+                        "AV-01",
+                        BookingStatus.IN_USE,
+                        "Rua Direita 10, Aveiro",
+                        new BigDecimal("1.5"),
+                        9L,
+                        null,
+                        Instant.parse("2026-12-07T19:40:00Z")));
 
         MvcTestResult result = post(BODY, courier());
 
-        assertThat(result).hasStatus(HttpStatus.CREATED)
-                .hasHeader("Location", "http://localhost/api/v1/bookings/42");
+        assertThat(result).hasStatus(HttpStatus.CREATED).hasHeader("Location", "http://localhost/api/v1/bookings/42");
         assertThat(result).bodyJson().isStrictlyEqualTo("""
                 {"id": 42, "scooterCode": "AV-01", "status": "IN_USE",
                  "deliveryAddress": "Rua Direita 10, Aveiro", "deliveryDistanceKm": 1.5, "shiftId": 9,
@@ -97,9 +120,17 @@ class BookingControllerTest {
 
     @Test
     void whenCourierStartsTheUseOfTheirReservation_thenTheDeliveryMayBeLeftOut() {
-        given(startUse.start(RITA, new StartUseCommand("AV-01", null, null))).willReturn(new Booking(7L, 1L,
-                "AV-01", BookingStatus.IN_USE, "Rua", BigDecimal.ONE, 9L, Instant.parse("2026-12-07T19:30:00Z"),
-                Instant.parse("2026-12-07T19:40:00Z")));
+        given(startUse.start(RITA, new StartUseCommand("AV-01", null, null)))
+                .willReturn(new Booking(
+                        7L,
+                        1L,
+                        "AV-01",
+                        BookingStatus.IN_USE,
+                        "Rua",
+                        BigDecimal.ONE,
+                        9L,
+                        Instant.parse("2026-12-07T19:30:00Z"),
+                        Instant.parse("2026-12-07T19:40:00Z")));
 
         assertThat(post("""
                 {"scooterCode": "AV-01"}
@@ -117,22 +148,27 @@ class BookingControllerTest {
 
     @Test
     void whenNoToken_then401() {
-        assertThat(mvc.post().uri(BOOKINGS).contentType(MediaType.APPLICATION_JSON).content(BODY).exchange())
+        assertThat(mvc.post()
+                        .uri(BOOKINGS)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY)
+                        .exchange())
                 .hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-        "{}",
-        "{\"scooterCode\": \"\"}",
-        "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \"Rua\", \"deliveryDistanceKm\": 0}",
-        "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \"Rua\", \"deliveryDistanceKm\": -1}",
-        "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \" \", \"deliveryDistanceKm\": 1}",
-        "{\"scooterCode\": \"AV-01\", \"deliveryDistanceKm\": 1}",
-        "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \"Rua\", \"deliveryDistanceKm\": 0.001}",
-        "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \"Rua\", \"deliveryDistanceKm\": 1.255}",
-        "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \"Rua\", \"deliveryDistanceKm\": 10000}"
-    })
+    @ValueSource(
+            strings = {
+                "{}",
+                "{\"scooterCode\": \"\"}",
+                "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \"Rua\", \"deliveryDistanceKm\": 0}",
+                "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \"Rua\", \"deliveryDistanceKm\": -1}",
+                "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \" \", \"deliveryDistanceKm\": 1}",
+                "{\"scooterCode\": \"AV-01\", \"deliveryDistanceKm\": 1}",
+                "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \"Rua\", \"deliveryDistanceKm\": 0.001}",
+                "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \"Rua\", \"deliveryDistanceKm\": 1.255}",
+                "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \"Rua\", \"deliveryDistanceKm\": 10000}"
+            })
     void whenTheBodyIsInvalid_then400(String body) {
         assertThat(post(body, courier())).hasStatus(HttpStatus.BAD_REQUEST);
         then(startUse).should(never()).start(any(), any());
@@ -151,14 +187,17 @@ class BookingControllerTest {
 
         MvcTestResult result = post(BODY, courier());
 
-        assertThat(result).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
-                .bodyJson().extractingPath("$.rule").isEqualTo("BR1");
+        assertThat(result)
+                .hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+                .bodyJson()
+                .extractingPath("$.rule")
+                .isEqualTo("BR1");
     }
 
     @Test
     void whenTheScooterIsNotAvailable_then409() {
-        given(startUse.start(RITA, COMMAND)).willThrow(
-                new ScooterStateChangeRefusedException("AV-01", ScooterState.IN_USE, ScooterState.IN_USE));
+        given(startUse.start(RITA, COMMAND))
+                .willThrow(new ScooterStateChangeRefusedException("AV-01", ScooterState.IN_USE, ScooterState.IN_USE));
 
         assertThat(post(BODY, courier())).hasStatus(HttpStatus.CONFLICT);
     }
@@ -192,8 +231,11 @@ class BookingControllerTest {
 
         MvcTestResult result = post(BODY, courier());
 
-        assertThat(result).hasStatus(HttpStatus.CONFLICT)
-                .bodyJson().extractingPath("$.title").isEqualTo("Reservation expired");
+        assertThat(result)
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .extractingPath("$.title")
+                .isEqualTo("Reservation expired");
     }
 
     @Test
@@ -201,7 +243,10 @@ class BookingControllerTest {
         given(bookings.findForCourier(RITA, 42L)).willReturn(Optional.of(USE));
 
         assertThat(mvc.get().uri(BOOKINGS + "/42").with(courier()).exchange())
-                .hasStatusOk().bodyJson().extractingPath("$.scooterCode").isEqualTo("AV-01");
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.scooterCode")
+                .isEqualTo("AV-01");
     }
 
     @Test
@@ -213,7 +258,10 @@ class BookingControllerTest {
 
     @Test
     void whenAnotherRoleReadsABooking_then403() {
-        assertThat(mvc.get().uri(BOOKINGS + "/42").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OPERATOR")))
-                .exchange()).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(mvc.get()
+                        .uri(BOOKINGS + "/42")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OPERATOR")))
+                        .exchange())
+                .hasStatus(HttpStatus.FORBIDDEN);
     }
 }

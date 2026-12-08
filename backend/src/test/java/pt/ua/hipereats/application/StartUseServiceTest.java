@@ -102,7 +102,12 @@ class StartUseServiceTest {
             }
             unlocked.add(code);
         };
-        return new StartUseService(accountRepository, scooters, shiftRepository, bookings, telemetryRepository,
+        return new StartUseService(
+                accountRepository,
+                scooters,
+                shiftRepository,
+                bookings,
+                telemetryRepository,
                 commands,
                 new RangeRule(new BigDecimal("25"), new BigDecimal("50"), new BigDecimal("1.2")),
                 new ScooterTypeRule(new BigDecimal("2")),
@@ -114,18 +119,24 @@ class StartUseServiceTest {
 
     private void scooter(String code, ScooterType type, ScooterState state, long store, int battery) {
         scooters.add(new Scooter(code, type, state, store));
-        telemetry.put(code, new TelemetryReading(code, now.atZone(LISBON).toOffsetDateTime(), battery,
-                40.64, -8.65, true, null));
+        telemetry.put(
+                code,
+                new TelemetryReading(code, now.atZone(LISBON).toOffsetDateTime(), battery, 40.64, -8.65, true, null));
     }
 
     private Booking start(String code, String distanceKm) {
-        return service().start(RITA, distanceKm == null ? new StartUseCommand(code, null, null)
-                : new StartUseCommand(code, ADDRESS, new BigDecimal(distanceKm)));
+        return service()
+                .start(
+                        RITA,
+                        distanceKm == null
+                                ? new StartUseCommand(code, null, null)
+                                : new StartUseCommand(code, ADDRESS, new BigDecimal(distanceKm)));
     }
 
     private static void assertRefusedBy(Runnable action, String rule) {
         assertThatThrownBy(action::run)
-                .isInstanceOfSatisfying(BookingRefusedException.class, e -> assertThat(e.rule()).isEqualTo(rule));
+                .isInstanceOfSatisfying(
+                        BookingRefusedException.class, e -> assertThat(e.rule()).isEqualTo(rule));
     }
 
     @Test
@@ -176,8 +187,16 @@ class StartUseServiceTest {
     @DisplayName("BR4: a courier with another active booking cannot start a use")
     void whenCourierHasAnotherActiveBooking_thenTheUseIsRefusedAndTheScooterStaysAvailable(BookingStatus status) {
         scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
-        bookings.save(new Booking(null, RITA_ID, "AV-02", status, ADDRESS, BigDecimal.ONE, SHIFT_ID,
-                now.minusSeconds(60), status == BookingStatus.IN_USE ? now.minusSeconds(60) : null));
+        bookings.save(new Booking(
+                null,
+                RITA_ID,
+                "AV-02",
+                status,
+                ADDRESS,
+                BigDecimal.ONE,
+                SHIFT_ID,
+                now.minusSeconds(60),
+                status == BookingStatus.IN_USE ? now.minusSeconds(60) : null));
 
         assertRefusedBy(() -> start("AV-01", "1"), "BR4");
         assertThat(scooters.state("AV-01")).isEqualTo(ScooterState.AVAILABLE);
@@ -188,8 +207,16 @@ class StartUseServiceTest {
 
         private void reservedByRita(Instant reservedAt) {
             scooter("AV-01", ScooterType.STANDARD, ScooterState.RESERVED, AVEIRO, 80);
-            bookings.save(new Booking(null, RITA_ID, "AV-01", BookingStatus.RESERVED, ADDRESS,
-                    new BigDecimal("1.5"), SHIFT_ID, reservedAt, null));
+            bookings.save(new Booking(
+                    null,
+                    RITA_ID,
+                    "AV-01",
+                    BookingStatus.RESERVED,
+                    ADDRESS,
+                    new BigDecimal("1.5"),
+                    SHIFT_ID,
+                    reservedAt,
+                    null));
         }
 
         @Test
@@ -231,8 +258,16 @@ class StartUseServiceTest {
         @Test
         void whenAnotherCourierReservedTheScooter_thenItIsNotAvailable() {
             scooter("AV-01", ScooterType.STANDARD, ScooterState.RESERVED, AVEIRO, 80);
-            bookings.save(new Booking(null, 2L, "AV-01", BookingStatus.RESERVED, ADDRESS, BigDecimal.ONE,
-                    SHIFT_ID, now.minusSeconds(60), null));
+            bookings.save(new Booking(
+                    null,
+                    2L,
+                    "AV-01",
+                    BookingStatus.RESERVED,
+                    ADDRESS,
+                    BigDecimal.ONE,
+                    SHIFT_ID,
+                    now.minusSeconds(60),
+                    null));
 
             assertThatThrownBy(() -> start("AV-01", "1")).isInstanceOf(ScooterStateChangeRefusedException.class);
         }
@@ -275,8 +310,8 @@ class StartUseServiceTest {
     @ParameterizedTest
     @CsvSource({"STANDARD, 2.00, true", "STANDARD, 2.01, false", "LONG_RANGE, 2.01, true"})
     @DisplayName("BR14: a standard scooter serves deliveries up to 2 km")
-    void whenTheScooterTypeServesOrNotTheDistance_thenTheUseStartsOrIsRefused(ScooterType type, String distance,
-                                                                             boolean starts) {
+    void whenTheScooterTypeServesOrNotTheDistance_thenTheUseStartsOrIsRefused(
+            ScooterType type, String distance, boolean starts) {
         scooter("AV-09", type, ScooterState.AVAILABLE, AVEIRO, 100);
 
         if (starts) {
@@ -331,8 +366,8 @@ class StartUseServiceTest {
     void whenTheCourierReadsTheirOwnUse_thenItIsFoundButAnotherCouriersIsNot() {
         scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
         Booking use = start("AV-01", "1");
-        Booking other = bookings.save(new Booking(null, 2L, "AV-02", BookingStatus.IN_USE, ADDRESS, BigDecimal.ONE,
-                SHIFT_ID, null, now));
+        Booking other = bookings.save(
+                new Booking(null, 2L, "AV-02", BookingStatus.IN_USE, ADDRESS, BigDecimal.ONE, SHIFT_ID, null, now));
 
         assertThat(service().findForCourier(RITA, use.id())).contains(use);
         assertThat(service().findForCourier(RITA, other.id())).isEmpty();
@@ -399,7 +434,9 @@ class StartUseServiceTest {
 
         @Override
         public Optional<Booking> findActiveByCourier(long courierId) {
-            return byId.values().stream().filter(b -> b.courierId() == courierId && b.isActive()).findFirst();
+            return byId.values().stream()
+                    .filter(b -> b.courierId() == courierId && b.isActive())
+                    .findFirst();
         }
 
         @Override

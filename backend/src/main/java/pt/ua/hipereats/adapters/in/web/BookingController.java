@@ -1,5 +1,8 @@
 package pt.ua.hipereats.adapters.in.web;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.net.URI;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -13,12 +16,13 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import pt.ua.hipereats.application.port.in.CourierBookingQuery;
 import pt.ua.hipereats.application.port.in.StartUseUseCase;
-import pt.ua.hipereats.domain.booking.BookingNotFoundException;
 import pt.ua.hipereats.domain.booking.Booking;
+import pt.ua.hipereats.domain.booking.BookingNotFoundException;
 
 /** The couriers' bookings of scooters (HE-32: start a use). */
 @RestController
 @RequestMapping("/api/v1/bookings")
+@Tag(name = "Bookings", description = "The couriers' bookings of scooters")
 public class BookingController {
 
     private final StartUseUseCase startUse;
@@ -35,8 +39,13 @@ public class BookingController {
      */
     @GetMapping("/{id}")
     @PreAuthorize("hasRole('COURIER')")
+    @Operation(summary = "One of the logged-in courier's own bookings")
+    @ApiResponse(responseCode = "200", description = "The booking")
+    @ApiResponse(responseCode = "403", description = "Not a courier")
+    @ApiResponse(responseCode = "404", description = "No booking with this id, or it is another courier's")
     public BookingResponse booking(@PathVariable long id, Authentication courier) {
-        return bookings.findForCourier(courier.getName(), id).map(BookingResponse::from)
+        return bookings.findForCourier(courier.getName(), id)
+                .map(BookingResponse::from)
                 .orElseThrow(() -> new BookingNotFoundException(id));
     }
 
@@ -52,9 +61,26 @@ public class BookingController {
      */
     @PostMapping
     @PreAuthorize("hasRole('COURIER')")
+    @Operation(summary = "Start a use of a scooter of the courier's store; the platform unlocks it (courier)")
+    @ApiResponse(responseCode = "201", description = "Use started; Location has its address")
+    @ApiResponse(
+            responseCode = "400",
+            description = "Invalid body: no scooter code, a missing or invalid delivery, or a delivery sent for"
+                    + " a reserved scooter")
+    @ApiResponse(responseCode = "403", description = "Not a courier")
+    @ApiResponse(responseCode = "404", description = "No scooter with this code")
+    @ApiResponse(
+            responseCode = "409",
+            description = "The scooter is not available, or the courier's own reservation of it has expired")
+    @ApiResponse(
+            responseCode = "422",
+            description = "A business rule refuses the use, named in rule (BR1 to BR4, BR6, BR14)")
     public ResponseEntity<BookingResponse> startUse(@RequestBody StartUseRequest request, Authentication courier) {
         Booking use = startUse.start(courier.getName(), request.toCommand());
-        URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(use.id()).toUri();
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}")
+                .buildAndExpand(use.id())
+                .toUri();
         return ResponseEntity.created(location).body(BookingResponse.from(use));
     }
 }

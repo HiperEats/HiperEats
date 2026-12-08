@@ -50,12 +50,16 @@ public class JpaUserAccountRepository implements UserAccountRepository {
 
     @Override
     public List<UserAccount> lockActiveAdmins() {
-        return jpa.findActiveByRoleForUpdate(Role.ADMIN).stream().map(UserAccountEntity::toDomain).toList();
+        return jpa.findActiveByRoleForUpdate(Role.ADMIN).stream()
+                .map(UserAccountEntity::toDomain)
+                .toList();
     }
 
     @Override
     public List<UserAccount> findAll() {
-        return jpa.findAllByOrderByEmail().stream().map(UserAccountEntity::toDomain).toList();
+        return jpa.findAllByOrderByEmail().stream()
+                .map(UserAccountEntity::toDomain)
+                .toList();
     }
 
     @Override

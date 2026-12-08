@@ -66,30 +66,56 @@ export default function CreateAccountForm({ onCreated }) {
     <form onSubmit={submit} aria-label="Create account" className="create-account" data-testid="create-account-form">
       <h3>Create account</h3>
       <label htmlFor="new-email">Email</label>
-      <input id="new-email" type="email" required value={values.email} onChange={set('email')}
-             data-testid="new-email" />
+      <input
+        id="new-email"
+        type="email"
+        required
+        value={values.email}
+        onChange={set('email')}
+        data-testid="new-email"
+      />
       <label htmlFor="new-name">Name</label>
       <input id="new-name" type="text" required value={values.name} onChange={set('name')} data-testid="new-name" />
       <label htmlFor="new-role">Role</label>
       <select id="new-role" required value={values.role} onChange={set('role')} data-testid="new-role">
-        {ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
+        {ROLES.map((role) => (
+          <option key={role.value} value={role.value}>
+            {role.label}
+          </option>
+        ))}
       </select>
       {needsStore && (
         <>
           <label htmlFor="new-store">Store</label>
           <select id="new-store" required value={values.storeId} onChange={set('storeId')} data-testid="new-store">
             <option value="">Choose a store</option>
-            {(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
+            {(stores ?? []).map((store) => (
+              <option key={store.id} value={store.id}>
+                {store.name}
+              </option>
+            ))}
           </select>
         </>
       )}
       <label htmlFor="new-password">Initial password</label>
-      <input id="new-password" type="password" autoComplete="new-password" required minLength={8}
-             value={values.password} onChange={set('password')} data-testid="new-password" />
+      <input
+        id="new-password"
+        type="password"
+        autoComplete="new-password"
+        required
+        minLength={8}
+        value={values.password}
+        onChange={set('password')}
+        data-testid="new-password"
+      />
       {(error || storesError) && (
-        <p role="alert" className="error" data-testid="create-account-error">{error ?? storesError}</p>
+        <p role="alert" className="error" data-testid="create-account-error">
+          {error ?? storesError}
+        </p>
       )}
-      <button type="submit" disabled={busy} data-testid="create-account-submit">Create account</button>
+      <button type="submit" disabled={busy} data-testid="create-account-submit">
+        Create account
+      </button>
     </form>
   )
 }

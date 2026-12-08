@@ -29,13 +29,30 @@ class BookingTest {
 
     @Test
     void whenAReservationStartsItsUse_thenItIsInUseInTheCurrentShiftAndKeepsItsDelivery() {
-        Booking reservation = new Booking(5L, 3L, "AV-01", BookingStatus.RESERVED, "Rua Direita 10",
-                new BigDecimal("1"), 8L, NOW.minusSeconds(600), null);
+        Booking reservation = new Booking(
+                5L,
+                3L,
+                "AV-01",
+                BookingStatus.RESERVED,
+                "Rua Direita 10",
+                new BigDecimal("1"),
+                8L,
+                NOW.minusSeconds(600),
+                null);
 
         Booking use = reservation.startUse(9L, NOW);
 
-        assertThat(use).isEqualTo(new Booking(5L, 3L, "AV-01", BookingStatus.IN_USE, "Rua Direita 10",
-                new BigDecimal("1"), 9L, NOW.minusSeconds(600), NOW));
+        assertThat(use)
+                .isEqualTo(new Booking(
+                        5L,
+                        3L,
+                        "AV-01",
+                        BookingStatus.IN_USE,
+                        "Rua Direita 10",
+                        new BigDecimal("1"),
+                        9L,
+                        NOW.minusSeconds(600),
+                        NOW));
     }
 
     @Test

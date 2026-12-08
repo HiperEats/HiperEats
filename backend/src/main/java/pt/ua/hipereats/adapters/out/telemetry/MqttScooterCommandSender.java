@@ -54,8 +54,8 @@ public class MqttScooterCommandSender implements ScooterCommandSender {
     private final Publisher publisher;
     private final Duration retryDelay;
     private final Duration maxRetryDelay;
-    private final ScheduledExecutorService worker = new ScheduledThreadPoolExecutor(1,
-            Thread.ofPlatform().name("scooter-commands").daemon().factory());
+    private final ScheduledExecutorService worker = new ScheduledThreadPoolExecutor(
+            1, Thread.ofPlatform().name("scooter-commands").daemon().factory());
     private final BrokerConnection connection;
 
     @Autowired
@@ -78,7 +78,8 @@ public class MqttScooterCommandSender implements ScooterCommandSender {
 
     @Override
     public void unlock(String scooterCode) {
-        ScooterCommandMessage command = ScooterCommandMessage.unlock(UUID.randomUUID().toString(), clock.instant());
+        ScooterCommandMessage command =
+                ScooterCommandMessage.unlock(UUID.randomUUID().toString(), clock.instant());
         submit(() -> attempt(scooterCode, command, 1), Duration.ZERO);
     }
 
@@ -91,13 +92,21 @@ public class MqttScooterCommandSender implements ScooterCommandSender {
                 connection.close();
             }
             if (attempt >= MAX_ATTEMPTS) {
-                log.error("Unlock command {} to {} lost after {} attempts: {}", command.commandId(), scooterCode,
-                        attempt, e.getMessage());
+                log.error(
+                        "Unlock command {} to {} lost after {} attempts: {}",
+                        command.commandId(),
+                        scooterCode,
+                        attempt,
+                        e.getMessage());
                 return;
             }
             Duration wait = backoff(attempt);
-            log.warn("Unlock command {} to {} not sent ({}), retrying in {}", command.commandId(), scooterCode,
-                    e.getMessage(), wait);
+            log.warn(
+                    "Unlock command {} to {} not sent ({}), retrying in {}",
+                    command.commandId(),
+                    scooterCode,
+                    e.getMessage(),
+                    wait);
             submit(() -> attempt(scooterCode, command, attempt + 1), wait);
         }
     }
@@ -144,8 +153,10 @@ public class MqttScooterCommandSender implements ScooterCommandSender {
         private MqttClient connected() throws MqttException {
             if (client == null || !client.isConnected()) {
                 close();
-                MqttClient newClient = new MqttClient(properties.brokerUrl(),
-                        properties.clientId() + "-commands-" + UUID.randomUUID().toString().substring(0, 8),
+                MqttClient newClient = new MqttClient(
+                        properties.brokerUrl(),
+                        properties.clientId() + "-commands-"
+                                + UUID.randomUUID().toString().substring(0, 8),
                         new MemoryPersistence());
                 MqttConnectOptions options = new MqttConnectOptions();
                 options.setCleanSession(true);

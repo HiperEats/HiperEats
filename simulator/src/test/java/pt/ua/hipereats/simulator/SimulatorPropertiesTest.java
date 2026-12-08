@@ -36,14 +36,13 @@ class SimulatorPropertiesTest {
     @Test
     void whenStoreHasNoCode_thenStartupFails() {
         // What SIMULATOR_STORES_0_STANDARDSCOOTERS=20 alone gives: the whole list is replaced.
-        assertThatIllegalArgumentException().isThrownBy(
-                () -> new StoreProperties(null, null, 0.0, 0.0, 20, 0));
+        assertThatIllegalArgumentException().isThrownBy(() -> new StoreProperties(null, null, 0.0, 0.0, 20, 0));
     }
 
     @Test
     void whenStoreHasNegativeScooters_thenStartupFails() {
-        assertThatIllegalArgumentException().isThrownBy(
-                () -> new StoreProperties("AV", "Aveiro", 40.6405, -8.6538, -1, 3));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new StoreProperties("AV", "Aveiro", 40.6405, -8.6538, -1, 3));
     }
 
     @Test
@@ -66,18 +65,23 @@ class SimulatorPropertiesTest {
 
     /** Only the properties, read from application.yml and the given values, as at startup. */
     @EnableConfigurationProperties(SimulatorProperties.class)
-    static class PropertiesOnly {
-    }
+    static class PropertiesOnly {}
 
     private static ApplicationContextRunner withStoreFields(List<String> fields) {
         return new ApplicationContextRunner()
                 .withInitializer(new ConfigDataApplicationContextInitializer())
                 .withUserConfiguration(PropertiesOnly.class)
-                .withPropertyValues(fields.stream().map(f -> "simulator.stores[0]." + f).toArray(String[]::new));
+                .withPropertyValues(
+                        fields.stream().map(f -> "simulator.stores[0]." + f).toArray(String[]::new));
     }
 
-    private static final List<String> STORE_FIELDS = List.of("code=AV", "name=Aveiro", "latitude=40.6405",
-            "longitude=-8.6538", "standard-scooters=7", "long-range-scooters=3");
+    private static final List<String> STORE_FIELDS = List.of(
+            "code=AV",
+            "name=Aveiro",
+            "latitude=40.6405",
+            "longitude=-8.6538",
+            "standard-scooters=7",
+            "long-range-scooters=3");
 
     @Test
     void whenStoreHasEveryField_thenApplicationStarts() {
@@ -87,14 +91,22 @@ class SimulatorPropertiesTest {
     @ParameterizedTest
     @ValueSource(strings = {"code", "name", "latitude", "longitude", "standard-scooters", "long-range-scooters"})
     void whenAFieldOfAStoreIsMissing_thenStartupFails(String missing) {
-        List<String> fields = STORE_FIELDS.stream().filter(f -> !f.startsWith(missing + "=")).toList();
+        List<String> fields =
+                STORE_FIELDS.stream().filter(f -> !f.startsWith(missing + "=")).toList();
 
         withStoreFields(fields).run(context -> assertThat(context).hasFailed());
     }
 
     @ParameterizedTest
-    @CsvSource({"PT5S, 4000", "PT4S, 4000", "PT3.999S, 2000", "PT1S, 1000", "PT0.2S, 1000", "PT2M, 64000",
-            "PT24H, 128000"})
+    @CsvSource({
+        "PT5S, 4000",
+        "PT4S, 4000",
+        "PT3.999S, 2000",
+        "PT1S, 1000",
+        "PT0.2S, 1000",
+        "PT2M, 64000",
+        "PT24H, 128000"
+    })
     void whenReconnectIntervalIsGiven_thenPahoNeverWaitsLongerThanIt(Duration interval, int expectedMillis) {
         // Paho starts at 1 s and doubles while it is below the maximum, so only 1, 2, 4, ... s are exact.
         Mqtt mqtt = new Mqtt("tcp://localhost:1883", "test", interval);

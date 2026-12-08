@@ -32,11 +32,10 @@ class MqttScooterCommandSenderIT {
     @Container
     static final GenericContainer<?> MOSQUITTO = new GenericContainer<>("eclipse-mosquitto:2")
             .withExposedPorts(1883)
-            .withCopyFileToContainer(MountableFile.forClasspathResource("mosquitto.conf"),
-                    "/mosquitto/config/mosquitto.conf");
+            .withCopyFileToContainer(
+                    MountableFile.forClasspathResource("mosquitto.conf"), "/mosquitto/config/mosquitto.conf");
 
-    private record Received(String topic, MqttMessage message) {
-    }
+    private record Received(String topic, MqttMessage message) {}
 
     private final BlockingQueue<Received> received = new LinkedBlockingQueue<>();
     private MqttClient simulator;
@@ -50,8 +49,8 @@ class MqttScooterCommandSenderIT {
     void connect() throws Exception {
         simulator = new MqttClient(brokerUrl(), "test-simulator-" + UUID.randomUUID(), new MemoryPersistence());
         simulator.connect();
-        simulator.subscribe("hipereats/scooters/+/commands", 1,
-                (topic, message) -> received.add(new Received(topic, message)));
+        simulator.subscribe(
+                "hipereats/scooters/+/commands", 1, (topic, message) -> received.add(new Received(topic, message)));
         sender = new MqttScooterCommandSender(
                 new TelemetryProperties(true, brokerUrl(), "test-backend", Duration.ofSeconds(1)),
                 Clock.fixed(Instant.parse("2026-12-07T19:40:00Z"), ZoneOffset.UTC));

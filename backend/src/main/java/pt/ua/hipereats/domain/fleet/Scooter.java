@@ -24,8 +24,7 @@ public record Scooter(String code, ScooterType type, ScooterState state, long st
      * inactive, so a scooter in use, or reserved for a courier, is refused (HE-30).
      */
     public Scooter deactivate() {
-        return changeState(ScooterState.INACTIVE,
-                EnumSet.of(ScooterState.AVAILABLE, ScooterState.MAINTENANCE));
+        return changeState(ScooterState.INACTIVE, EnumSet.of(ScooterState.AVAILABLE, ScooterState.MAINTENANCE));
     }
 
     /**

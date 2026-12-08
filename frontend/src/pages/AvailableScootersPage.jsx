@@ -27,7 +27,9 @@ function ScooterCard({ scooter, onStart, starting }) {
   return (
     <li className="scooter-card">
       <div className="scooter-main">
-        <span className="scooter-code" data-testid="scooter-code">{scooter.code}</span>
+        <span className="scooter-code" data-testid="scooter-code">
+          {scooter.code}
+        </span>
         <span className={`scooter-type scooter-type-${scooter.type.toLowerCase()}`}>{TYPE_NAMES[scooter.type]}</span>
       </div>
       <div className="scooter-battery">
@@ -73,9 +75,12 @@ export default function AvailableScootersPage({ title }) {
   /** The number of the last search, so that an older answer never replaces a newer one. */
   const lastSearch = useRef(0)
 
-  useEffect(() => () => {
-    lastSearch.current = -1
-  }, [])
+  useEffect(
+    () => () => {
+      lastSearch.current = -1
+    },
+    [],
+  )
 
   async function search(event) {
     event.preventDefault()
@@ -142,8 +147,11 @@ export default function AvailableScootersPage({ title }) {
     setError(null)
     setStarting(true)
     try {
-      const response = await sendJson('/api/v1/bookings', 'POST',
-        { scooterCode: code, deliveryAddress: address.trim(), deliveryDistanceKm: searchedKm })
+      const response = await sendJson('/api/v1/bookings', 'POST', {
+        scooterCode: code,
+        deliveryAddress: address.trim(),
+        deliveryDistanceKm: searchedKm,
+      })
       if (response.status === 401) {
         return
       }
@@ -198,9 +206,15 @@ export default function AvailableScootersPage({ title }) {
             <option value="LONG_RANGE">Long range</option>
           </select>
         </div>
-        <button type="submit" disabled={busy}>Search</button>
+        <button type="submit" disabled={busy}>
+          Search
+        </button>
       </form>
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
       {started && (
         <p role="status" className="use-started" data-testid="use-started">
           {`Use of ${started.scooterCode} started: the scooter is unlocked.`}

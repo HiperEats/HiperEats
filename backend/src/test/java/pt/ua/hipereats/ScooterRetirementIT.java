@@ -48,13 +48,13 @@ class ScooterRetirementIT {
     void setUp() {
         data = new FleetTestData(dataSource);
         storeId = data.createStore(10);
-        UserAccount account = accounts.create(
-                "operator-" + UUID.randomUUID() + "@example.test", Role.OPERATOR);
+        UserAccount account = accounts.create("operator-" + UUID.randomUUID() + "@example.test", Role.OPERATOR);
         operator = "Bearer " + accounts.tokenOf(account);
     }
 
     private ResponseSpec retire(String code) {
-        return client.patch().uri("/api/v1/scooters/{code}", code)
+        return client.patch()
+                .uri("/api/v1/scooters/{code}", code)
                 .header("Authorization", operator)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("""
@@ -67,8 +67,7 @@ class ScooterRetirementIT {
     void whenInactiveScooterIsRetired_thenItIsStoredRetired() {
         String code = data.addScooter(storeId, ScooterState.INACTIVE);
 
-        retire(code).expectStatus().isOk()
-                .expectBody().jsonPath("$.state").isEqualTo("RETIRED");
+        retire(code).expectStatus().isOk().expectBody().jsonPath("$.state").isEqualTo("RETIRED");
 
         assertThat(data.stateOf(code)).isEqualTo(ScooterState.RETIRED);
     }
@@ -77,16 +76,18 @@ class ScooterRetirementIT {
     void whenAvailableScooterIsRetired_thenConflictAndItStaysAvailable() {
         String code = data.addScooter(storeId, ScooterState.AVAILABLE);
 
-        retire(code).expectStatus().isEqualTo(409)
-                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON);
+        retire(code).expectStatus().isEqualTo(409).expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON);
 
         assertThat(data.stateOf(code)).isEqualTo(ScooterState.AVAILABLE);
     }
 
     @Test
     void whenScooterDoesNotExist_thenNotFound() {
-        retire(FleetTestData.uniqueCode()).expectStatus().isNotFound()
-                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON);
+        retire(FleetTestData.uniqueCode())
+                .expectStatus()
+                .isNotFound()
+                .expectHeader()
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
     /** The status of a response and, for an error, the title of its ProblemDetail. */
@@ -134,10 +135,10 @@ class ScooterRetirementIT {
         }
 
         assertThat(outcomes).filteredOn(o -> o.status() == 200).hasSize(1);
-        assertThat(outcomes).filteredOn(o -> o.status() != 200)
+        assertThat(outcomes)
+                .filteredOn(o -> o.status() != 200)
                 .hasSize(attempts - 1)
-                .allSatisfy(o -> assertThat(o).isEqualTo(
-                        new Outcome(409, "Scooter state change refused")));
+                .allSatisfy(o -> assertThat(o).isEqualTo(new Outcome(409, "Scooter state change refused")));
         assertThat(data.stateOf(code)).isEqualTo(ScooterState.RETIRED);
     }
 
@@ -157,8 +158,8 @@ class ScooterRetirementIT {
                 lock.executeQuery().close();
             }
             try {
-                Future<Integer> status =
-                        pool.submit(() -> retire(code).returnResult().getStatus().value());
+                Future<Integer> status = pool.submit(
+                        () -> retire(code).returnResult().getStatus().value());
 
                 assertThat(status.get(15, TimeUnit.SECONDS)).isEqualTo(409);
             } finally {
