@@ -76,6 +76,7 @@ Format the code and run the tests of every part you changed before opening a pul
 | `frontend/` | `npm run format` | formats the code with Prettier (`npm run format:check` only checks it, as CI does) |
 | `frontend/` | `npm test` | unit tests (Vitest) |
 | `frontend/` | `npm run coverage` | unit tests with coverage, the report SonarCloud reads (`coverage/lcov.info`) |
+| `frontend/` | `npm run test:a11y` | accessibility checks: axe on every page in Chromium, WCAG 2.1 AA, fails on serious violations (HE-479; once: `npx playwright install chromium`) |
 | `frontend/` | `npm run build` | production build |
 
 If you changed only documentation (Markdown files or images), you do not need to set up the project or run the tests: check the links and how the page looks on GitHub. The branch, the pull request and the approval are the same, and CI still runs.

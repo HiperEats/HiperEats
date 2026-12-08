@@ -113,7 +113,7 @@ pt.ua.hipereats/
 - React with Vite (JavaScript, JSX). Format with Prettier (`.prettierrc.json`) and lint with oxlint (`.oxlintrc.json`); unit tests with Vitest and React Testing Library, next to the component (`App.test.jsx`).
 - In development, Vite forwards `/api` to the backend on `localhost:8080`; in Docker, nginx does the same. Always call the API with relative paths (`/api/v1/...`).
 - One web UI with views per role; the backend is the source of truth for permissions.
-- Use semantic HTML and labelled form fields (accessibility checks are a valued practice). Add `data-testid` attributes where Playwright needs stable selectors.
+- Use semantic HTML and labelled form fields (accessibility checks are a valued practice). Add `data-testid` attributes where Playwright needs stable selectors. Every page of a role is checked by axe in `e2e/accessibility.spec.js` (HE-479): a new page gets its test there, with the API answered by `e2e/api.js`.
 
 ## 9. Security and data
 
@@ -155,6 +155,7 @@ Frontend (in `frontend/`, Node 22):
 - `npm run coverage`: unit tests with coverage (`coverage/lcov.info`, read by SonarCloud; CI runs this instead of `npm test`)
 - `npm run format`: format the code (Prettier); CI runs `npm run format:check`
 - `npm run lint`: lint (oxlint)
+- `npm run test:a11y`: accessibility checks with Playwright and axe (`e2e/`, WCAG 2.1 AA, fails on serious or critical violations; first time: `npx playwright install chromium`)
 - `npm run dev`: development server on `localhost:5173`
 - `npm run build`: production build into `dist/`
 

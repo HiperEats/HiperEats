@@ -60,14 +60,15 @@
   font-weight: 700;
 }
 
-/* A state with no scooter fades, so that the states with scooters stand out. */
+/* A state with no scooter fades, so that the states with scooters stand out. The grey still has a
+   contrast of 4.5:1 on white (WCAG 2.1 AA, checked by axe in HE-479). */
 .fleet-count.fleet-count-zero {
   border-left-color: #d0d7de;
 }
 
 .fleet-count-zero dt,
 .fleet-count-zero dd {
-  color: #8c959f;
+  color: #6e7781;
 }
 
 .fleet-count-zero dd {
