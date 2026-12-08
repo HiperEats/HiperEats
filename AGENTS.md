@@ -2,11 +2,9 @@
 
 Instructions for AI assistants and agents working in this repository. Read this file before changing anything. It must stay consistent with `CONTRIBUTING.md` and with the QA Manual in `docs/`; if they disagree, stop and ask a human.
 
-Items marked **(proposal)** are defaults the team has not confirmed yet. Follow them unless a human or a newer decision says otherwise, and never turn a proposal into a hard-coded assumption.
-
 ## 1. Project context
 
-HiperEats is the TQS 2026/27 group project (University of Aveiro): a light-mobility **fleet-as-a-service** platform, built to show that quality was engineered in from the start. Quality evidence (tests, CI, quality gates, traceability) matters as much as features.
+HiperEats is the TQS(Test and Quality of Software) 2026/27 group project (University of Aveiro): a light-mobility **fleet-as-a-service** platform, built to show that quality was engineered in from the start. Quality evidence (tests, CI, quality gates, traceability) matters as much as features.
 
 - **HiperEats owns a fleet of electric scooters** and supplies it as a managed service to a fictional **hypermarket chain** with restaurants and take-away counters.
 - **Couriers** are employees of the chain. They take a scooter at their store, deliver meals nearby and return it to the **same store**.
@@ -23,16 +21,16 @@ The meeting minutes in `docs/Minutes/` record why and when the team decided some
 
 ## 2. Repository layout
 
-- `backend/`: Spring Boot, Java 21, Maven, with PostgreSQL 18 as the database (being added in HE-45)
+- `backend/`: Spring Boot, Java 21, Maven, with PostgreSQL 18 as the database
 - `frontend/`: web UI in React
-- `simulator/`: fleet telemetry simulator and order generator, own container (fleet simulator in HE-50; the order generator is not done yet); talks to the backend only through the telemetry integration interface (MQTT)
-- `infra/`: configuration of the other containers: the Mosquitto broker and the Keycloak realm (`infra/keycloak/hipereats-realm.json`, HE-195)
+- `simulator/`: fleet telemetry simulator and order generator, own container; the order generator is not done yet); talks to the backend only through the telemetry integration interface (MQTT)
+- `infra/`: configuration of the other containers: the Mosquitto broker and the Keycloak realm 
 - `docs/`: reports in PDF (Product Specification, QA Manual), architecture diagrams and the meeting minutes (`docs/Minutes/`)
 - `.github/`: CI workflows, pull request template, Dependabot
 
 ## 3. Architecture rules (backend)
 
-Ports and adapters (hexagonal). Package layout **(proposal)**:
+Ports and adapters(hexagonal). Package layout:
 
 ```
 pt.ua.hipereats/
@@ -167,3 +165,41 @@ Whole stack (repository root):
 Backend alone with `./mvnw spring-boot:run` needs a database and Keycloak: start them with `docker compose up -d db keycloak` and pass the values of `.env` as `DB_URL`, `DB_USER`, `DB_PASSWORD` and `KEYCLOAK_CLIENT_SECRET` (the command is in `CONTRIBUTING.md`). The password is stored in the `db-data` volume the first time the database starts: after changing `POSTGRES_PASSWORD` (or `POSTGRES_USER`, `POSTGRES_DB`), run `docker compose down -v`, which erases the local data. Integration tests (`./mvnw verify`) need Docker running, because Testcontainers starts PostgreSQL and Keycloak.
 
 Format the code and run the tests of every part you changed before opening a pull request. CI fails on code that is not formatted.
+
+## TDD Workflow (mandatory)
+
+All development follows strict Red → Green → Refactor cycles. Each agent has one role per task; do not take on another role unless explicitly told to.
+
+### Roles
+
+**Test Writer (Red)**
+- Input: the spec / user story only. Do not read or rely on existing implementation code for the feature under test.
+- Write the smallest set of tests that captures ONE behaviour.
+- Run the tests and confirm they fail for the right reason (assertion failure, not compile/import errors).
+- Commit with message: `test(red): <behaviour>`.
+
+**Implementer (Green)**
+- Input: the failing tests.
+- NEVER modify, delete, skip or weaken tests (no `@Disabled`, `skip`, changed assertions). If a test seems wrong, stop and report it instead of changing it.
+- Write the minimum code needed to make the tests pass.
+- Run the full test suite; all tests must pass before finishing.
+- Commit with message: `feat(green): <behaviour>`.
+
+**Refactor**
+- Improve structure without changing behaviour. Tests must stay green and untouched.
+- Commit with message: `refactor: <description>`.
+
+**Reviewer**
+- Review with fresh eyes; do not assume previous agents were correct.
+- Check two things:
+  1. Code quality: readability, design, edge cases, error handling.
+  2. Test quality: do the tests actually cover the spec? Missing cases? Tests that pass trivially?
+- Report findings as a list; do not fix code yourself unless asked.
+
+### Rules for all agents
+- Work in small cycles: one behaviour at a time, never a whole feature at once.
+- Always run tests yourself and base conclusions on the real output. Never claim "should pass".
+- Test command: `./mvnw test` in `backend/` or `simulator/` (`./mvnw verify` for integration tests, needs Docker); `npm test` in `frontend/`.
+- Mutation testing: `./mvnw org.pitest:pitest-maven:mutationCoverage` in `backend/` (report in `backend/target/pit-reports/`) — run before review when available. The simulator has no PIT yet.
+- Tests live in `backend/src/test/java` and `simulator/src/test/java`, implementation in `backend/src/main/java` and `simulator/src/main/java`; frontend tests sit next to the code as `*.test.js(x)` in `frontend/src/`.
+- If requirements are ambiguous, ask instead of guessing.
