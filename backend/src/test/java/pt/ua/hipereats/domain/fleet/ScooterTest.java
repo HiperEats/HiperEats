@@ -26,8 +26,7 @@ class ScooterTest {
     void whenScooterIsActivated_thenItKeepsItsCodeTypeAndStore() {
         Scooter activated = scooterIn(ScooterState.INACTIVE).activate();
 
-        assertThat(activated)
-                .isEqualTo(new Scooter("AV-01", ScooterType.LONG_RANGE, ScooterState.AVAILABLE, 7L));
+        assertThat(activated).isEqualTo(new Scooter("AV-01", ScooterType.LONG_RANGE, ScooterState.AVAILABLE, 7L));
     }
 
     @ParameterizedTest
@@ -41,13 +40,13 @@ class ScooterTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = ScooterState.class, names = {"AVAILABLE", "MAINTENANCE"})
-    void whenScooterIsAvailableOrInMaintenance_thenDeactivationMakesItInactive(
-            ScooterState state) {
+    @EnumSource(
+            value = ScooterState.class,
+            names = {"AVAILABLE", "MAINTENANCE"})
+    void whenScooterIsAvailableOrInMaintenance_thenDeactivationMakesItInactive(ScooterState state) {
         Scooter deactivated = scooterIn(state).deactivate();
 
-        assertThat(deactivated)
-                .isEqualTo(new Scooter("AV-01", ScooterType.LONG_RANGE, ScooterState.INACTIVE, 7L));
+        assertThat(deactivated).isEqualTo(new Scooter("AV-01", ScooterType.LONG_RANGE, ScooterState.INACTIVE, 7L));
     }
 
     @Test
@@ -61,7 +60,9 @@ class ScooterTest {
 
     /** Only available and maintenance go to inactive (3.3); a reserved scooter is promised to a courier. */
     @ParameterizedTest
-    @EnumSource(value = ScooterState.class, names = {"INACTIVE", "RESERVED", "RETIRED"})
+    @EnumSource(
+            value = ScooterState.class,
+            names = {"INACTIVE", "RESERVED", "RETIRED"})
     void whenScooterIsInactiveReservedOrRetired_thenDeactivationIsRefused(ScooterState state) {
         Scooter scooter = scooterIn(state);
 

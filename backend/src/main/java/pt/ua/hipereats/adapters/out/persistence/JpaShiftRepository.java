@@ -18,7 +18,8 @@ class JpaShiftRepository implements ShiftRepository {
 
     @Override
     public List<Shift> findStartingBetween(long courierId, Instant from, Instant to) {
-        return shifts.findByCourierIdAndStartsAtGreaterThanEqualAndStartsAtLessThanOrderByStartsAt(courierId, from, to)
+        return shifts
+                .findByCourierIdAndStartsAtGreaterThanEqualAndStartsAtLessThanOrderByStartsAt(courierId, from, to)
                 .stream()
                 .map(ShiftEntity::toDomain)
                 .toList();

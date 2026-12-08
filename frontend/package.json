@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "preview": "vite preview",
     "test": "vitest run",
     "coverage": "vitest run --coverage"
@@ -25,6 +27,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.0.1",
     "oxlint": "^1.95.0",
+    "prettier": "3.10.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.1"
   }

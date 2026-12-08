@@ -17,10 +17,7 @@ class StatusControllerTest {
 
     @Test
     void whenStatusRequested_thenServiceNameAndUpAreReturned() {
-        assertThat(mvc.get().uri("/api/status"))
-                .hasStatusOk()
-                .bodyJson()
-                .isLenientlyEqualTo("""
+        assertThat(mvc.get().uri("/api/status")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                         {"service": "hipereats-backend", "status": "UP"}
                         """);
     }

@@ -29,5 +29,4 @@ import org.junit.platform.suite.api.Suite;
 @ConfigurationParameter(
         key = PLUGIN_PROPERTY_NAME,
         value = "pretty, json:target/cucumber/cucumber.json, html:target/cucumber/cucumber.html")
-class CucumberIT {
-}
+class CucumberIT {}

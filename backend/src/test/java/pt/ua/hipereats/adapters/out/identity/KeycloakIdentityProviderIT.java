@@ -50,8 +50,10 @@ class KeycloakIdentityProviderIT {
         IssuedToken token = keycloak.authenticate("rita@example.test", "Secret-123");
 
         assertThat(token.value()).isNotBlank();
-        assertThat(token.expiresAt()).isBetween(before.plus(Duration.ofHours(8)).minusSeconds(5),
-                Instant.now().plus(Duration.ofHours(8)).plusSeconds(5));
+        assertThat(token.expiresAt())
+                .isBetween(
+                        before.plus(Duration.ofHours(8)).minusSeconds(5),
+                        Instant.now().plus(Duration.ofHours(8)).plusSeconds(5));
     }
 
     @Test
@@ -92,7 +94,8 @@ class KeycloakIdentityProviderIT {
     void whenThePasswordHasEightCharacters_thenTheIdentityIsCreated() {
         keycloak.register("rita@example.test", "Short-12");
 
-        assertThat(keycloak.authenticate("rita@example.test", "Short-12").value()).isNotBlank();
+        assertThat(keycloak.authenticate("rita@example.test", "Short-12").value())
+                .isNotBlank();
     }
 
     @Test
@@ -136,8 +139,11 @@ class KeycloakIdentityProviderIT {
             closedPort = socket.getLocalPort();
         }
         KeycloakIdentityProvider unreachable = new KeycloakIdentityProvider(
-                new KeycloakProperties(URI.create("http://localhost:" + closedPort), properties.realm(),
-                        properties.clientId(), properties.clientSecret()),
+                new KeycloakProperties(
+                        URI.create("http://localhost:" + closedPort),
+                        properties.realm(),
+                        properties.clientId(),
+                        properties.clientSecret()),
                 Clock.systemUTC());
 
         assertThatThrownBy(() -> unreachable.authenticate("rita@example.test", "Secret-123"))
@@ -150,7 +156,10 @@ class KeycloakIdentityProviderIT {
     @Requirement("HE-28")
     void whenTheClientSecretIsWrong_thenItIsUnavailableAndNotAWrongPassword() {
         KeycloakIdentityProvider wrongSecret = new KeycloakIdentityProvider(
-                new KeycloakProperties(properties.url(), properties.realm(), properties.clientId(),
+                new KeycloakProperties(
+                        properties.url(),
+                        properties.realm(),
+                        properties.clientId(),
                         "a-wrong-secret-of-at-least-32-characters"),
                 Clock.systemUTC());
         keycloak.register("rita@example.test", "Secret-123");
@@ -162,10 +171,10 @@ class KeycloakIdentityProviderIT {
     @Test
     @Requirement("HE-28")
     void whenTheClientSecretIsNotSet_thenTheAdapterDoesNotStart() {
-        KeycloakProperties noSecret = new KeycloakProperties(properties.url(), properties.realm(),
-                properties.clientId(), null);
+        KeycloakProperties noSecret =
+                new KeycloakProperties(properties.url(), properties.realm(), properties.clientId(), null);
 
-        assertThatIllegalArgumentException().isThrownBy(
-                () -> new KeycloakIdentityProvider(noSecret, Clock.systemUTC()));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new KeycloakIdentityProvider(noSecret, Clock.systemUTC()));
     }
 }

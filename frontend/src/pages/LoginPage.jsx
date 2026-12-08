@@ -46,13 +46,33 @@ export default function LoginPage() {
       <form onSubmit={submit} noValidate>
         <h2>Log in</h2>
         <label htmlFor="login-email">Email</label>
-        <input id="login-email" type="email" autoComplete="username" required
-               value={email} onChange={(event) => setEmail(event.target.value)} data-testid="login-email" />
+        <input
+          id="login-email"
+          type="email"
+          autoComplete="username"
+          required
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          data-testid="login-email"
+        />
         <label htmlFor="login-password">Password</label>
-        <input id="login-password" type="password" autoComplete="current-password" required
-               value={password} onChange={(event) => setPassword(event.target.value)} data-testid="login-password" />
-        {error && <p role="alert" className="error" data-testid="login-error">{error}</p>}
-        <button type="submit" disabled={busy} data-testid="login-submit">Log in</button>
+        <input
+          id="login-password"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          data-testid="login-password"
+        />
+        {error && (
+          <p role="alert" className="error" data-testid="login-error">
+            {error}
+          </p>
+        )}
+        <button type="submit" disabled={busy} data-testid="login-submit">
+          Log in
+        </button>
       </form>
       <BackendStatus />
     </main>

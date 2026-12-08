@@ -43,8 +43,8 @@ class DemoFleetIT {
     /** What Flyway does at every start where the demo data is on: migrate with db/demo. */
     private void startWithTheDemoData() {
         HikariDataSource pool = (HikariDataSource) dataSource;
-        DriverManagerDataSource ownConnection = new DriverManagerDataSource(
-                pool.getJdbcUrl(), pool.getUsername(), pool.getPassword());
+        DriverManagerDataSource ownConnection =
+                new DriverManagerDataSource(pool.getJdbcUrl(), pool.getUsername(), pool.getPassword());
         Flyway.configure()
                 .dataSource(ownConnection)
                 .locations("classpath:db/demo")
@@ -124,7 +124,7 @@ class DemoFleetIT {
         startWithTheDemoData();
 
         assertThat(jdbc.sql("SELECT role, count(*) FROM user_accounts"
-                        + " WHERE email LIKE '%@demo.hipereats.test' GROUP BY role")
+                                + " WHERE email LIKE '%@demo.hipereats.test' GROUP BY role")
                         .query((row, n) -> Map.entry(row.getString(1), row.getInt(2)))
                         .list())
                 .containsExactlyInAnyOrder(
@@ -140,9 +140,9 @@ class DemoFleetIT {
         startWithTheDemoData();
 
         assertThat(jdbc.sql("SELECT user_accounts.email FROM user_accounts"
-                        + " WHERE user_accounts.email LIKE '%@demo.hipereats.test'"
-                        + " AND store_id = (SELECT store_id FROM scooters WHERE code = 'AV-01')"
-                        + " ORDER BY user_accounts.email")
+                                + " WHERE user_accounts.email LIKE '%@demo.hipereats.test'"
+                                + " AND store_id = (SELECT store_id FROM scooters WHERE code = 'AV-01')"
+                                + " ORDER BY user_accounts.email")
                         .query(String.class)
                         .list())
                 .containsExactly(
@@ -171,7 +171,8 @@ class DemoFleetIT {
     void whenTheApplicationStartsAgain_thenNothingIsDuplicatedAndTheChangesAreKept() {
         startWithTheDemoData();
         int storesNamedAveiro = count("SELECT count(*) FROM stores WHERE name = 'Aveiro'");
-        jdbc.sql("UPDATE scooters SET state = 'MAINTENANCE' WHERE code = 'AV-01'").update();
+        jdbc.sql("UPDATE scooters SET state = 'MAINTENANCE' WHERE code = 'AV-01'")
+                .update();
         jdbc.sql("UPDATE user_accounts SET active = false WHERE email = 'courier2.aveiro@demo.hipereats.test'")
                 .update();
 

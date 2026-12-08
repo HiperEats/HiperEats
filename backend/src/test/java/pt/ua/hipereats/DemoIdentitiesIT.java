@@ -48,7 +48,8 @@ class DemoIdentitiesIT {
     }
 
     private RestTestClient.ResponseSpec logIn(String email, String password) {
-        return client.post().uri("/api/v1/sessions")
+        return client.post()
+                .uri("/api/v1/sessions")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("email", email, "password", password))
                 .exchange();
@@ -62,8 +63,11 @@ class DemoIdentitiesIT {
         demoIdentities.registerDemoIdentities(DOMAIN, PASSWORD);
 
         logIn("operator@demo.hipereats.test", PASSWORD)
-                .expectStatus().isOk()
-                .expectBody().jsonPath("$.role").isEqualTo("OPERATOR");
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.role")
+                .isEqualTo("OPERATOR");
     }
 
     @Test

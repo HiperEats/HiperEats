@@ -6,5 +6,4 @@ package pt.ua.hipereats.simulator.application;
  *
  * @param acknowledgedAt ISO-8601 with offset and 3 decimals, as the telemetry timestamp
  */
-public record CommandAck(String commandId, String scooterCode, String type, String acknowledgedAt) {
-}
+public record CommandAck(String commandId, String scooterCode, String type, String acknowledgedAt) {}

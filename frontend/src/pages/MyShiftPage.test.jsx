@@ -21,18 +21,23 @@ describe('MyShiftPage (HE-214)', () => {
 
   it('when the courier has shifts today, lists each with its start and end in Lisbon time', async () => {
     // Summer: Lisbon is UTC+1, so 10:00 UTC is 11:00 in Lisbon.
-    await openMyShift(json(200, {
-      date: '2026-07-15',
-      onShift: false,
-      shifts: [
-        { startsAt: '2026-07-15T10:00:00Z', endsAt: '2026-07-15T14:00:00Z', status: 'UPCOMING' },
-        { startsAt: '2026-07-15T18:00:00+01:00', endsAt: '2026-07-15T22:00:00+01:00', status: 'UPCOMING' },
-      ],
-    }))
+    await openMyShift(
+      json(200, {
+        date: '2026-07-15',
+        onShift: false,
+        shifts: [
+          { startsAt: '2026-07-15T10:00:00Z', endsAt: '2026-07-15T14:00:00Z', status: 'UPCOMING' },
+          { startsAt: '2026-07-15T18:00:00+01:00', endsAt: '2026-07-15T22:00:00+01:00', status: 'UPCOMING' },
+        ],
+      }),
+    )
 
     const list = await screen.findByRole('list', { name: 'Shifts today' })
-    expect(within(list).getAllByTestId('shift-time').map((time) => time.textContent))
-      .toEqual(['11:00–15:00', '18:00–22:00'])
+    expect(
+      within(list)
+        .getAllByTestId('shift-time')
+        .map((time) => time.textContent),
+    ).toEqual(['11:00–15:00', '18:00–22:00'])
   })
 
   it("shows today's date, the one the API gives, whatever the time zone of the browser", async () => {
@@ -50,14 +55,16 @@ describe('MyShiftPage (HE-214)', () => {
   })
 
   it('when the courier is on shift now, says so and marks the shift in progress as now', async () => {
-    await openMyShift(json(200, {
-      date: '2026-12-03',
-      onShift: true,
-      shifts: [
-        { startsAt: '2026-12-03T11:00:00Z', endsAt: '2026-12-03T15:00:00Z', status: 'CURRENT' },
-        { startsAt: '2026-12-03T18:00:00Z', endsAt: '2026-12-03T22:00:00Z', status: 'UPCOMING' },
-      ],
-    }))
+    await openMyShift(
+      json(200, {
+        date: '2026-12-03',
+        onShift: true,
+        shifts: [
+          { startsAt: '2026-12-03T11:00:00Z', endsAt: '2026-12-03T15:00:00Z', status: 'CURRENT' },
+          { startsAt: '2026-12-03T18:00:00Z', endsAt: '2026-12-03T22:00:00Z', status: 'UPCOMING' },
+        ],
+      }),
+    )
 
     expect(await screen.findByRole('status')).toHaveTextContent('On shift now')
     const [current, upcoming] = within(screen.getByRole('list', { name: 'Shifts today' })).getAllByRole('listitem')
@@ -67,14 +74,16 @@ describe('MyShiftPage (HE-214)', () => {
   })
 
   it('when the courier is between two shifts, says when the next one starts and marks the first as over', async () => {
-    await openMyShift(json(200, {
-      date: '2026-12-03',
-      onShift: false,
-      shifts: [
-        { startsAt: '2026-12-03T11:00:00Z', endsAt: '2026-12-03T15:00:00Z', status: 'PAST' },
-        { startsAt: '2026-12-03T18:00:00Z', endsAt: '2026-12-03T22:00:00Z', status: 'UPCOMING' },
-      ],
-    }))
+    await openMyShift(
+      json(200, {
+        date: '2026-12-03',
+        onShift: false,
+        shifts: [
+          { startsAt: '2026-12-03T11:00:00Z', endsAt: '2026-12-03T15:00:00Z', status: 'PAST' },
+          { startsAt: '2026-12-03T18:00:00Z', endsAt: '2026-12-03T22:00:00Z', status: 'UPCOMING' },
+        ],
+      }),
+    )
 
     expect(await screen.findByRole('status')).toHaveTextContent('Off shift')
     expect(screen.getByText('Next shift at 18:00')).toBeInTheDocument()
@@ -83,11 +92,13 @@ describe('MyShiftPage (HE-214)', () => {
   })
 
   it("when all of today's shifts are over, says so", async () => {
-    await openMyShift(json(200, {
-      date: '2026-12-03',
-      onShift: false,
-      shifts: [{ startsAt: '2026-12-03T18:00:00Z', endsAt: '2026-12-03T22:00:00Z', status: 'PAST' }],
-    }))
+    await openMyShift(
+      json(200, {
+        date: '2026-12-03',
+        onShift: false,
+        shifts: [{ startsAt: '2026-12-03T18:00:00Z', endsAt: '2026-12-03T22:00:00Z', status: 'PAST' }],
+      }),
+    )
 
     expect(await screen.findByRole('status')).toHaveTextContent('Off shift')
     expect(screen.getByText("Today's shifts are over.")).toBeInTheDocument()

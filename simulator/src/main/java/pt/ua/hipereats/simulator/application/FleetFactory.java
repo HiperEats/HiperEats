@@ -20,8 +20,12 @@ public class FleetFactory {
     private final double initialBatteryMin;
     private final double initialBatteryMax;
 
-    public FleetFactory(RandomGenerator random, double standardBatteryUsePerKm, double longRangeBatteryUsePerKm,
-                        double initialBatteryMin, double initialBatteryMax) {
+    public FleetFactory(
+            RandomGenerator random,
+            double standardBatteryUsePerKm,
+            double longRangeBatteryUsePerKm,
+            double initialBatteryMin,
+            double initialBatteryMax) {
         this.random = random;
         this.standardBatteryUsePerKm = standardBatteryUsePerKm;
         this.longRangeBatteryUsePerKm = longRangeBatteryUsePerKm;

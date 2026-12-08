@@ -29,7 +29,8 @@ class ApiExceptionHandlerTest {
     @Test
     @Requirement("HE-35")
     void whenThePasswordIsRejected_thenBadRequestSayingWhatThePasswordNeeds() {
-        ProblemDetail problem = handler.passwordRejected(new PasswordRejectedException("invalidPasswordMinLengthMessage"));
+        ProblemDetail problem =
+                handler.passwordRejected(new PasswordRejectedException("invalidPasswordMinLengthMessage"));
 
         assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
         assertThat(problem.getDetail()).contains("at least 8 characters");

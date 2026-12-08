@@ -39,7 +39,8 @@ public class DemoIdentitiesInitializer implements ApplicationRunner {
                 LOG.info("Created the identities of {} demo accounts", created);
             }
         } catch (RuntimeException e) {
-            LOG.error("Could not create the identities of the demo accounts: {}. Restart the backend to try again.",
+            LOG.error(
+                    "Could not create the identities of the demo accounts: {}. Restart the backend to try again.",
                     e.getMessage());
         }
     }

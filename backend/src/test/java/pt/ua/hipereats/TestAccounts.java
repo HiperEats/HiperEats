@@ -33,8 +33,11 @@ public class TestAccounts {
     private final JdbcClient jdbc;
     private final RestClient http;
 
-    public TestAccounts(UserAccountRepository accounts, IdentityProvider identityProvider,
-                        KeycloakProperties keycloak, JdbcClient jdbc) {
+    public TestAccounts(
+            UserAccountRepository accounts,
+            IdentityProvider identityProvider,
+            KeycloakProperties keycloak,
+            JdbcClient jdbc) {
         this.accounts = accounts;
         this.identityProvider = identityProvider;
         this.keycloak = keycloak;
@@ -65,7 +68,9 @@ public class TestAccounts {
     }
 
     public String tokenOf(String email, String password) {
-        return identityProvider.authenticate(UserAccount.normalizeEmail(email), password).value();
+        return identityProvider
+                .authenticate(UserAccount.normalizeEmail(email), password)
+                .value();
     }
 
     /** Deletes every account of the platform and every user of the Keycloak realm. */
@@ -73,12 +78,14 @@ public class TestAccounts {
         jdbc.sql("DELETE FROM user_accounts").update();
         String token = serviceAccountToken();
         // Keycloak leaves the service accounts out of this list.
-        List<Map<String, Object>> users = http.get().uri(keycloak.usersUri() + "?max=10000&briefRepresentation=true")
+        List<Map<String, Object>> users = http.get()
+                .uri(keycloak.usersUri() + "?max=10000&briefRepresentation=true")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .retrieve()
-                .body(new ParameterizedTypeReference<>() { });
+                .body(new ParameterizedTypeReference<>() {});
         for (Map<String, Object> user : users == null ? List.<Map<String, Object>>of() : users) {
-            http.delete().uri(keycloak.usersUri() + "/" + user.get("id"))
+            http.delete()
+                    .uri(keycloak.usersUri() + "/" + user.get("id"))
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                     .retrieve()
                     .toBodilessEntity();
@@ -90,11 +97,12 @@ public class TestAccounts {
         form.add("grant_type", "client_credentials");
         form.add("client_id", keycloak.clientId());
         form.add("client_secret", keycloak.clientSecret());
-        Map<String, Object> answer = http.post().uri(keycloak.tokenUri())
+        Map<String, Object> answer = http.post()
+                .uri(keycloak.tokenUri())
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .body(form)
                 .retrieve()
-                .body(new ParameterizedTypeReference<>() { });
+                .body(new ParameterizedTypeReference<>() {});
         return (String) answer.get("access_token");
     }
 }

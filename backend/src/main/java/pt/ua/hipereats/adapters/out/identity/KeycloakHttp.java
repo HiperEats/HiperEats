@@ -15,8 +15,7 @@ public final class KeycloakHttp {
     public static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
     public static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
 
-    private KeycloakHttp() {
-    }
+    private KeycloakHttp() {}
 
     /**
      * The JDK client, not HttpURLConnection: that one cannot read the body of a 401, where Keycloak

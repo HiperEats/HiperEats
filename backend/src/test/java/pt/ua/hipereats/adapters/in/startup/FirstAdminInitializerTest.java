@@ -67,7 +67,9 @@ class FirstAdminInitializerTest {
     void whenThePropertiesArePrinted_thenThePasswordIsNotShown() {
         String text = new FirstAdminProperties("admin@example.test", "First-admin-1").toString();
 
-        org.assertj.core.api.Assertions.assertThat(text).contains("admin@example.test").doesNotContain("First-admin-1");
+        org.assertj.core.api.Assertions.assertThat(text)
+                .contains("admin@example.test")
+                .doesNotContain("First-admin-1");
     }
 
     @ParameterizedTest

@@ -20,13 +20,15 @@ describe('API client', () => {
 
   describe('logIn', () => {
     it('when the password is right, keeps and returns the session', async () => {
-      fetch.mockResolvedValue(json(200, {
-        accessToken: 'token-of-rita',
-        tokenType: 'Bearer',
-        expiresAt: IN_ONE_HOUR,
-        email: 'rita@example.test',
-        role: 'COURIER',
-      }))
+      fetch.mockResolvedValue(
+        json(200, {
+          accessToken: 'token-of-rita',
+          tokenType: 'Bearer',
+          expiresAt: IN_ONE_HOUR,
+          email: 'rita@example.test',
+          role: 'COURIER',
+        }),
+      )
 
       const session = await logIn('rita@example.test', 'Secret-123')
 
@@ -46,12 +48,16 @@ describe('API client', () => {
     })
 
     it('when Keycloak is down (503), fails with the message of the backend', async () => {
-      fetch.mockResolvedValue(json(503, {
-        status: 503, detail: 'Logging in is not available right now. Try again in a few seconds.',
-      }))
+      fetch.mockResolvedValue(
+        json(503, {
+          status: 503,
+          detail: 'Logging in is not available right now. Try again in a few seconds.',
+        }),
+      )
 
-      await expect(logIn('rita@example.test', 'Secret-123'))
-        .rejects.toThrow('Logging in is not available right now. Try again in a few seconds.')
+      await expect(logIn('rita@example.test', 'Secret-123')).rejects.toThrow(
+        'Logging in is not available right now. Try again in a few seconds.',
+      )
     })
 
     it('when a 401 has no readable message, says that the email or password is wrong', async () => {
@@ -63,15 +69,17 @@ describe('API client', () => {
     it('when another error has no readable message, says that logging in is not available', async () => {
       fetch.mockResolvedValue({ ok: false, status: 502, json: () => Promise.reject(new Error('no body')) })
 
-      await expect(logIn('rita@example.test', 'Secret-123'))
-        .rejects.toThrow('Logging in is not available right now. Try again in a few seconds.')
+      await expect(logIn('rita@example.test', 'Secret-123')).rejects.toThrow(
+        'Logging in is not available right now. Try again in a few seconds.',
+      )
     })
 
     it('when the backend cannot be reached, says that logging in is not available', async () => {
       fetch.mockRejectedValue(new TypeError('Failed to fetch'))
 
-      await expect(logIn('rita@example.test', 'Secret-123'))
-        .rejects.toThrow('Logging in is not available right now. Try again in a few seconds.')
+      await expect(logIn('rita@example.test', 'Secret-123')).rejects.toThrow(
+        'Logging in is not available right now. Try again in a few seconds.',
+      )
     })
   })
 
@@ -125,7 +133,11 @@ describe('API client', () => {
       const unauthorized = vi.fn()
       setUnauthorizedHandler(unauthorized)
       let answer
-      fetch.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+      fetch.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+      )
 
       const request = apiFetch('/api/v1/scooters')
       saveSession(sessionWith('new-token'))
@@ -175,7 +187,9 @@ describe('API client', () => {
     it('when the answer has no detail or no readable body, gives the fallback', async () => {
       const noDetail = await problemMessage(json(500, { status: 500 }), 'Something went wrong')
       const unreadable = await problemMessage(
-        { ok: false, status: 502, json: () => Promise.reject(new Error('no body')) }, 'Something went wrong')
+        { ok: false, status: 502, json: () => Promise.reject(new Error('no body')) },
+        'Something went wrong',
+      )
 
       expect(noDetail).toBe('Something went wrong')
       expect(unreadable).toBe('Something went wrong')

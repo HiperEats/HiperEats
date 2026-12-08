@@ -39,8 +39,10 @@ class UserAccountRepositoryIT {
         UserAccount saved = accounts.save(UserAccount.newAccount("rita@example.test", Role.COURIER));
 
         assertThat(saved.id()).isNotNull();
-        assertThat(accounts.findByEmail("rita@example.test")).get()
-                .extracting(UserAccount::role).isEqualTo(Role.COURIER);
+        assertThat(accounts.findByEmail("rita@example.test"))
+                .get()
+                .extracting(UserAccount::role)
+                .isEqualTo(Role.COURIER);
     }
 
     /**

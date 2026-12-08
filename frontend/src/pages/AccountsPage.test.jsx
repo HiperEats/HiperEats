@@ -82,21 +82,25 @@ describe('AccountsPage (HE-182)', () => {
     expect(patches()).toEqual([{ url: '/api/v1/users/8', body: { active: true } }])
   })
 
-  it.each([
-    'An admin cannot deactivate their own account',
-    'The last active admin cannot be deactivated',
-  ])('when the API refuses the change (%s), shows its message and the account stays as it was', async (detail) => {
-    await openAccounts({ '/api/v1/users/1': json(422, { status: 422, detail }) })
+  it.each(['An admin cannot deactivate their own account', 'The last active admin cannot be deactivated'])(
+    'when the API refuses the change (%s), shows its message and the account stays as it was',
+    async (detail) => {
+      await openAccounts({ '/api/v1/users/1': json(422, { status: 422, detail }) })
 
-    fireEvent.click(within(rowOf('sofia@example.test')).getByRole('button', { name: 'Deactivate' }))
-    fireEvent.click(within(rowOf('sofia@example.test')).getByRole('button', { name: 'Confirm' }))
+      fireEvent.click(within(rowOf('sofia@example.test')).getByRole('button', { name: 'Deactivate' }))
+      fireEvent.click(within(rowOf('sofia@example.test')).getByRole('button', { name: 'Confirm' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(detail)
-    expect(within(rowOf('sofia@example.test')).getByText('Active')).toBeInTheDocument()
-  })
+      expect(await screen.findByRole('alert')).toHaveTextContent(detail)
+      expect(within(rowOf('sofia@example.test')).getByText('Active')).toBeInTheDocument()
+    },
+  )
 
   it('when the change cannot reach the backend, says so and the account stays as it was', async () => {
-    await openAccounts({ '/api/v1/users/7': () => { throw new TypeError('Failed to fetch') } })
+    await openAccounts({
+      '/api/v1/users/7': () => {
+        throw new TypeError('Failed to fetch')
+      },
+    })
 
     fireEvent.click(within(rowOf('rita@example.test')).getByRole('button', { name: 'Deactivate' }))
     fireEvent.click(within(rowOf('rita@example.test')).getByRole('button', { name: 'Confirm' }))

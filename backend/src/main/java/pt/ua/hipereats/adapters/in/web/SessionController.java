@@ -1,5 +1,9 @@
 package pt.ua.hipereats.adapters.in.web;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,6 +20,7 @@ import pt.ua.hipereats.domain.account.Role;
  */
 @RestController
 @RequestMapping("/api/v1/sessions")
+@Tag(name = "Sessions", description = "Logging in")
 public class SessionController {
 
     private final LogInUseCase logIn;
@@ -27,10 +32,21 @@ public class SessionController {
     }
 
     @PostMapping
+    @SecurityRequirements
+    @Operation(summary = "Log in with email and password and get an access token")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Logged in: the access token, when it expires and the role of the account")
+    @ApiResponse(responseCode = "401", description = "Wrong email or password, or the account is deactivated")
+    @ApiResponse(responseCode = "503", description = "Keycloak is not available; try again in a few seconds")
     public SessionResponse logIn(@RequestBody LogInRequest request) {
         Session session = logIn.logIn(request.email(), request.password());
-        return new SessionResponse(session.accessToken(), "Bearer",
-                OffsetDateTime.ofInstant(session.expiresAt(), clock.getZone()), session.email(), session.role());
+        return new SessionResponse(
+                session.accessToken(),
+                "Bearer",
+                OffsetDateTime.ofInstant(session.expiresAt(), clock.getZone()),
+                session.email(),
+                session.role());
     }
 
     public record LogInRequest(String email, String password) {
@@ -42,7 +58,6 @@ public class SessionController {
         }
     }
 
-    public record SessionResponse(String accessToken, String tokenType, OffsetDateTime expiresAt, String email,
-                                  Role role) {
-    }
+    public record SessionResponse(
+            String accessToken, String tokenType, OffsetDateTime expiresAt, String email, Role role) {}
 }

@@ -41,8 +41,8 @@ class MqttTelemetryIT {
     @Container
     static final GenericContainer<?> MOSQUITTO = new GenericContainer<>("eclipse-mosquitto:2")
             .withExposedPorts(1883)
-            .withCopyFileToContainer(MountableFile.forClasspathResource("mosquitto.conf"),
-                    "/mosquitto/config/mosquitto.conf");
+            .withCopyFileToContainer(
+                    MountableFile.forClasspathResource("mosquitto.conf"), "/mosquitto/config/mosquitto.conf");
 
     private static String brokerUrl() {
         return "tcp://" + MOSQUITTO.getHost() + ":" + MOSQUITTO.getMappedPort(1883);
@@ -79,7 +79,8 @@ class MqttTelemetryIT {
     }
 
     private void publish(String scooterCode, String payload) throws MqttException {
-        simulator.publish("hipereats/scooters/" + scooterCode + "/telemetry",
+        simulator.publish(
+                "hipereats/scooters/" + scooterCode + "/telemetry",
                 new MqttMessage(payload.getBytes(StandardCharsets.UTF_8)));
     }
 
@@ -88,7 +89,9 @@ class MqttTelemetryIT {
         while (!condition.getAsBoolean() && System.currentTimeMillis() < deadline) {
             Thread.sleep(50);
         }
-        assertThat(condition.getAsBoolean()).as("condition met within %d ms", TIMEOUT_MS).isTrue();
+        assertThat(condition.getAsBoolean())
+                .as("condition met within %d ms", TIMEOUT_MS)
+                .isTrue();
     }
 
     @Test

@@ -27,8 +27,7 @@ public class RulesConfiguration {
     }
 
     @Bean
-    LowBatteryRule lowBatteryRule(
-            @Value("${hipereats.rules.low-battery.alert-level-percent}") int alertLevelPercent) {
+    LowBatteryRule lowBatteryRule(@Value("${hipereats.rules.low-battery.alert-level-percent}") int alertLevelPercent) {
         return new LowBatteryRule(alertLevelPercent);
     }
 }

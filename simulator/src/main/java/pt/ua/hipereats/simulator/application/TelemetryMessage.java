@@ -14,5 +14,4 @@ public record TelemetryMessage(
         double latitude,
         double longitude,
         boolean locked,
-        String fault) {
-}
+        String fault) {}

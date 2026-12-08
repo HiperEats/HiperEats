@@ -8,7 +8,11 @@ import { json, loggedInAs, renderAt, stubApi } from '../test/helpers'
 
 const SCOOTERS = '/api/v1/scooters'
 const STORES = '/api/v1/stores'
-const STORE_LIST = [{ id: 1, name: 'Aveiro' }, { id: 2, name: 'Porto' }, { id: 99, name: 'Closed meanwhile' }]
+const STORE_LIST = [
+  { id: 1, name: 'Aveiro' },
+  { id: 2, name: 'Porto' },
+  { id: 99, name: 'Closed meanwhile' },
+]
 
 function fillIn({ code = 'SC-001', type = 'STANDARD', storeId = '1' } = {}) {
   fireEvent.change(screen.getByLabelText('Code'), { target: { value: code } })
@@ -73,10 +77,14 @@ describe('Register scooter page', () => {
     it('when it opens, lists the stores of the platform by name, read with the token', async () => {
       await openAsOperator()
 
-      const options = within(screen.getByLabelText('Store')).getAllByRole('option')
+      const options = within(screen.getByLabelText('Store'))
+        .getAllByRole('option')
         .filter((option) => option.value !== '')
-      expect(options.map((option) => [option.value, option.textContent]))
-        .toEqual([['1', 'Aveiro'], ['2', 'Porto'], ['99', 'Closed meanwhile']])
+      expect(options.map((option) => [option.value, option.textContent])).toEqual([
+        ['1', 'Aveiro'],
+        ['2', 'Porto'],
+        ['99', 'Closed meanwhile'],
+      ])
       const [, request] = fetch.mock.calls.find(([url]) => url === STORES)
       expect(new Headers(request?.headers).get('Authorization')).toBe('Bearer token-of-OPERATOR')
     })
@@ -150,10 +158,13 @@ describe('Register scooter page', () => {
     it('when it opens, offers the types the API accepts', async () => {
       await openAsOperator()
 
-      const options = within(screen.getByLabelText('Type')).getAllByRole('option')
+      const options = within(screen.getByLabelText('Type'))
+        .getAllByRole('option')
         .filter((option) => option.value !== '')
-      expect(options.map((option) => [option.value, option.textContent]))
-        .toEqual([['STANDARD', 'Standard'], ['LONG_RANGE', 'Long range']])
+      expect(options.map((option) => [option.value, option.textContent])).toEqual([
+        ['STANDARD', 'Standard'],
+        ['LONG_RANGE', 'Long range'],
+      ])
     })
 
     it('when the required fields are empty, shows an error next to each one and sends nothing', async () => {
@@ -182,7 +193,12 @@ describe('Register scooter page', () => {
     it.each([
       { field: 'Code', typed: 'only spaces', values: { code: '   ' }, error: 'Enter the code.' },
       { field: 'Code', typed: 'SC 001', values: { code: 'SC 001' }, error: 'Use 1 to 32 letters, digits or hyphens.' },
-      { field: 'Code', typed: '33 characters', values: { code: 'A'.repeat(33) }, error: 'Use 1 to 32 letters, digits or hyphens.' },
+      {
+        field: 'Code',
+        typed: '33 characters',
+        values: { code: 'A'.repeat(33) },
+        error: 'Use 1 to 32 letters, digits or hyphens.',
+      },
       { field: 'Type', typed: 'not chosen', values: { type: '' }, error: 'Choose the type.' },
       { field: 'Store', typed: 'not chosen', values: { storeId: '' }, error: 'Choose the store.' },
     ])('when the $field is $typed, says so and sends nothing', async ({ field, values, error }) => {
@@ -254,7 +270,9 @@ describe('Register scooter page', () => {
     it('when the store is at capacity (BR13), shows the refusal naming the rule and keeps what was typed', async () => {
       await openAsOperator({
         [SCOOTERS]: json(422, {
-          status: 422, title: 'Store at capacity', rule: 'BR13',
+          status: 422,
+          title: 'Store at capacity',
+          rule: 'BR13',
           detail: 'BR13: store 1 is at its fleet capacity of 10 scooters',
         }),
       })
@@ -262,8 +280,9 @@ describe('Register scooter page', () => {
       fillIn({ code: 'SC-011', type: 'STANDARD', storeId: '1' })
       register()
 
-      expect(await screen.findByRole('alert'))
-        .toHaveTextContent('BR13: store 1 is at its fleet capacity of 10 scooters')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'BR13: store 1 is at its fleet capacity of 10 scooters',
+      )
       expect(screen.getByLabelText('Code')).toHaveValue('SC-011')
       expect(screen.getByLabelText('Type')).toHaveValue('STANDARD')
       expect(screen.getByLabelText('Store')).toHaveValue('1')
@@ -306,7 +325,12 @@ describe('Register scooter page', () => {
 
     it('when the form is sent twice while registering, registers only once', async () => {
       let answer
-      await openAsOperator({ [SCOOTERS]: () => new Promise((resolve) => { answer = resolve }) })
+      await openAsOperator({
+        [SCOOTERS]: () =>
+          new Promise((resolve) => {
+            answer = resolve
+          }),
+      })
 
       fillIn()
       register()

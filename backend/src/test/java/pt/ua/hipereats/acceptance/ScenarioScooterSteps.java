@@ -21,6 +21,7 @@ public class ScenarioScooterSteps {
     private final FleetTestData data;
     /** Who is logged in: the steps send that user's token. */
     private final AccountSteps accounts;
+
     private String code;
 
     public ScenarioScooterSteps(RestTestClient client, DataSource dataSource, AccountSteps accounts) {
@@ -55,13 +56,17 @@ public class ScenarioScooterSteps {
 
     @Then("the scooter is {scooterState}")
     public void theScooterIs(ScooterState state) {
-        client.get().uri("/api/v1/scooters/{code}", code)
+        client.get()
+                .uri("/api/v1/scooters/{code}", code)
                 .header("Authorization", bearer())
                 .exchange()
-                .expectStatus().isOk()
+                .expectStatus()
+                .isOk()
                 .expectBody()
-                .jsonPath("$.code").isEqualTo(code)
-                .jsonPath("$.state").isEqualTo(state.name());
+                .jsonPath("$.code")
+                .isEqualTo(code)
+                .jsonPath("$.state")
+                .isEqualTo(state.name());
     }
 
     @Then("the scooter is still {scooterState}")

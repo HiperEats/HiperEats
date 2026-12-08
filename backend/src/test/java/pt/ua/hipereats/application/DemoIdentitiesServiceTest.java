@@ -39,9 +39,10 @@ class DemoIdentitiesServiceTest {
     @Test
     @Requirement("HE-477")
     void whenTheDemoAccountsHaveNoIdentity_thenEachGetsOneWithTheDemoPassword() {
-        given(accounts.findAll()).willReturn(List.of(
-                account("courier1.aveiro@demo.hipereats.test", Role.COURIER),
-                account("operator@demo.hipereats.test", Role.OPERATOR)));
+        given(accounts.findAll())
+                .willReturn(List.of(
+                        account("courier1.aveiro@demo.hipereats.test", Role.COURIER),
+                        account("operator@demo.hipereats.test", Role.OPERATOR)));
 
         int created = service.registerDemoIdentities(DOMAIN, PASSWORD);
 
@@ -53,9 +54,10 @@ class DemoIdentitiesServiceTest {
     @Test
     @Requirement("HE-477")
     void whenAnAccountIsNotADemoAccount_thenItsIdentityIsLeftAlone() {
-        given(accounts.findAll()).willReturn(List.of(
-                account("admin@hipereats.test", Role.ADMIN),
-                account("rita@notdemo.hipereats.test", Role.COURIER)));
+        given(accounts.findAll())
+                .willReturn(List.of(
+                        account("admin@hipereats.test", Role.ADMIN),
+                        account("rita@notdemo.hipereats.test", Role.COURIER)));
 
         int created = service.registerDemoIdentities(DOMAIN, PASSWORD);
 
@@ -67,11 +69,13 @@ class DemoIdentitiesServiceTest {
     @Test
     @Requirement("HE-477")
     void whenADemoIdentityAlreadyExists_thenItKeepsItsPasswordAndTheOthersAreStillCreated() {
-        given(accounts.findAll()).willReturn(List.of(
-                account("courier1.aveiro@demo.hipereats.test", Role.COURIER),
-                account("courier2.aveiro@demo.hipereats.test", Role.COURIER)));
+        given(accounts.findAll())
+                .willReturn(List.of(
+                        account("courier1.aveiro@demo.hipereats.test", Role.COURIER),
+                        account("courier2.aveiro@demo.hipereats.test", Role.COURIER)));
         willThrow(new EmailAlreadyUsedException("courier1.aveiro@demo.hipereats.test"))
-                .given(identityProvider).register(eq("courier1.aveiro@demo.hipereats.test"), anyString());
+                .given(identityProvider)
+                .register(eq("courier1.aveiro@demo.hipereats.test"), anyString());
 
         int created = service.registerDemoIdentities(DOMAIN, PASSWORD);
 
