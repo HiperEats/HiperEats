@@ -1,5 +1,5 @@
 # Model of HE-480: pairwise combinations for BR1 (range) and BR14 (type).
-# Battery 11/12 and distance 2.0/2.01 are the BR1 and BR14 boundaries; 14/15 and 24/25 are extra values.
+# Battery 14/15 at 3.0 km is the BR1 boundary (7.0 and 7.5 km against 7.2 km required); distance 2.0/2.01 is the BR14 boundary. The other values are extra.
 # Regenerate the cases with: pict br1-br14.pict > br1-br14-pairs.tsv  (PICT writes tab-separated output)
 Type: STANDARD, LONG_RANGE
 Battery: 0, 11, 12, 14, 15, 24, 25, 100

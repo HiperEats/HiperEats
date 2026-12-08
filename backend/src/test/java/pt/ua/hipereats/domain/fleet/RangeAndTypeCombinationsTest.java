@@ -18,7 +18,8 @@ import org.junit.jupiter.params.provider.CsvSource;
  * its own against its expected value, so a failure names the rule that is wrong.
  *
  * <p>The expected values are worked out here from the numbers of the Product Specification (3.1 and
- * 3.2), not taken from the rules.
+ * 3.2), not taken from the rules. The BR1 formula is repeated in {@code expectedRangeOk}, so the
+ * hand-written boundary cases in the second test are what checks the formula itself.
  */
 class RangeAndTypeCombinationsTest {
 
