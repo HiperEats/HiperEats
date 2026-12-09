@@ -73,7 +73,8 @@ function ScooterCard({ scooter, onStart, onReserve, starting }) {
  * that have the range for it (BR1) and are of a type that serves that distance (BR14). The courier
  * can then narrow the list by type, on the page, and start a use of one of them for the delivery
  * (HE-32): the platform unlocks it (BR12), or says which rule refuses it. The courier can also
- * reserve one of them for the delivery (HE-33), held for its validity (BR5).
+ * reserve one of them for the delivery (HE-33), held for its validity (BR5), and start the use of the
+ * reservation (BR5).
  */
 export default function AvailableScootersPage({ title }) {
   const [distance, setDistance] = useState('')
@@ -157,23 +158,14 @@ export default function AvailableScootersPage({ title }) {
   }
 
   /**
-   * Sends the courier's request for one scooter of the list (HE-32 starts a use, HE-33 makes a
-   * reservation), for the address and the distance of the search. Resolves to the answer, or to null
-   * when nothing was made and the courier has been told why.
+   * Posts a booking request. Resolves to the answer, or to null when nothing was made and the
+   * courier has been told why.
    */
-  async function sendBooking(code, { path, addressRequired, failed }) {
-    if (address.trim() === '') {
-      setError(addressRequired)
-      return null
-    }
+  async function postBooking(path, body, failed) {
     setError(null)
     setStarting(true)
     try {
-      const response = await sendJson(path, 'POST', {
-        scooterCode: code,
-        deliveryAddress: address.trim(),
-        deliveryDistanceKm: searchedKm,
-      })
+      const response = await sendJson(path, 'POST', body)
       if (response.status === 401) {
         return null
       }
@@ -187,6 +179,35 @@ export default function AvailableScootersPage({ title }) {
       return null
     } finally {
       setStarting(false)
+    }
+  }
+
+  /**
+   * Sends the courier's request for one scooter of the list (HE-32 starts a use, HE-33 makes a
+   * reservation), for the address and the distance of the search.
+   */
+  async function sendBooking(code, { path, addressRequired, failed }) {
+    if (address.trim() === '') {
+      setError(addressRequired)
+      return null
+    }
+    return postBooking(
+      path,
+      { scooterCode: code, deliveryAddress: address.trim(), deliveryDistanceKm: searchedKm },
+      failed,
+    )
+  }
+
+  /**
+   * The courier starts the use of the scooter reserved for the delivery (HE-33, BR5). The reservation
+   * keeps the delivery it was checked for, so only the scooter is sent and no address is asked.
+   */
+  async function startReservedUse(code) {
+    const use = await postBooking('/api/v1/bookings', { scooterCode: code }, START_FAILED)
+    if (use) {
+      setStarted(use)
+      setReserved(null)
+      setScooters(null)
     }
   }
 
@@ -269,9 +290,20 @@ export default function AvailableScootersPage({ title }) {
         </p>
       )}
       {reserved && (
-        <p role="status" className="reservation-made" data-testid="reservation-made">
-          {`Reservation of ${reserved.scooterCode} made: the scooter is held for 15 minutes.`}
-        </p>
+        <div className="reservation-made-row">
+          <p role="status" className="reservation-made" data-testid="reservation-made">
+            {`Reservation of ${reserved.scooterCode} made: the scooter is held for you.`}
+          </p>
+          <button
+            type="button"
+            className="start-reserved-use"
+            disabled={starting}
+            aria-label={`Start use of ${reserved.scooterCode}`}
+            onClick={() => startReservedUse(reserved.scooterCode)}
+          >
+            Start use
+          </button>
+        </div>
       )}
       {scooters !== null && scooters.length === 0 && (
         <p className="scooters-empty">No scooter is available for this delivery.</p>
