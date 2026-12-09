@@ -40,7 +40,7 @@ never run on the VM.
 
 Staging runs on the same VM as production, with its own database, broker, backend, simulator and
 web UI. It does not run its own Keycloak: it uses production's, with a separate realm
-(`hipereats-staging`, file [`infra/keycloak-staging`](../infra/keycloak-staging)), so the staging
+(`hipereats-staging`, file [`infra/keycloak/hipereats-staging-realm.json`](../infra/keycloak/hipereats-staging-realm.json)), so the staging
 users and their passwords are separate from the production ones. The realm file is a copy of
 [`infra/keycloak/hipereats-realm.json`](../infra/keycloak/hipereats-realm.json) with its own name and
 secret: when the production realm changes, change the copy too.

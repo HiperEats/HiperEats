@@ -16,12 +16,9 @@ services:
       - default
       - shared
     environment:
-      # Secret of the staging realm. Read when the realm is imported (its first start), so it must
-      # equal KEYCLOAK_CLIENT_SECRET of the staging environment file (docs/deployment.md).
+      # Secret of the staging realm (infra/keycloak/hipereats-staging-realm.json), read when that realm
+      # is imported. It must equal KEYCLOAK_CLIENT_SECRET of the staging environment file.
       KEYCLOAK_STAGING_CLIENT_SECRET: ${KEYCLOAK_STAGING_CLIENT_SECRET:?Set KEYCLOAK_STAGING_CLIENT_SECRET in the production .env on the VM (docs/deployment.md)}
-    volumes:
-      # Imported with the other realm at start-up; an existing realm is skipped.
-      - ./infra/keycloak-staging/hipereats-staging-realm.json:/opt/keycloak/data/import/hipereats-staging-realm.json:ro
   simulator:
     restart: unless-stopped
   mosquitto:

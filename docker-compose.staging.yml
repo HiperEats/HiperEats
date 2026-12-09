@@ -20,7 +20,7 @@ services:
 
   backend:
     environment:
-      # Realm of the staging users in the shared Keycloak (infra/keycloak-staging).
+      # Realm of the staging users in the shared Keycloak (infra/keycloak/hipereats-staging-realm.json).
       HIPEREATS_KEYCLOAK_REALM: hipereats-staging
     networks:
       - default
