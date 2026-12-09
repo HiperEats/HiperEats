@@ -94,6 +94,31 @@ Feature: Reserve scooter
       | use         |
       | reservation |
 
+  @BR4 @BR5
+  Scenario Outline: A reservation past its validity does not block the courier's next reservation
+    Given the time is 19:00
+    And the courier reserved "AV-01" at 19:00:00 for a delivery 1 km away
+    And store "Aveiro" has an available standard scooter "AV-02" with battery 80 %
+    When the time is 19:15:01
+    And the courier reserves "<scooter>" for a delivery 1 km away
+    Then the reservation is accepted
+    And scooter "<scooter>" is reserved
+
+    Examples:
+      | scooter |
+      | AV-02   |
+      | AV-01   |
+
+  @BR4 @BR5
+  Scenario: A reservation still within its validity blocks the courier's next reservation
+    Given the time is 19:00
+    And the courier reserved "AV-01" at 19:00:00 for a delivery 1 km away
+    And store "Aveiro" has an available standard scooter "AV-02" with battery 80 %
+    When the time is 19:15:00
+    And the courier reserves "AV-02" for a delivery 1 km away
+    Then the reservation is refused because the courier already has an active booking
+    And scooter "AV-02" is available
+
   Scenario: A scooter that is not available cannot be reserved
     Given the time is 19:00
     And scooter "AV-01" is in maintenance
