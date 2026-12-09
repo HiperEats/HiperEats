@@ -44,7 +44,8 @@ runner's user and readable only by it, never in the repository. It has the same 
 the repository variable `DEPLOY_ENV_FILE`.
 
 The first admin's email and password (`FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD`) are in that
-file: `sudo cat /srv/hipereats/.env` on the VM.
+file: `sudo cat /srv/hipereats/.env` on the VM. So is `DEMO_PASSWORD`, the password of the demo
+accounts (HE-477, [demo-data.md](demo-data.md)): add it to that file, or they cannot log in.
 
 `KEYCLOAK_CLIENT_SECRET` is read by Keycloak only when it first imports the realm. Changing it later
 requires erasing the Keycloak volume (`docker volume rm hipereats_keycloak-data`, with the stack
