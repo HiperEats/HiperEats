@@ -100,6 +100,29 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
     expect(screen.getByText('No scooter of this type is available for this delivery.')).toBeInTheDocument()
   })
 
+  it.each(['1.005', '0.001'])(
+    'when the distance "%s" has more than 2 decimal places, says so and does not call the API',
+    async (distance) => {
+      await openPage()
+
+      searchFor(distance)
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Enter the delivery distance with at most 2 decimal places (for example 1.25 km).',
+      )
+      expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/v1/scooters'), expect.anything())
+    },
+  )
+
+  it('accepts a distance with 2 decimal places, in steps of 0.01 km', async () => {
+    await openPage({ '/api/v1/scooters?available=true&deliveryDistanceKm=1.25': json(200, [SC001]) })
+
+    expect(screen.getByLabelText('Delivery distance (km)')).toHaveAttribute('step', '0.01')
+    searchFor('1.25')
+
+    expect(await screen.findByRole('list', { name: 'Available scooters' })).toBeInTheDocument()
+  })
+
   it.each(['0', '-1', ''])(
     'when the distance is "%s", asks for a distance above 0 and does not call the API',
     async (distance) => {
@@ -136,5 +159,79 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
 
     expect(screen.getByRole('heading', { name: 'Forbidden' })).toBeInTheDocument()
     expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/v1/scooters'), expect.anything())
+  })
+
+  describe('start a use (HE-32)', () => {
+    const BOOKINGS = '/api/v1/bookings'
+
+    async function listFor(responses) {
+      await openPage({ [AVAILABLE_FOR_1_5_KM]: json(200, [SC001, SC002]), ...responses })
+      fireEvent.change(screen.getByLabelText('Delivery address'), { target: { value: ' Rua Direita 10 ' } })
+      searchFor('1.5')
+      await screen.findByRole('list', { name: 'Available scooters' })
+    }
+
+    it('when the courier starts a use, sends the scooter, the address and the distance, and says it is unlocked', async () => {
+      await listFor({
+        [BOOKINGS]: json(201, { id: 42, scooterCode: 'SC-002', status: 'IN_USE' }),
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Start use of SC-002' }))
+
+      expect(await screen.findByTestId('use-started')).toHaveTextContent(
+        'Use of SC-002 started: the scooter is unlocked.',
+      )
+      const [, request] = fetch.mock.calls.find(([url]) => url === BOOKINGS)
+      expect(request.method).toBe('POST')
+      expect(JSON.parse(request.body)).toEqual({
+        scooterCode: 'SC-002',
+        deliveryAddress: 'Rua Direita 10',
+        deliveryDistanceKm: 1.5,
+      })
+      expect(request.headers.get('Authorization')).toBe('Bearer token-of-COURIER')
+      expect(screen.queryByRole('list', { name: 'Available scooters' })).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Delivery address')).toHaveValue('')
+    })
+
+    it('when a business rule refuses the use, shows the reason the backend gives', async () => {
+      await listFor({
+        [BOOKINGS]: json(422, { status: 422, rule: 'BR3', detail: 'The courier is not on shift' }),
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Start use of SC-001' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('The courier is not on shift')
+      expect(screen.queryByTestId('use-started')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Delivery address')).toHaveValue(' Rua Direita 10 ')
+    })
+
+    it('when the answer has no reason, says the use could not be started', async () => {
+      await listFor({ [BOOKINGS]: json(500, null) })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Start use of SC-001' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('The use could not be started. Try again.')
+    })
+
+    it('without a delivery address, asks for it and does not call the API', async () => {
+      await openPage({ [AVAILABLE_FOR_1_5_KM]: json(200, [SC001]) })
+      searchFor('1.5')
+      await screen.findByRole('list', { name: 'Available scooters' })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Start use of SC-001' }))
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter the delivery address before starting a use.')
+      expect(fetch).not.toHaveBeenCalledWith(BOOKINGS, expect.anything())
+    })
+
+    it('when the courier changes the distance after searching, hides the list until the next search', async () => {
+      await listFor({})
+
+      fireEvent.change(screen.getByLabelText('Delivery distance (km)'), { target: { value: '2.5' } })
+
+      expect(screen.queryByRole('list', { name: 'Available scooters' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Start use of SC-001' })).not.toBeInTheDocument()
+      expect(fetch).not.toHaveBeenCalledWith('/api/v1/bookings', expect.anything())
+    })
   })
 })

@@ -1,0 +1,21 @@
+package pt.ua.hipereats.application.port.out;
+
+import java.util.Optional;
+import pt.ua.hipereats.domain.booking.Booking;
+
+/** Outbound port: the couriers' bookings of scooters (HE-32, HE-33). */
+public interface BookingRepository {
+
+    /** The courier's active booking (a reservation or a use); there is at most one (BR4). */
+    Optional<Booking> findActiveByCourier(long courierId);
+
+    Optional<Booking> findById(long id);
+
+    /**
+     * Stores a new booking (no id) or the changes of a stored one, and returns it with its id.
+     *
+     * @throws pt.ua.hipereats.domain.booking.BookingRefusedException (BR4) if the courier already has
+     *         another active booking, stored meanwhile by a concurrent request
+     */
+    Booking save(Booking booking);
+}
