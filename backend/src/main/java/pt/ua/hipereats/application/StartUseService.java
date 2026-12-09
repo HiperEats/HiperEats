@@ -21,6 +21,7 @@ import pt.ua.hipereats.application.port.out.UserAccountRepository;
 import pt.ua.hipereats.domain.account.UserAccount;
 import pt.ua.hipereats.domain.booking.Booking;
 import pt.ua.hipereats.domain.booking.BookingRefusedException;
+import pt.ua.hipereats.domain.booking.BookingStatus;
 import pt.ua.hipereats.domain.booking.ReservationRule;
 import pt.ua.hipereats.domain.fleet.DeliveryRadiusRule;
 import pt.ua.hipereats.domain.fleet.RangeRule;
@@ -35,6 +36,9 @@ import pt.ua.hipereats.domain.fleet.ScooterTypeRule;
  * a use of the same scooter at once the second sees it in use and gets a conflict. The unlock command
  * (BR12) is sent only after the use is committed, so a use that fails to be stored never unlocks a
  * scooter.
+ *
+ * <p>A reservation of another scooter that is past its validity is expired first (BR5), so it no longer
+ * counts for BR4.
  *
  * <p>Checked in this order: the scooter exists, it belongs to the courier's store (BR6), it is
  * available or reserved by this courier with a valid reservation (BR5), the courier is on shift (BR3),
@@ -53,6 +57,7 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
     private final ScooterCommandSender commands;
     private final BookingEligibility eligibility;
     private final ReservationRule reservationRule;
+    private final ReservationExpiry expiry;
     private final Clock clock;
     private final TransactionOperations transaction;
 
@@ -76,6 +81,7 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
         this.commands = commands;
         this.eligibility = new BookingEligibility(shifts, telemetry, radiusRule, typeRule, rangeRule);
         this.reservationRule = reservationRule;
+        this.expiry = new ReservationExpiry(scooters, bookings, reservationRule);
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -104,6 +110,7 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
         Instant now = clock.instant();
         UserAccount courier = accounts.findByEmail(UserAccount.normalizeEmail(courierEmail))
                 .orElseThrow(() -> new BookingRefusedException("BR6", "The courier works at no store"));
+        expireOwnStaleReservationOfAnotherScooter(courier.id(), command.scooterCode(), now);
         Scooter scooter = scooters.findAndLock(command.scooterCode())
                 .orElseThrow(() -> new ScooterNotFoundException(command.scooterCode()));
         eligibility.checkStore(courier, scooter);
@@ -141,6 +148,19 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
         }
         scooters.update(inUse, scooter.state());
         return bookings.save(use);
+    }
+
+    /**
+     * The courier's reservation of another scooter that is past its validity is expired before the checks,
+     * so that it does not block this use for BR4 until the expiry job runs (BR5). A reservation of the
+     * scooter asked for is left alone: the check below says it has expired.
+     */
+    private void expireOwnStaleReservationOfAnotherScooter(long courierId, String scooterCode, Instant now) {
+        bookings.findActiveByCourier(courierId)
+                .filter(booking -> booking.status() == BookingStatus.RESERVED)
+                .filter(booking -> !booking.isReservationOf(scooterCode))
+                .filter(booking -> !reservationRule.isValidAt(booking.reservedAt(), now))
+                .ifPresent(booking -> expiry.expireIfInvalid(booking, now));
     }
 
     private void checkDelivery(Scooter scooter, StartUseCommand command) {
