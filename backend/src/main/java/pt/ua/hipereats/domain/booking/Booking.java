@@ -32,6 +32,26 @@ public record Booking(
         Objects.requireNonNull(deliveryDistanceKm, "deliveryDistanceKm");
     }
 
+    /** A reservation of a scooter for a delivery, made in the shift {@code shiftId} (HE-33, BR5). */
+    public static Booking reservation(
+            long courierId,
+            String scooterCode,
+            String deliveryAddress,
+            BigDecimal deliveryDistanceKm,
+            long shiftId,
+            Instant at) {
+        return new Booking(
+                null,
+                courierId,
+                scooterCode,
+                BookingStatus.RESERVED,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                at,
+                null);
+    }
+
     /** A use started right away, without a reservation (HE-32). */
     public static Booking startUse(
             long courierId,
