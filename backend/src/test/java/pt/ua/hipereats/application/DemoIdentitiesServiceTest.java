@@ -10,7 +10,6 @@ import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import pt.ua.hipereats.application.port.out.IdentityProvider;
@@ -39,7 +38,6 @@ class DemoIdentitiesServiceTest {
     }
 
     @Test
-    @Requirement("HE-477")
     void whenTheDemoAccountsHaveNoIdentity_thenEachGetsOneWithTheDemoPassword() {
         given(accounts.findAll())
                 .willReturn(List.of(
@@ -54,7 +52,6 @@ class DemoIdentitiesServiceTest {
     }
 
     @Test
-    @Requirement("HE-477")
     void whenAnAccountIsNotADemoAccount_thenItsIdentityIsLeftAlone() {
         given(accounts.findAll())
                 .willReturn(List.of(
@@ -69,7 +66,6 @@ class DemoIdentitiesServiceTest {
 
     /** A restart, or someone who changed the password of a demo account: its password stays. */
     @Test
-    @Requirement("HE-477")
     void whenADemoIdentityAlreadyExists_thenItKeepsItsPasswordAndTheOthersAreStillCreated() {
         given(accounts.findAll())
                 .willReturn(List.of(
@@ -90,7 +86,6 @@ class DemoIdentitiesServiceTest {
      * are erased, anyone who knows DEMO_PASSWORD would otherwise log in as that admin.
      */
     @Test
-    @Requirement("HE-477")
     void whenADemoDomainAccountIsAnAdmin_thenItGetsNoIdentityWithTheDemoPassword() {
         given(accounts.findAll())
                 .willReturn(List.of(
@@ -105,7 +100,6 @@ class DemoIdentitiesServiceTest {
 
     /** One account the identity provider refuses does not leave the accounts after it without one. */
     @Test
-    @Requirement("HE-477")
     void whenTheIdentityProviderRefusesOneAccount_thenTheOthersStillGetTheirIdentity() {
         given(accounts.findAll())
                 .willReturn(List.of(
@@ -123,7 +117,6 @@ class DemoIdentitiesServiceTest {
 
     /** With the identity provider down every account would fail: it stops at the first one. */
     @Test
-    @Requirement("HE-477")
     void whenTheIdentityProviderIsUnavailable_thenItStopsAtTheFirstAccount() {
         given(accounts.findAll())
                 .willReturn(List.of(
