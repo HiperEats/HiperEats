@@ -247,7 +247,8 @@ class StartUseServiceTest {
         }
 
         @Test
-        @DisplayName("BR5, BR4: an expired reservation of another scooter is expired first, so it does not block a new use")
+        @DisplayName(
+                "BR5, BR4: an expired reservation of another scooter is expired first, so it does not block a new use")
         void whenTheCourierHoldsAnExpiredReservationOfAnotherScooter_thenTheNewUseStartsAndTheOldScooterIsReleased() {
             reservedByRita(now.minus(Duration.ofMinutes(15)).minusSeconds(1));
             scooter("AV-02", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
