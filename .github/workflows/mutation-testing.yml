@@ -1,0 +1,103 @@
+name: Mutation testing
+
+# Runs PIT (mutation testing) on the backend once a night and on demand. PIT changes the compiled
+# code in small ways (mutants) and runs the unit tests against each change: a mutant that no test
+# catches marks a missing or weak test. It takes more than 10 minutes, so it does not run in CI.
+#
+# Results: the summary of the run shows the mutation score and the classes with the most mutants
+# left alive, and the artifact "pit-report" holds the full HTML report (open index.html).
+# This run only reports: it does not fail when the score is low.
+#
+# A scheduled run always uses the default branch of the repository, which is dev; "Run workflow"
+# tests the branch you choose. 03:00 UTC is 03:00 in Lisbon in winter and 04:00 in summer.
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: mutation-testing-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pit:
+    name: Backend (mutation testing)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      # Unit tests only: PIT leaves out the integration tests (*IT), see backend/pom.xml.
+      - name: Run PIT
+        run: ./mvnw -B -ntp test-compile org.pitest:pitest-maven:mutationCoverage
+
+      - name: Write the summary
+        if: ${{ !cancelled() && hashFiles('backend/target/pit-reports/mutations.xml') != '' }}
+        shell: python
+        run: |
+          import collections, os, xml.etree.ElementTree as ET
+
+          root = ET.parse("target/pit-reports/mutations.xml").getroot()
+          total = collections.Counter()
+          per_class = collections.defaultdict(collections.Counter)
+          for mutation in root:
+              status = mutation.get("status")
+              total[status] += 1
+              per_class[mutation.findtext("mutatedClass")][status] += 1
+
+          generated = sum(total.values())
+          killed = total["KILLED"] + total["TIMED_OUT"] + total["MEMORY_ERROR"] + total["RUN_ERROR"]
+          covered = generated - total["NO_COVERAGE"]
+          score = 100 * killed / generated if generated else 0
+          strength = 100 * killed / covered if covered else 0
+
+          lines = [
+              "## Mutation testing (backend)",
+              "",
+              f"**Mutation score: {score:.0f}%** ({killed} of {generated} mutants killed). "
+              f"Test strength: {strength:.0f}% (mutants that the tests reach).",
+              "",
+              "| Survived | No coverage | Killed | Timed out |",
+              "|---|---|---|---|",
+              f"| {total['SURVIVED']} | {total['NO_COVERAGE']} | {total['KILLED']} | {total['TIMED_OUT']} |",
+              "",
+              "### Classes with the most mutants left alive",
+              "",
+              "| Class | Survived | No coverage |",
+              "|---|---|---|",
+          ]
+          weakest = sorted(
+              per_class.items(),
+              key=lambda item: -(item[1]["SURVIVED"] + item[1]["NO_COVERAGE"]),
+          )
+          for name, counts in weakest[:10]:
+              if counts["SURVIVED"] + counts["NO_COVERAGE"] == 0:
+                  break
+              lines.append(f"| `{name}` | {counts['SURVIVED']} | {counts['NO_COVERAGE']} |")
+          lines += ["", "Full report: artifact **pit-report** of this run (open `index.html`)."]
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("\n".join(lines) + "\n")
+
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: pit-report
+          path: backend/target/pit-reports/
+          retention-days: 30
+          if-no-files-found: warn
