@@ -46,12 +46,12 @@ export function scooter(state) {
   return { code: 'AV-01', type: 'STANDARD', state, storeId: 1 }
 }
 
-/** Today in Lisbon with two shifts, the first one now. */
+/** Today in Lisbon (not in UTC: from 23:00 UTC in summer it is already the next day there), with two shifts, the first one now. */
 export function shiftToday() {
   const now = Date.now()
   const iso = (ms) => new Date(ms).toISOString()
   return {
-    date: iso(now).slice(0, 10),
+    date: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(now),
     onShift: true,
     shifts: [
       { startsAt: iso(now - 3_600_000), endsAt: iso(now + 3_600_000), status: 'CURRENT' },
@@ -60,9 +60,17 @@ export function shiftToday() {
   }
 }
 
+const REPLY = Symbol('reply')
+
+/** An answer with its own status, for example an error: reply(500, { title: 'Internal Server Error' }). */
+export function reply(status, body) {
+  return { [REPLY]: true, status, body }
+}
+
 /**
  * Answers the API calls of the page: `answers` maps a path (with its query) to the body of a 200
- * answer, or to { status, body }. /api/status answers UP.
+ * answer, or to reply(status, body). A body is never read as a status, even with a field "status"
+ * (a ticket { id: 3, status: 'OPEN' } is a body). /api/status answers UP.
  */
 export async function stubApi(page, answers = {}) {
   await page.route('**/api/**', (route) => {
@@ -73,7 +81,7 @@ export async function stubApi(page, answers = {}) {
     }
     if (Object.hasOwn(answers, path)) {
       const answer = answers[path]
-      const { status, body } = answer?.status ? answer : { status: 200, body: answer }
+      const { status, body } = answer?.[REPLY] ? answer : { status: 200, body: answer }
       return route.fulfill({ status, json: body })
     }
     return route.fulfill({ status: 404, json: { title: 'Not Found', status: 404 } })
