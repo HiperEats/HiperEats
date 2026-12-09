@@ -94,6 +94,27 @@ public record Booking(
                 at);
     }
 
+    /**
+     * The reservation expires: it no longer holds the scooter (HE-33, BR5).
+     *
+     * @throws IllegalStateException if the booking is not a reservation
+     */
+    public Booking expire() {
+        if (status != BookingStatus.RESERVED) {
+            throw new IllegalStateException("Booking " + id + " is " + status + ", not a reservation");
+        }
+        return new Booking(
+                id,
+                courierId,
+                scooterCode,
+                BookingStatus.EXPIRED,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt);
+    }
+
     /** Whether the booking still holds its scooter (BR4). */
     public boolean isActive() {
         return status.isActive();

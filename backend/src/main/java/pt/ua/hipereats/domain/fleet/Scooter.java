@@ -59,6 +59,11 @@ public record Scooter(String code, ScooterType type, ScooterState state, long st
         return changeState(ScooterState.IN_USE, EnumSet.of(ScooterState.RESERVED));
     }
 
+    /** A reservation expires, or is cancelled: the reserved scooter is available again (HE-33, BR5). */
+    public Scooter release() {
+        return changeState(ScooterState.AVAILABLE, EnumSet.of(ScooterState.RESERVED));
+    }
+
     private Scooter changeState(ScooterState target, Set<ScooterState> allowedFrom) {
         if (!allowedFrom.contains(state)) {
             throw new ScooterStateChangeRefusedException(code, state, target);

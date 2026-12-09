@@ -275,6 +275,13 @@ class ReserveScooterServiceTest {
         }
 
         @Override
+        public List<Booking> findReservations() {
+            return byId.values().stream()
+                    .filter(b -> b.status() == BookingStatus.RESERVED)
+                    .toList();
+        }
+
+        @Override
         public Optional<Booking> findById(long id) {
             return Optional.ofNullable(byId.get(id));
         }

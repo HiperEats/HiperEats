@@ -36,16 +36,13 @@ class ExpireReservationsServiceTest {
 
     private ExpireReservationsService service(Instant now) {
         return new ExpireReservationsService(
-                scooters,
-                bookings,
-                new ReservationRule(Duration.ofMinutes(15)),
-                Clock.fixed(now, ZoneOffset.UTC));
+                scooters, bookings, new ReservationRule(Duration.ofMinutes(15)), Clock.fixed(now, ZoneOffset.UTC));
     }
 
     private Booking reservationOf(String code) {
         scooters.add(new Scooter(code, ScooterType.STANDARD, ScooterState.RESERVED, AVEIRO));
-        return bookings.save(Booking.reservation(
-                1L, code, "Rua Direita 10, Aveiro", new BigDecimal("1"), 9L, RESERVED_AT));
+        return bookings.save(
+                Booking.reservation(1L, code, "Rua Direita 10, Aveiro", new BigDecimal("1"), 9L, RESERVED_AT));
     }
 
     @Test
@@ -76,8 +73,8 @@ class ExpireReservationsServiceTest {
     @DisplayName("A reservation that became a use is not touched")
     void whenReservationBecameAUse_thenItIsNotReleased() {
         scooters.add(new Scooter("AV-02", ScooterType.STANDARD, ScooterState.IN_USE, AVEIRO));
-        Booking use = bookings.save(Booking.startUse(
-                1L, "AV-02", "Rua Direita 10, Aveiro", new BigDecimal("1"), 9L, RESERVED_AT));
+        Booking use = bookings.save(
+                Booking.startUse(1L, "AV-02", "Rua Direita 10, Aveiro", new BigDecimal("1"), 9L, RESERVED_AT));
 
         int released = service(RESERVED_AT.plusSeconds(60 * 60)).expireReservations();
 
