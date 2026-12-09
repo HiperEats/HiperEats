@@ -130,7 +130,7 @@ export default function FleetStatePage({ title }) {
     <section className="fleet-page">
       <h2>{title}</h2>
       {error && (
-        <p role="alert" className="error">
+        <p role="alert" className="error" data-testid="fleet-error">
           {error}
         </p>
       )}

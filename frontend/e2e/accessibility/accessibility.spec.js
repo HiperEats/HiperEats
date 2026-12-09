@@ -117,7 +117,7 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await stubApi(page, { '/api/v1/stores/fleet-state': reply(500, { title: 'Internal Server Error', status: 500 }) })
     await logInAs(page, 'OPERATOR')
     await page.goto('/fleet')
-    await expect(page.getByRole('alert')).toBeVisible()
+    await expect(page.getByTestId('fleet-error')).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'fleet state not loaded')
   })
 
