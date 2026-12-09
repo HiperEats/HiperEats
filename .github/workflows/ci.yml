@@ -182,6 +182,23 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Accessibility (HE-479): axe checks every page in Chromium against WCAG 2.1 AA, with the API
+      # answered in the browser, and fails on a serious or critical violation. The HTML report, with
+      # the axe results of each page, is kept as evidence.
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Accessibility checks (axe)
+        run: npm run test:a11y
+
+      - name: Upload the accessibility report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: accessibility-report
+          path: frontend/playwright-report/
+          retention-days: 30
+
   # The ruleset of dev and main requires "Quality gate (SonarCloud)". Only pull request runs have
   # that name: the push run of a merge to dev or main must never report a result under the required
   # name. A feature branch is analysed once, in its pull request. dev and main are analysed on push

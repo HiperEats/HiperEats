@@ -16,6 +16,13 @@ concurrency:
 jobs:
   review:
     name: Claude code review
+    # Dependabot and fork pull requests get no repository secrets, so the review would fail for
+    # lack of its token. They are skipped instead (a skipped job counts as passed), and the human
+    # reviewer looks closer. The author of the pull request is checked, not github.actor: after
+    # "Update branch" the actor is a team member.
+    if: >-
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     # Caps the time (and the subscription usage) of a single review.
     timeout-minutes: 15

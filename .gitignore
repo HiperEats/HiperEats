@@ -11,6 +11,9 @@ dist/
 build/
 coverage/
 .npm/
+# Playwright (HE-479): reports and traces of the browser tests
+playwright-report/
+test-results/
 
 # IDEs and editors
 .idea/
