@@ -1,0 +1,468 @@
+package pt.ua.hipereats.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.transaction.support.TransactionOperations;
+import pt.ua.hipereats.application.port.out.BookingRepository;
+import pt.ua.hipereats.application.port.out.ScooterRepository;
+import pt.ua.hipereats.application.port.out.StoreLocation;
+import pt.ua.hipereats.application.port.out.TelemetryRepository;
+import pt.ua.hipereats.application.port.out.UserAccountRepository;
+import pt.ua.hipereats.domain.account.Role;
+import pt.ua.hipereats.domain.account.UserAccount;
+import pt.ua.hipereats.domain.booking.Booking;
+import pt.ua.hipereats.domain.booking.BookingRefusedException;
+import pt.ua.hipereats.domain.booking.BookingStatus;
+import pt.ua.hipereats.domain.booking.OvertimeRule;
+import pt.ua.hipereats.domain.fleet.GeoPosition;
+import pt.ua.hipereats.domain.fleet.LowBatteryRule;
+import pt.ua.hipereats.domain.fleet.ParkingAreaRule;
+import pt.ua.hipereats.domain.fleet.Positions;
+import pt.ua.hipereats.domain.fleet.Scooter;
+import pt.ua.hipereats.domain.fleet.ScooterState;
+import pt.ua.hipereats.domain.fleet.ScooterType;
+import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
+import pt.ua.hipereats.domain.maintenance.TicketReason;
+import pt.ua.hipereats.domain.maintenance.TicketStatus;
+import pt.ua.hipereats.domain.shift.Shift;
+import pt.ua.hipereats.domain.telemetry.TelemetryReading;
+
+/** A courier ends their use of a scooter at its store (HE-34). The ports are in-memory fakes. */
+@Requirement("HE-34")
+class EndUseServiceTest {
+
+    private static final ZoneId LISBON = ZoneId.of("Europe/Lisbon");
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 9);
+    private static final String RITA = "rita@example.test";
+    private static final String RUI = "rui@example.test";
+    private static final long RITA_ID = 1L;
+    private static final long RUI_ID = 2L;
+    private static final long AVEIRO = 10L;
+    private static final long ILHAVO = 20L;
+    private static final GeoPosition AVEIRO_POSITION = new GeoPosition(40.6405, -8.6538);
+    private static final GeoPosition ILHAVO_POSITION = new GeoPosition(40.6005, -8.6669);
+    private static final long SHIFT_ID = 99L;
+    private static final long USE_ID = 7L;
+
+    private final Map<String, UserAccount> accounts = new HashMap<>();
+    private final Map<String, Scooter> scooters = new HashMap<>();
+    private final Map<Long, Booking> bookings = new HashMap<>();
+    private final List<Shift> shifts = new ArrayList<>();
+    private final List<StoreLocation> stores = new ArrayList<>();
+    private final Map<String, TelemetryReading> telemetry = new HashMap<>();
+    private final Map<String, TelemetryReading> faults = new HashMap<>();
+    private final List<MaintenanceTicket> tickets = new ArrayList<>();
+    private Instant now = at("19:40");
+
+    EndUseServiceTest() {
+        accounts.put(RITA, new UserAccount(RITA_ID, RITA, "Rita", Role.COURIER, AVEIRO, true, null));
+        accounts.put(RUI, new UserAccount(RUI_ID, RUI, "Rui", Role.COURIER, AVEIRO, true, null));
+        stores.add(new StoreLocation(AVEIRO, "Aveiro", AVEIRO_POSITION));
+        stores.add(new StoreLocation(ILHAVO, "Ílhavo", ILHAVO_POSITION));
+        shifts.add(new Shift(SHIFT_ID, RITA_ID, at("18:00"), at("22:00")));
+        scooters.put("AV-01", new Scooter("AV-01", ScooterType.STANDARD, ScooterState.IN_USE, AVEIRO));
+        bookings.put(USE_ID, useStartedAt(at("19:00")));
+        lockedAt(Positions.north(AVEIRO_POSITION, 10), 60);
+    }
+
+    private static Instant at(String time) {
+        return TODAY.atTime(LocalTime.parse(time)).atZone(LISBON).toInstant();
+    }
+
+    private static Booking useStartedAt(Instant startedAt) {
+        return new Booking(
+                USE_ID,
+                RITA_ID,
+                "AV-01",
+                BookingStatus.IN_USE,
+                "Rua Direita 10, Aveiro",
+                BigDecimal.ONE,
+                SHIFT_ID,
+                null,
+                startedAt);
+    }
+
+    private static TelemetryReading reading(
+            Instant at, GeoPosition position, int battery, boolean locked, String fault) {
+        return new TelemetryReading(
+                "AV-01",
+                at.atOffset(ZoneOffset.UTC),
+                battery,
+                position.latitude(),
+                position.longitude(),
+                locked,
+                fault);
+    }
+
+    private void lockedAt(GeoPosition position, int battery) {
+        telemetry.put("AV-01", reading(now.minusSeconds(5), position, battery, true, null));
+    }
+
+    private EndUseService service() {
+        UserAccountRepository accountRepository = new UserAccountRepositoryStub(accounts);
+        BookingRepository bookingRepository = new BookingRepository() {
+            @Override
+            public Optional<Booking> findActiveByCourier(long courierId) {
+                return bookings.values().stream()
+                        .filter(b -> b.courierId() == courierId && b.isActive())
+                        .findFirst();
+            }
+
+            @Override
+            public Optional<Booking> findById(long id) {
+                return Optional.ofNullable(bookings.get(id));
+            }
+
+            @Override
+            public Booking save(Booking booking) {
+                bookings.put(booking.id(), booking);
+                return booking;
+            }
+        };
+        ScooterRepository scooterRepository = new ScooterRepositoryStub(scooters);
+        return new EndUseService(
+                accountRepository,
+                bookingRepository,
+                scooterRepository,
+                (courierId, from, to) -> shifts.stream()
+                        .filter(s -> s.courierId() == courierId
+                                && !s.startsAt().isBefore(from)
+                                && s.startsAt().isBefore(to))
+                        .toList(),
+                () -> List.copyOf(stores),
+                new TelemetryRepository() {
+                    @Override
+                    public Optional<TelemetryReading> findLatest(String code) {
+                        return Optional.ofNullable(telemetry.get(code));
+                    }
+
+                    @Override
+                    public void saveLatest(TelemetryReading reading) {
+                        telemetry.put(reading.scooterCode(), reading);
+                    }
+                },
+                code -> Optional.ofNullable(faults.get(code)),
+                ticket -> {
+                    MaintenanceTicket saved = ticket.withId(tickets.size() + 1L);
+                    tickets.add(saved);
+                    return saved;
+                },
+                new ParkingAreaRule(50),
+                new OvertimeRule(
+                        Duration.ofHours(4), Duration.ofMinutes(15), Duration.ofMinutes(15), new BigDecimal("2.00")),
+                new LowBatteryRule(15),
+                Clock.fixed(now, LISBON),
+                TransactionOperations.withoutTransaction());
+    }
+
+    private Booking endAsRita() {
+        return service().end(RITA, USE_ID);
+    }
+
+    private void assertRefusedBy(String rule) {
+        assertThatThrownBy(this::endAsRita)
+                .isInstanceOfSatisfying(
+                        BookingRefusedException.class, e -> assertThat(e.rule()).isEqualTo(rule));
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.IN_USE);
+        assertThat(bookings.get(USE_ID).status()).isEqualTo(BookingStatus.IN_USE);
+        assertThat(tickets).isEmpty();
+    }
+
+    @Test
+    void whenTheScooterIsLockedAtItsStore_thenTheUseEndsAndTheScooterIsAvailable() {
+        Booking ended = endAsRita();
+
+        assertThat(ended.status()).isEqualTo(BookingStatus.ENDED);
+        assertThat(ended.endedAt()).isEqualTo(now);
+        assertThat(ended.overtimeCharge()).isEqualByComparingTo("0.00");
+        assertThat(bookings.get(USE_ID)).isEqualTo(ended);
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.AVAILABLE);
+        assertThat(tickets).isEmpty();
+    }
+
+    @Test
+    @DisplayName("BR12: a scooter locked 50 m from its store ends the use")
+    void whenTheScooterIsLockedAtTheEdgeOfTheParkingArea_thenTheUseEnds() {
+        lockedAt(Positions.north(AVEIRO_POSITION, 50), 60);
+
+        assertThat(endAsRita().status()).isEqualTo(BookingStatus.ENDED);
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.AVAILABLE);
+    }
+
+    @Test
+    @DisplayName("BR12: a scooter locked 51 m from its store cannot end the use")
+    void whenTheScooterIsLockedJustOutsideTheParkingArea_thenTheEndIsRefused() {
+        lockedAt(Positions.north(AVEIRO_POSITION, 51), 60);
+
+        assertRefusedBy("BR12");
+    }
+
+    @Test
+    @DisplayName("BR12: a use cannot end while the scooter is unlocked")
+    void whenTheScooterReportsThatItIsUnlocked_thenTheEndIsRefused() {
+        telemetry.put("AV-01", reading(now, Positions.north(AVEIRO_POSITION, 10), 60, false, null));
+
+        assertRefusedBy("BR12");
+    }
+
+    @Test
+    @DisplayName("BR12: a use cannot end before the scooter reports where it is")
+    void whenTheScooterHasNotReportedYet_thenTheEndIsRefused() {
+        telemetry.clear();
+
+        assertRefusedBy("BR12");
+    }
+
+    @Test
+    @DisplayName("BR12: a use cannot end at a store without a position")
+    void whenTheStoreOfTheScooterHasNoPosition_thenTheEndIsRefused() {
+        stores.removeIf(store -> store.storeId() == AVEIRO);
+
+        assertRefusedBy("BR12");
+    }
+
+    @Test
+    @DisplayName("BR6: a use cannot end at another store")
+    void whenTheScooterIsLockedAtAnotherStore_thenTheEndIsRefusedByBR6() {
+        lockedAt(Positions.north(ILHAVO_POSITION, 10), 60);
+
+        assertRefusedBy("BR6");
+    }
+
+    @ParameterizedTest(name = "{0} min of overtime: {1} EUR")
+    @CsvSource({"15, 0.00", "16, 2.00", "30, 2.00", "31, 4.00"})
+    @DisplayName("BR7: overtime after the grace period is charged to the chain")
+    void whenTheUseLastsBeyondTheMaximum_thenTheOvertimeIsCharged(long minutes, String charge) {
+        shifts.set(0, new Shift(SHIFT_ID, RITA_ID, at("15:00"), at("23:00")));
+        bookings.put(USE_ID, useStartedAt(now.minus(Duration.ofHours(4)).minus(Duration.ofMinutes(minutes))));
+
+        assertThat(endAsRita().overtimeCharge()).isEqualByComparingTo(charge);
+    }
+
+    @Test
+    @DisplayName("BR7: overtime counts from the end of the shift when it comes before the maximum use")
+    void whenTheUseLastsBeyondTheEndOfTheShift_thenTheOvertimeCountsFromIt() {
+        bookings.put(USE_ID, useStartedAt(at("21:00")));
+        now = at("22:16");
+        lockedAt(Positions.north(AVEIRO_POSITION, 10), 60);
+
+        assertThat(endAsRita().overtimeCharge()).isEqualByComparingTo("2.00");
+    }
+
+    @ParameterizedTest(name = "battery {0} %: {1}")
+    @CsvSource({"16, AVAILABLE", "15, MAINTENANCE"})
+    @DisplayName("BR8: a scooter returned at or below the alert level goes to maintenance")
+    void whenTheUseEndsWithThisBattery_thenTheScooterIsInThisState(int battery, ScooterState state) {
+        lockedAt(Positions.north(AVEIRO_POSITION, 10), battery);
+
+        assertThat(endAsRita().status()).isEqualTo(BookingStatus.ENDED);
+        assertThat(scooters.get("AV-01").state()).isEqualTo(state);
+    }
+
+    @Test
+    @DisplayName("BR8: a use ended at the alert level opens a ticket for low battery")
+    void whenTheUseEndsAtTheAlertLevel_thenAnOpenTicketForLowBatteryIsOpened() {
+        lockedAt(Positions.north(AVEIRO_POSITION, 10), 15);
+
+        endAsRita();
+
+        assertThat(tickets).singleElement().satisfies(ticket -> {
+            assertThat(ticket.scooterCode()).isEqualTo("AV-01");
+            assertThat(ticket.reason()).isEqualTo(TicketReason.LOW_BATTERY);
+            assertThat(ticket.status()).isEqualTo(TicketStatus.OPEN);
+            assertThat(ticket.openedAt()).isEqualTo(now);
+            assertThat(ticket.bookingId()).isEqualTo(USE_ID);
+        });
+    }
+
+    @Test
+    @DisplayName("BR8: a fault reported during the use sends the scooter to maintenance when the use ends")
+    void whenTheScooterReportedAFaultDuringTheUse_thenItGoesToMaintenanceWithATicketForTheFault() {
+        faults.put("AV-01", reading(at("19:20"), AVEIRO_POSITION, 70, false, "BRAKE"));
+
+        endAsRita();
+
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.MAINTENANCE);
+        assertThat(tickets).singleElement().satisfies(ticket -> {
+            assertThat(ticket.reason()).isEqualTo(TicketReason.FAULT);
+            assertThat(ticket.faultCode()).isEqualTo("BRAKE");
+        });
+    }
+
+    @Test
+    @DisplayName("BR8: a fault reported in the latest reading also sends the scooter to maintenance")
+    void whenTheLockedReadingReportsAFault_thenTheScooterGoesToMaintenance() {
+        TelemetryReading faulty = reading(now, Positions.north(AVEIRO_POSITION, 10), 60, true, "BRAKE");
+        telemetry.put("AV-01", faulty);
+        faults.put("AV-01", faulty);
+
+        endAsRita();
+
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.MAINTENANCE);
+        assertThat(tickets)
+                .singleElement()
+                .extracting(MaintenanceTicket::reason)
+                .isEqualTo(TicketReason.FAULT);
+    }
+
+    @Test
+    @DisplayName("BR8: a fault reported before the use started is not this use's")
+    void whenTheFaultWasReportedBeforeTheUseStarted_thenTheScooterIsAvailable() {
+        faults.put("AV-01", reading(at("18:50"), AVEIRO_POSITION, 70, true, "BRAKE"));
+
+        endAsRita();
+
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.AVAILABLE);
+        assertThat(tickets).isEmpty();
+    }
+
+    @Test
+    @DisplayName("BR8: low battery and a fault open one ticket, for the fault")
+    void whenTheUseEndsWithLowBatteryAfterAFault_thenOneTicketIsOpenedForTheFault() {
+        lockedAt(Positions.north(AVEIRO_POSITION, 10), 10);
+        faults.put("AV-01", reading(at("19:20"), AVEIRO_POSITION, 30, false, "BRAKE"));
+
+        endAsRita();
+
+        assertThat(tickets)
+                .singleElement()
+                .extracting(MaintenanceTicket::reason)
+                .isEqualTo(TicketReason.FAULT);
+    }
+
+    @Test
+    void whenAnotherCourierEndsTheUse_thenItIsForbiddenAndTheScooterIsStillInUse() {
+        assertThatThrownBy(() -> service().end(RUI, USE_ID)).isInstanceOf(BookingOfAnotherCourierException.class);
+
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.IN_USE);
+        assertThat(bookings.get(USE_ID).status()).isEqualTo(BookingStatus.IN_USE);
+    }
+
+    @Test
+    void whenTheUseDoesNotExist_thenThereIsNoActiveUse() {
+        assertThatThrownBy(() -> service().end(RITA, 404L)).isInstanceOf(NoActiveUseException.class);
+    }
+
+    @Test
+    void whenTheUseHasAlreadyEnded_thenThereIsNoActiveUse() {
+        endAsRita();
+
+        assertThatThrownBy(this::endAsRita).isInstanceOf(NoActiveUseException.class);
+    }
+
+    @Test
+    void whenTheBookingIsAReservation_thenThereIsNoActiveUse() {
+        bookings.put(
+                USE_ID,
+                new Booking(
+                        USE_ID,
+                        RITA_ID,
+                        "AV-01",
+                        BookingStatus.RESERVED,
+                        "Rua Direita 10, Aveiro",
+                        BigDecimal.ONE,
+                        SHIFT_ID,
+                        at("19:30"),
+                        null));
+
+        assertThatThrownBy(this::endAsRita).isInstanceOf(NoActiveUseException.class);
+    }
+
+    @Test
+    void whenTheCourierHasAUseInProgress_thenItIsTheirActiveBooking() {
+        assertThat(service().findActive(RITA)).contains(bookings.get(USE_ID));
+    }
+
+    @Test
+    void whenTheCourierHasNoBooking_thenTheyHaveNoActiveBooking() {
+        assertThat(service().findActive(RUI)).isEmpty();
+    }
+
+    /** The accounts by email; only the look-up by email is used. */
+    private record UserAccountRepositoryStub(Map<String, UserAccount> byEmail) implements UserAccountRepository {
+        @Override
+        public Optional<UserAccount> findByEmail(String email) {
+            return Optional.ofNullable(byEmail.get(email));
+        }
+
+        @Override
+        public Optional<UserAccount> findById(long id) {
+            return byEmail.values().stream().filter(a -> a.id() == id).findFirst();
+        }
+
+        @Override
+        public UserAccount save(UserAccount account) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<UserAccount> lockActiveAdmins() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<UserAccount> findAll() {
+            return List.copyOf(byEmail.values());
+        }
+
+        @Override
+        public boolean anyAdmin() {
+            return false;
+        }
+    }
+
+    /** The scooters by code; a change of state must start from the stored state. */
+    private record ScooterRepositoryStub(Map<String, Scooter> byCode) implements ScooterRepository {
+        @Override
+        public void add(Scooter scooter) {
+            byCode.put(scooter.code(), scooter);
+        }
+
+        @Override
+        public Optional<Scooter> findByCode(String code) {
+            return Optional.ofNullable(byCode.get(code));
+        }
+
+        @Override
+        public List<Scooter> findByStore(long storeId) {
+            return byCode.values().stream().filter(s -> s.storeId() == storeId).toList();
+        }
+
+        @Override
+        public List<Scooter> findByStoreAndState(long storeId, ScooterState state) {
+            return findByStore(storeId).stream().filter(s -> s.state() == state).toList();
+        }
+
+        @Override
+        public Optional<Scooter> findAndLock(String code) {
+            return findByCode(code);
+        }
+
+        @Override
+        public void update(Scooter scooter, ScooterState from) {
+            if (byCode.get(scooter.code()).state() != from) {
+                throw new IllegalStateException("not " + from);
+            }
+            byCode.put(scooter.code(), scooter);
+        }
+    }
+}

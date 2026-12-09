@@ -13,6 +13,9 @@ import java.util.Objects;
  * @param shiftId            the shift the booking was made in, then the one its use started in (BR3)
  * @param reservedAt         when the scooter was reserved; null for a use started right away
  * @param startedAt          when the use started; null while it is a reservation
+ * @param endedAt            when the use ended (HE-34); null until then
+ * @param overtimeCharge     what the chain is charged for the overtime of the ended use, in euros (BR7);
+ *                           null until the use ends
  */
 public record Booking(
         Long id,
@@ -23,7 +26,34 @@ public record Booking(
         BigDecimal deliveryDistanceKm,
         long shiftId,
         Instant reservedAt,
-        Instant startedAt) {
+        Instant startedAt,
+        Instant endedAt,
+        BigDecimal overtimeCharge) {
+
+    /** A booking whose use has not ended. */
+    public Booking(
+            Long id,
+            long courierId,
+            String scooterCode,
+            BookingStatus status,
+            String deliveryAddress,
+            BigDecimal deliveryDistanceKm,
+            long shiftId,
+            Instant reservedAt,
+            Instant startedAt) {
+        this(
+                id,
+                courierId,
+                scooterCode,
+                status,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt,
+                null,
+                null);
+    }
 
     public Booking {
         Objects.requireNonNull(scooterCode, "scooterCode");
@@ -94,6 +124,17 @@ public record Booking(
                 deliveryDistanceKm,
                 shiftId,
                 reservedAt,
-                startedAt);
+                startedAt,
+                endedAt,
+                overtimeCharge);
+    }
+
+    /**
+     * The courier ends the use (HE-34); the chain is charged {@code charge} for its overtime (BR7).
+     *
+     * @throws IllegalStateException if the booking is not a use in progress
+     */
+    public Booking end(Instant at, BigDecimal charge) {
+        throw new UnsupportedOperationException("HE-34");
     }
 }

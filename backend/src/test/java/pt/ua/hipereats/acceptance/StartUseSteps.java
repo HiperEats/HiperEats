@@ -255,7 +255,7 @@ public class StartUseSteps {
                 startUse(token, code, distanceKm).returnResult().getStatus().value());
     }
 
-    @Then("the use {}")
+    @Then("^the use (starts|is refused because .+)$")
     public void theUse(String result) {
         if (result.equals("starts")) {
             response.expectStatus()
