@@ -44,6 +44,14 @@ public record Scooter(String code, ScooterType type, ScooterState state, long st
     }
 
     /**
+     * A courier reserves the scooter for a delivery: only an available scooter is reserved, so the
+     * other couriers no longer see it (HE-33).
+     */
+    public Scooter reserve() {
+        return changeState(ScooterState.RESERVED, EnumSet.of(ScooterState.AVAILABLE));
+    }
+
+    /**
      * The courier who holds the reservation starts its use: the reserved scooter goes into use (HE-32,
      * BR5). Whether the reservation is this courier's and still valid is checked by the use case.
      */
