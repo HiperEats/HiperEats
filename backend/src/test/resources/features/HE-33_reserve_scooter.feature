@@ -1,4 +1,4 @@
-@HE-33 @wip
+@HE-33
 Feature: Reserve scooter
   As a courier, I want to reserve a scooter, so that it is waiting for me when the order is ready.
 
