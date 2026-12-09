@@ -20,11 +20,16 @@ import org.springframework.context.annotation.Import;
  * <p>Use it on every {@code *IT} class and on the Cucumber context configuration. Because they all
  * have the same configuration, Spring starts one application context and one PostgreSQL container
  * and one Keycloak container for the whole {@code ./mvnw verify} run and reuses them.
+ *
+ * <p>The reservation expiry job is off here (HE-33): it would run every minute on the shared test clock
+ * and expire the reservations that a scenario is checking. The scenarios expire them through the use case.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+        webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = "hipereats.reservations.expiry-job.enabled=false")
 @AutoConfigureRestTestClient
 @Import({
     PostgresTestcontainersConfiguration.class,
