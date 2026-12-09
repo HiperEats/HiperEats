@@ -14,7 +14,8 @@ import org.springframework.context.annotation.Import;
  * The one configuration of every test that starts the whole application: the backend on a random
  * port, a {@code RestTestClient} pointing at it, a real PostgreSQL 18 and a real Keycloak (HE-195)
  * in Testcontainers, {@link TestAccounts} to arrange accounts in both, and {@link TestClock} as
- * the platform clock, so that a scenario can set the time of day.
+ * the platform clock, so that a scenario can set the time of day, and
+ * {@link RecordingScooterCommandSender} in place of the MQTT commands to the scooters.
  *
  * <p>Use it on every {@code *IT} class and on the Cucumber context configuration. Because they all
  * have the same configuration, Spring starts one application context and one PostgreSQL container
@@ -29,6 +30,7 @@ import org.springframework.context.annotation.Import;
     PostgresTestcontainersConfiguration.class,
     KeycloakTestcontainersConfiguration.class,
     TestAccounts.class,
-    TestClockConfiguration.class
+    TestClockConfiguration.class,
+    ScooterCommandsTestConfiguration.class
 })
 public @interface IntegrationTest {}
