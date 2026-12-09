@@ -168,3 +168,41 @@ Whole stack (repository root):
 Backend alone with `./mvnw spring-boot:run` needs a database and Keycloak: start them with `docker compose up -d db keycloak` and pass the values of `.env` as `DB_URL`, `DB_USER`, `DB_PASSWORD` and `KEYCLOAK_CLIENT_SECRET` (the command is in `CONTRIBUTING.md`). The password is stored in the `db-data` volume the first time the database starts: after changing `POSTGRES_PASSWORD` (or `POSTGRES_USER`, `POSTGRES_DB`), run `docker compose down -v`, which erases the local data. Integration tests (`./mvnw verify`) need Docker running, because Testcontainers starts PostgreSQL and Keycloak.
 
 Format the code and run the tests of every part you changed before opening a pull request. CI fails on code that is not formatted.
+
+## TDD workflow
+
+Test first (TDD) is mandatory at least for the business rules (BR), as `CONTRIBUTING.md` says; use it for the rest of the code whenever you can. Work in Red → Green → Refactor cycles. Each agent has one role per task; do not take on another role unless explicitly told to.
+
+### Roles
+
+**Test Writer (Red)**
+- Input: the spec / user story only. Do not read or rely on existing implementation code for the feature under test.
+- Write the smallest set of tests that captures ONE behaviour.
+- Run the tests and confirm they fail for the right reason (assertion failure, not compile/import errors).
+- Commit the failing tests on their own, before any code, with the story key: `HE-<n> Add failing tests for <behaviour>`.
+
+**Implementer (Green)**
+- Input: the failing tests.
+- NEVER modify, delete, skip or weaken tests (no `@Disabled`, `skip`, changed assertions). If a test seems wrong, stop and report it instead of changing it.
+- Write the minimum code needed to make the tests pass.
+- Run the full test suite; all tests must pass before finishing.
+- Commit the code in a separate commit after the tests: `HE-<n> <description>`. Only the last commit of the pull request has to pass CI.
+
+**Refactor**
+- Improve structure without changing behaviour. Tests must stay green and untouched.
+- Commit with the story key: `HE-<n> <description>`.
+
+**Reviewer**
+- Review with fresh eyes; do not assume previous agents were correct.
+- Check two things:
+  1. Code quality: readability, design, edge cases, error handling.
+  2. Test quality: do the tests actually cover the spec? Missing cases? Tests that pass trivially?
+- Report findings as a list; do not fix code yourself unless asked.
+
+### Rules for all agents
+- Work in small cycles: one behaviour at a time, never a whole feature at once.
+- Always run tests yourself and base conclusions on the real output. Never claim "should pass".
+- Test command: `./mvnw test` in `backend/` or `simulator/` (`./mvnw verify` for integration tests, needs Docker); `npm test` in `frontend/`.
+- Mutation testing: `./mvnw org.pitest:pitest-maven:mutationCoverage` in `backend/` (report in `backend/target/pit-reports/`) — run before review when available. The simulator has no PIT yet.
+- Tests live in `backend/src/test/java` and `simulator/src/test/java`, implementation in `backend/src/main/java` and `simulator/src/main/java`; frontend tests sit next to the code as `*.test.js(x)` in `frontend/src/`.
+- If requirements are ambiguous, ask instead of guessing.
