@@ -122,7 +122,9 @@ public class ReserveScooterService implements ReserveScooterUseCase {
 
     private void checkDelivery(Scooter scooter, ReserveScooterCommand command) {
         BigDecimal distance = command.deliveryDistanceKm();
-        if (distance == null || command.deliveryAddress() == null || command.deliveryAddress().isBlank()) {
+        if (distance == null
+                || command.deliveryAddress() == null
+                || command.deliveryAddress().isBlank()) {
             throw new BookingRefusedException("BR2", "A reservation needs the delivery address and its distance");
         }
         if (!radiusRule.covers(distance)) {

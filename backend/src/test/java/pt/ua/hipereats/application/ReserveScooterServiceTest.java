@@ -119,11 +119,13 @@ class ReserveScooterServiceTest {
 
     private static void assertRefusedBy(Runnable action, String rule) {
         assertThatThrownBy(action::run)
-                .isInstanceOfSatisfying(BookingRefusedException.class, e -> assertThat(e.rule()).isEqualTo(rule));
+                .isInstanceOfSatisfying(
+                        BookingRefusedException.class, e -> assertThat(e.rule()).isEqualTo(rule));
     }
 
     @Test
-    @DisplayName("A courier on shift reserves an available scooter: the reservation is stored and the scooter is RESERVED")
+    @DisplayName(
+            "A courier on shift reserves an available scooter: the reservation is stored and the scooter is RESERVED")
     void whenCourierOnShiftReservesAnAvailableScooter_thenItIsReservedForThatDelivery() {
         scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
 
@@ -183,7 +185,8 @@ class ReserveScooterServiceTest {
     @ParameterizedTest
     @CsvSource({"3.00, true", "3.01, false"})
     @DisplayName("BR2: the delivery address must be within the radius of the store")
-    void whenDeliveryIsInsideOrOutsideTheRadius_thenTheReservationIsAcceptedOrRefused(String distance, boolean accepted) {
+    void whenDeliveryIsInsideOrOutsideTheRadius_thenTheReservationIsAcceptedOrRefused(
+            String distance, boolean accepted) {
         scooter("AV-08", ScooterType.LONG_RANGE, ScooterState.AVAILABLE, AVEIRO, 100);
 
         if (accepted) {
