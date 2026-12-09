@@ -12,6 +12,7 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import pt.ua.hipereats.application.IdentityProviderUnavailableException;
 import pt.ua.hipereats.application.PasswordRejectedException;
 import pt.ua.hipereats.application.port.in.DemoIdentitiesUseCase;
@@ -22,7 +23,11 @@ class DemoIdentitiesInitializerTest {
     private final DemoIdentitiesUseCase demoIdentities = mock(DemoIdentitiesUseCase.class);
 
     private void startWith(String password) throws Exception {
-        new DemoIdentitiesInitializer(demoIdentities, new DemoProperties("demo.hipereats.test", password)).run(null);
+        startWith("demo.hipereats.test", password);
+    }
+
+    private void startWith(String emailDomain, String password) throws Exception {
+        new DemoIdentitiesInitializer(demoIdentities, new DemoProperties(emailDomain, password)).run(null);
     }
 
     @Test
@@ -41,6 +46,17 @@ class DemoIdentitiesInitializerTest {
         startWith(password);
 
         then(demoIdentities).should(never()).registerDemoIdentities(anyString(), anyString());
+    }
+
+    /** Without a domain every email would match "@": no account gets the demo password. */
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = " ")
+    @Requirement("HE-477")
+    void whenNoDemoEmailDomainIsConfigured_thenNoIdentityIsCreated(String emailDomain) throws Exception {
+        startWith(emailDomain, "Demo-pass-1");
+
+        then(demoIdentities).shouldHaveNoInteractions();
     }
 
     @Test

@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.stream.IntStream;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -87,6 +88,26 @@ class DemoFleetIT {
         return jdbc.sql(sql).query(Integer.class).single();
     }
 
+    /**
+     * Every test starts as a server that never had the demo data: the demo scooters and accounts (with
+     * their shifts) that an earlier test loaded in the shared database are erased. Their stores stay
+     * (with whatever name a test gave them): the script must not depend on them.
+     */
+    @BeforeEach
+    void withoutTheDemoData() {
+        jdbc.sql("DELETE FROM user_accounts WHERE email LIKE '%@demo.hipereats.test'")
+                .update();
+        jdbc.sql("DELETE FROM scooters WHERE code ~ '^(AV|IL|AG)-[0-9]{2}$'").update();
+    }
+
+    private Integer capacityOfTheStoreOf(String code) {
+        return jdbc.sql("SELECT stores.fleet_capacity FROM stores JOIN scooters ON scooters.store_id = stores.id"
+                        + " WHERE scooters.code = :code")
+                .param("code", code)
+                .query(Integer.class)
+                .single();
+    }
+
     @Test
     @Requirement("HE-477")
     void whenTheDemoDataIsLoaded_thenEveryStoreOfTheSimulatorHasItsTenScooters() {
@@ -116,6 +137,67 @@ class DemoFleetIT {
                         .query(String.class)
                         .list())
                 .containsExactlyInAnyOrder("AVAILABLE", "MAINTENANCE", "INACTIVE", "RETIRED");
+    }
+
+    /** The states docs/demo-data.md promises, scooter by scooter. */
+    @Test
+    @Requirement("HE-477")
+    void whenTheDemoDataIsLoadedOnAServerWithoutIt_thenEachScooterHasTheStateTheDocsGive() {
+        startWithTheDemoData();
+
+        for (String prefix : List.of("AV", "IL", "AG")) {
+            assertThat(column("state", prefix + "-01")).as(prefix + "-01").isEqualTo("AVAILABLE");
+            assertThat(column("state", prefix + "-07")).as(prefix + "-07").isEqualTo("MAINTENANCE");
+            assertThat(column("state", prefix + "-09")).as(prefix + "-09").isEqualTo("AVAILABLE");
+        }
+        assertThat(column("state", "AV-10")).isEqualTo("INACTIVE");
+        assertThat(column("state", "IL-10")).isEqualTo("INACTIVE");
+        assertThat(column("state", "AG-10")).isEqualTo("RETIRED");
+    }
+
+    /**
+     * BR13: a store that already exists with the same name, with its own capacity and scooters, is not
+     * the demo store. The demo scooters go to a store of their own, with room for them.
+     */
+    @Test
+    @Requirement("HE-477")
+    void whenAStoreWithTheNameOfADemoStoreAlreadyExists_thenTheDemoScootersGoToAStoreOfTheirOwn() {
+        // Only this one is named Aveiro (the stores of other tests are renamed), with 5 places.
+        jdbc.sql("UPDATE stores SET name = name || ' (other test)' WHERE name = 'Aveiro'")
+                .update();
+        long existing = jdbc.sql("INSERT INTO stores (name, fleet_capacity) VALUES ('Aveiro', 5) RETURNING id")
+                .query(Long.class)
+                .single();
+
+        startWithTheDemoData();
+
+        assertThat(count("SELECT count(*) FROM scooters WHERE store_id = " + existing))
+                .isZero();
+        assertThat(codesAtTheStoreOf("AV-01")).hasSize(10);
+        assertThat(capacityOfTheStoreOf("AV-01")).isEqualTo(12);
+        assertThat(storeNameOf("AV-01")).isEqualTo("Aveiro");
+    }
+
+    /** A demo store is found by its scooters, not by its name, so renaming it creates no copy. */
+    @Test
+    @Requirement("HE-477")
+    void whenADemoStoreIsRenamed_thenTheNextStartCreatesNoEmptyCopyOfIt() {
+        startWithTheDemoData();
+        jdbc.sql("UPDATE stores SET name = 'Aveiro Centro'"
+                        + " WHERE id = (SELECT store_id FROM scooters WHERE code = 'AV-01')")
+                .update();
+        int storesBefore = count("SELECT count(*) FROM stores");
+        jdbc.sql("DELETE FROM user_accounts WHERE email = 'courier2.aveiro@demo.hipereats.test'")
+                .update();
+
+        startWithTheDemoData();
+
+        assertThat(count("SELECT count(*) FROM stores")).isEqualTo(storesBefore);
+        assertThat(storeNameOf("AV-01")).isEqualTo("Aveiro Centro");
+        // An account that was missing goes back to the renamed store.
+        assertThat(count("SELECT count(*) FROM user_accounts WHERE email = 'courier2.aveiro@demo.hipereats.test'"
+                        + " AND store_id = (SELECT store_id FROM scooters WHERE code = 'AV-01')"))
+                .isEqualTo(1);
     }
 
     @Test
@@ -160,8 +242,16 @@ class DemoFleetIT {
     void whenTheDemoDataIsLoaded_thenTheDemoCouriersHaveTheirShifts() {
         startWithTheDemoData();
 
-        assertThat(count("SELECT count(*) FROM shifts JOIN user_accounts ON user_accounts.id = shifts.courier_id"
-                        + " WHERE user_accounts.email = 'courier1.aveiro@demo.hipereats.test'"))
+        // Only the 60 days from the first day: another test (DemoShiftsIT) may have loaded the demo data
+        // with another first day in the shared database.
+        assertThat(jdbc.sql("SELECT count(*) FROM shifts JOIN user_accounts ON user_accounts.id = shifts.courier_id"
+                                + " WHERE user_accounts.email = 'courier1.aveiro@demo.hipereats.test'"
+                                + " AND shifts.starts_at >= (" + demoFirstDay
+                                + ")::timestamp AT TIME ZONE 'Europe/Lisbon'"
+                                + " AND shifts.starts_at < (" + demoFirstDay + " + 60)::timestamp"
+                                + " AT TIME ZONE 'Europe/Lisbon'")
+                        .query(Integer.class)
+                        .single())
                 .isEqualTo(120);
     }
 
