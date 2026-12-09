@@ -135,6 +135,22 @@ public record Booking(
      * @throws IllegalStateException if the booking is not a use in progress
      */
     public Booking end(Instant at, BigDecimal charge) {
-        throw new UnsupportedOperationException("HE-34");
+        if (status != BookingStatus.IN_USE) {
+            throw new IllegalStateException("Booking " + id + " is " + status + ", not a use in progress");
+        }
+        Objects.requireNonNull(at, "at");
+        Objects.requireNonNull(charge, "charge");
+        return new Booking(
+                id,
+                courierId,
+                scooterCode,
+                BookingStatus.ENDED,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt,
+                at,
+                charge);
     }
 }
