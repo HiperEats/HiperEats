@@ -161,7 +161,7 @@ export default function AvailableScootersPage({ title }) {
    * Posts a booking request. Resolves to the answer, or to null when nothing was made and the
    * courier has been told why.
    */
-  async function postBooking(path, body, failed) {
+  async function postBooking(path, body, failed, onRefused = () => {}) {
     setError(null)
     setStarting(true)
     try {
@@ -170,6 +170,7 @@ export default function AvailableScootersPage({ title }) {
         return null
       }
       if (!response.ok) {
+        onRefused(response.status)
         setError(await problemMessage(response, failed))
         return null
       }
@@ -200,10 +201,15 @@ export default function AvailableScootersPage({ title }) {
 
   /**
    * The courier starts the use of the scooter reserved for the delivery (HE-33, BR5). The reservation
-   * keeps the delivery it was checked for, so only the scooter is sent and no address is asked.
+   * keeps the delivery it was checked for, so only the scooter is sent and no address is asked. A 409
+   * means the reservation is no longer valid, so it is no longer shown.
    */
   async function startReservedUse(code) {
-    const use = await postBooking('/api/v1/bookings', { scooterCode: code }, START_FAILED)
+    const use = await postBooking('/api/v1/bookings', { scooterCode: code }, START_FAILED, (status) => {
+      if (status === 409) {
+        setReserved(null)
+      }
+    })
     if (use) {
       setStarted(use)
       setReserved(null)
