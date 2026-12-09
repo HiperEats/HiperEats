@@ -28,6 +28,7 @@ Every member is also a developer.
 | Resource | Link |
 |---|---|
 | Jira backlog | [HiperEats backlog](https://hipereats.atlassian.net/jira/software/projects/HE/boards/2/backlog) |
+| Test progress dashboard (Xray) | [HiperEats – Test progress](https://hipereats.atlassian.net/jira/dashboards/10001): story coverage, test execution results and open test issues per iteration |
 | API documentation (Swagger UI) | http://deti-tqs-19.ua.pt:8080/swagger-ui.html (UA network or VPN); locally <http://localhost:8080/swagger-ui.html>. OpenAPI description at `/v3/api-docs` |
 | Static analysis dashboard | _TBD_ |
 | Observability dashboard | _TBD_ |
