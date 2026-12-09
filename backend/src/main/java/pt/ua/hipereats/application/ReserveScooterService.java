@@ -1,10 +1,7 @@
 package pt.ua.hipereats.application;
 
-import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
-import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 import pt.ua.hipereats.application.port.in.ReserveScooterCommand;
@@ -23,8 +20,6 @@ import pt.ua.hipereats.domain.fleet.RangeRule;
 import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
 import pt.ua.hipereats.domain.fleet.ScooterTypeRule;
-import pt.ua.hipereats.domain.shift.Shift;
-import pt.ua.hipereats.domain.telemetry.TelemetryReading;
 
 /**
  * A courier reserves a scooter for a delivery (HE-33). The scooter row is locked while the reservation
@@ -38,17 +33,10 @@ import pt.ua.hipereats.domain.telemetry.TelemetryReading;
 @Service
 public class ReserveScooterService implements ReserveScooterUseCase {
 
-    /** Shifts of the platform last a few hours; one that covers now started less than a day ago. */
-    private static final Duration LONGEST_SHIFT = Duration.ofDays(1);
-
     private final UserAccountRepository accounts;
     private final ScooterRepository scooters;
-    private final ShiftRepository shifts;
     private final BookingRepository bookings;
-    private final TelemetryRepository telemetry;
-    private final RangeRule rangeRule;
-    private final ScooterTypeRule typeRule;
-    private final DeliveryRadiusRule radiusRule;
+    private final BookingEligibility eligibility;
     private final ReservationRule reservationRule;
     private final Clock clock;
     private final TransactionOperations transaction;
@@ -68,12 +56,8 @@ public class ReserveScooterService implements ReserveScooterUseCase {
             TransactionOperations transaction) {
         this.accounts = accounts;
         this.scooters = scooters;
-        this.shifts = shifts;
         this.bookings = bookings;
-        this.telemetry = telemetry;
-        this.rangeRule = rangeRule;
-        this.typeRule = typeRule;
-        this.radiusRule = radiusRule;
+        this.eligibility = new BookingEligibility(shifts, telemetry, radiusRule, typeRule, rangeRule);
         this.reservationRule = reservationRule;
         this.clock = clock;
         this.transaction = transaction;
@@ -90,10 +74,9 @@ public class ReserveScooterService implements ReserveScooterUseCase {
                 .orElseThrow(() -> new BookingRefusedException("BR6", "The courier works at no store"));
         Scooter scooter = scooters.findAndLock(command.scooterCode())
                 .orElseThrow(() -> new ScooterNotFoundException(command.scooterCode()));
-        if (courier.storeId() == null || scooter.storeId() != courier.storeId()) {
-            throw new BookingRefusedException("BR6", "Scooter " + scooter.code() + " belongs to another store");
-        }
-        long shiftId = currentShift(courier.id(), now)
+        eligibility.checkStore(courier, scooter);
+        long shiftId = eligibility
+                .currentShift(courier.id(), now)
                 .orElseThrow(() -> new BookingRefusedException("BR3", "The courier is not on shift"));
         if (bookings.findActiveByCourier(courier.id()).isPresent()) {
             throw new BookingRefusedException("BR4", "The courier already has an active booking");
@@ -112,40 +95,12 @@ public class ReserveScooterService implements ReserveScooterUseCase {
         return bookings.save(reservation);
     }
 
-    /** The id of the courier's shift that covers this moment (BR3), if any; as in StartUseService. */
-    private Optional<Long> currentShift(long courierId, Instant now) {
-        return shifts.findStartingBetween(courierId, now.minus(LONGEST_SHIFT), now.plusSeconds(1)).stream()
-                .filter(shift -> shift.covers(now))
-                .map(Shift::id)
-                .findFirst();
-    }
-
     private void checkDelivery(Scooter scooter, ReserveScooterCommand command) {
-        BigDecimal distance = command.deliveryDistanceKm();
-        if (distance == null
+        if (command.deliveryDistanceKm() == null
                 || command.deliveryAddress() == null
                 || command.deliveryAddress().isBlank()) {
-            throw new BookingRefusedException("BR2", "A reservation needs the delivery address and its distance");
+            throw new DeliveryRequiredException();
         }
-        if (!radiusRule.covers(distance)) {
-            throw new BookingRefusedException(
-                    "BR2",
-                    "The delivery address is " + distance + " km from the store, beyond the delivery radius of "
-                            + radiusRule.radiusKm() + " km");
-        }
-        if (!typeRule.serves(scooter.type(), distance)) {
-            throw new BookingRefusedException("BR14", "A delivery " + distance + " km away needs a long-range scooter");
-        }
-        int battery = telemetry
-                .findLatest(scooter.code())
-                .map(TelemetryReading::batteryPercent)
-                .orElseThrow(() -> new BookingRefusedException(
-                        "BR1", "Scooter " + scooter.code() + " has not reported its battery yet"));
-        if (!rangeRule.covers(scooter.type(), battery, distance)) {
-            throw new BookingRefusedException(
-                    "BR1",
-                    "The battery (" + battery + " %) does not cover " + rangeRule.requiredRangeKm(distance)
-                            + " km, the round trip with its margin");
-        }
+        eligibility.checkDelivery(scooter, command.deliveryDistanceKm());
     }
 }

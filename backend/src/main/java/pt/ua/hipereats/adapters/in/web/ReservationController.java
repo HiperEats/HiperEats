@@ -1,6 +1,7 @@
 package pt.ua.hipereats.adapters.in.web;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.net.URI;
 import org.springframework.http.ResponseEntity;
@@ -37,6 +38,15 @@ public class ReservationController {
     @PostMapping
     @PreAuthorize("hasRole('COURIER')")
     @Operation(summary = "Reserve a scooter of the courier's store for a delivery (courier)")
+    @ApiResponse(responseCode = "201", description = "Reservation made; Location has its address")
+    @ApiResponse(responseCode = "400", description = "Invalid body: no scooter code, a missing or invalid delivery")
+    @ApiResponse(responseCode = "403", description = "Not a courier")
+    @ApiResponse(responseCode = "404", description = "No scooter with this code")
+    @ApiResponse(responseCode = "409", description = "The scooter is not available")
+    @ApiResponse(
+            responseCode = "422",
+            description = "A rule refuses the reservation: outside the shift (BR3), another active booking (BR4), "
+                    + "outside the radius (BR2), another store (BR6), type (BR14) or battery (BR1)")
     public ResponseEntity<BookingResponse> reserve(@RequestBody ReservationRequest request, Authentication courier) {
         Booking reservation = reserve.reserve(courier.getName(), request.toCommand());
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath()

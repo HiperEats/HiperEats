@@ -45,7 +45,6 @@ import pt.ua.hipereats.domain.shift.Shift;
 import pt.ua.hipereats.domain.telemetry.TelemetryReading;
 
 /** A courier reserves a scooter for a delivery (HE-33). The ports are in-memory fakes. */
-@Requirement("HE-33")
 class ReserveScooterServiceTest {
 
     private static final ZoneId LISBON = ZoneId.of("Europe/Lisbon");
@@ -123,6 +122,45 @@ class ReserveScooterServiceTest {
                         BookingRefusedException.class, e -> assertThat(e.rule()).isEqualTo(rule));
     }
 
+    @Requirement("HE-33")
+    @Test
+    @DisplayName("BR3: at the start of the shift, 18:00, the scooter is reserved")
+    void whenAtTheStartOfTheShift_thenItIsReserved() {
+        scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
+        now = at("18:00");
+
+        assertThat(reserve("AV-01", "1").status()).isEqualTo(BookingStatus.RESERVED);
+    }
+
+    @Requirement("HE-33")
+    @Test
+    @DisplayName("BR3: one minute before the end of the shift, 21:59, the scooter is reserved")
+    void whenOneMinuteBeforeTheEndOfTheShift_thenItIsReserved() {
+        scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
+        now = at("21:59");
+
+        assertThat(reserve("AV-01", "1").status()).isEqualTo(BookingStatus.RESERVED);
+    }
+
+    @Requirement("HE-33")
+    @Test
+    @DisplayName("BR14: a long-range scooter serves a delivery of 2.01 km")
+    void whenLongRangeScooterDeliveryIsBeyondTwoKm_thenItIsReserved() {
+        scooter("AV-10", ScooterType.LONG_RANGE, ScooterState.AVAILABLE, AVEIRO, 100);
+
+        assertThat(reserve("AV-10", "2.01").status()).isEqualTo(BookingStatus.RESERVED);
+    }
+
+    @Requirement("HE-33")
+    @Test
+    @DisplayName("BR1: a battery of 12 % covers a delivery of 2.5 km, the exact round trip with its margin")
+    void whenBatteryCoversTheRoundTripExactly_thenItIsReserved() {
+        scooter("AV-11", ScooterType.LONG_RANGE, ScooterState.AVAILABLE, AVEIRO, 12);
+
+        assertThat(reserve("AV-11", "2.5").status()).isEqualTo(BookingStatus.RESERVED);
+    }
+
+    @Requirement("HE-33")
     @Test
     @DisplayName(
             "A courier on shift reserves an available scooter: the reservation is stored and the scooter is RESERVED")
@@ -138,6 +176,7 @@ class ReserveScooterServiceTest {
         assertThat(scooters.state("AV-01")).isEqualTo(ScooterState.RESERVED);
     }
 
+    @Requirement("HE-33")
     @ParameterizedTest
     @CsvSource({"17:59", "22:00"})
     @DisplayName("BR3: outside the shift the scooter is not reserved")
@@ -149,6 +188,7 @@ class ReserveScooterServiceTest {
         assertThat(scooters.state("AV-01")).isEqualTo(ScooterState.AVAILABLE);
     }
 
+    @Requirement("HE-33")
     @Test
     @DisplayName("BR4: a courier with another active booking cannot reserve")
     void whenCourierHasAnotherActiveBooking_thenTheReservationIsRefused() {
@@ -160,6 +200,7 @@ class ReserveScooterServiceTest {
         assertThat(scooters.state("AV-01")).isEqualTo(ScooterState.AVAILABLE);
     }
 
+    @Requirement("HE-33")
     @Test
     @DisplayName("A scooter that is not available cannot be reserved (409)")
     void whenScooterIsNotAvailable_thenItIsRefused() {
@@ -168,6 +209,7 @@ class ReserveScooterServiceTest {
         assertThatThrownBy(() -> reserve("AV-01", "1")).isInstanceOf(ScooterStateChangeRefusedException.class);
     }
 
+    @Requirement("HE-33")
     @Test
     @DisplayName("BR6: a courier cannot reserve a scooter of another store")
     void whenScooterBelongsToAnotherStore_thenItIsRefused() {
@@ -176,26 +218,32 @@ class ReserveScooterServiceTest {
         assertRefusedBy(() -> reserve("IL-01", "1"), "BR6");
     }
 
+    @Requirement("HE-33")
     @Test
     @DisplayName("An unknown scooter is not found")
     void whenScooterDoesNotExist_thenItIsNotFound() {
         assertThatThrownBy(() -> reserve("XX-99", "1")).isInstanceOf(ScooterNotFoundException.class);
     }
 
-    @ParameterizedTest
-    @CsvSource({"3.00, true", "3.01, false"})
-    @DisplayName("BR2: the delivery address must be within the radius of the store")
-    void whenDeliveryIsInsideOrOutsideTheRadius_thenTheReservationIsAcceptedOrRefused(
-            String distance, boolean accepted) {
+    @Requirement("HE-33")
+    @Test
+    @DisplayName("BR2: a delivery of 3.00 km, the edge of the radius, is reserved")
+    void whenDeliveryIsOnTheEdgeOfTheRadius_thenItIsReserved() {
         scooter("AV-08", ScooterType.LONG_RANGE, ScooterState.AVAILABLE, AVEIRO, 100);
 
-        if (accepted) {
-            assertThat(reserve("AV-08", distance).status()).isEqualTo(BookingStatus.RESERVED);
-        } else {
-            assertRefusedBy(() -> reserve("AV-08", distance), "BR2");
-        }
+        assertThat(reserve("AV-08", "3.00").status()).isEqualTo(BookingStatus.RESERVED);
     }
 
+    @Requirement("HE-33")
+    @Test
+    @DisplayName("BR2: a delivery of 3.01 km, beyond the radius, is refused")
+    void whenDeliveryIsBeyondTheRadius_thenItIsRefused() {
+        scooter("AV-08", ScooterType.LONG_RANGE, ScooterState.AVAILABLE, AVEIRO, 100);
+
+        assertRefusedBy(() -> reserve("AV-08", "3.01"), "BR2");
+    }
+
+    @Requirement("HE-33")
     @Test
     @DisplayName("BR14: a standard scooter serves a delivery of 2.00 km")
     void whenStandardScooterDeliveryIsWithinTwoKm_thenItIsReserved() {
@@ -204,6 +252,7 @@ class ReserveScooterServiceTest {
         assertThat(reserve("AV-09", "2.00").status()).isEqualTo(BookingStatus.RESERVED);
     }
 
+    @Requirement("HE-33")
     @Test
     @DisplayName("BR14: a standard scooter refuses a delivery of 2.01 km")
     void whenStandardScooterDeliveryIsBeyondTwoKm_thenItIsRefused() {
@@ -212,6 +261,7 @@ class ReserveScooterServiceTest {
         assertRefusedBy(() -> reserve("AV-09", "2.01"), "BR14");
     }
 
+    @Requirement("HE-33")
     @Test
     @DisplayName("BR1: the battery must cover the round trip with its margin")
     void whenBatteryIsNotEnoughForTheDelivery_thenItIsRefused() {

@@ -35,7 +35,6 @@ import pt.ua.hipereats.domain.booking.BookingStatus;
 /** POST /api/v1/bookings/reservations: a courier reserves a scooter for a delivery (HE-33). */
 @WebMvcTest(ReservationController.class)
 @Import(SecurityConfiguration.class)
-@Requirement("HE-33")
 class ReservationControllerTest {
 
     private static final String RITA = "rita@example.test";
@@ -70,6 +69,7 @@ class ReservationControllerTest {
                 .exchange();
     }
 
+    @Requirement("HE-33")
     @Test
     void whenCourierReservesAScooter_then201WithTheReservationAndItsLocation() {
         given(reserve.reserve(RITA, COMMAND))
@@ -94,6 +94,7 @@ class ReservationControllerTest {
                 """);
     }
 
+    @Requirement("HE-33")
     @Test
     void whenReservationHasNoDelivery_then400AndNothingIsReserved() {
         assertThat(post("""
@@ -103,6 +104,7 @@ class ReservationControllerTest {
         then(reserve).should(never()).reserve(any(), any());
     }
 
+    @Requirement("HE-33")
     @ParameterizedTest
     @ValueSource(strings = {"OPERATOR", "TECHNICIAN", "CHAIN_MANAGER", "ADMIN"})
     void whenUserIsNotACourier_then403(String role) {
@@ -112,6 +114,7 @@ class ReservationControllerTest {
         then(reserve).should(never()).reserve(any(), any());
     }
 
+    @Requirement("HE-33")
     @Test
     void whenNoToken_then401() {
         assertThat(mvc.post()

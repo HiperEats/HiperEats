@@ -9,9 +9,9 @@ import org.mockito.Mockito;
 import pt.ua.hipereats.application.port.in.ExpireReservationsUseCase;
 
 /** The job that expires the reservations not used in time runs the use case (HE-33, BR5). */
-@Requirement("HE-33")
 class ReservationExpiryJobTest {
 
+    @Requirement("HE-33")
     @Test
     void whenTheJobRuns_thenItExpiresTheReservations() {
         ExpireReservationsUseCase expire = Mockito.mock(ExpireReservationsUseCase.class);

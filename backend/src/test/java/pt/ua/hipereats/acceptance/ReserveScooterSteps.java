@@ -6,6 +6,7 @@ import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,7 @@ import pt.ua.hipereats.FleetTestData;
 import pt.ua.hipereats.TestAccounts;
 import pt.ua.hipereats.application.port.in.ExpireReservationsUseCase;
 import pt.ua.hipereats.domain.account.Role;
+import pt.ua.hipereats.domain.booking.ReservationRule;
 import pt.ua.hipereats.domain.fleet.ScooterState;
 
 /**
@@ -51,6 +53,7 @@ public class ReserveScooterSteps {
     private final TestAccounts testAccounts;
     private final StartUseSteps startUse;
     private final ExpireReservationsUseCase expire;
+    private final ReservationRule reservationRule;
     private final FleetTestData data;
     private final JdbcClient jdbc;
 
@@ -63,6 +66,7 @@ public class ReserveScooterSteps {
             TestAccounts testAccounts,
             StartUseSteps startUse,
             ExpireReservationsUseCase expire,
+            ReservationRule reservationRule,
             DataSource dataSource) {
         this.client = client;
         this.fleet = fleet;
@@ -70,15 +74,15 @@ public class ReserveScooterSteps {
         this.testAccounts = testAccounts;
         this.startUse = startUse;
         this.expire = expire;
+        this.reservationRule = reservationRule;
         this.data = new FleetTestData(dataSource);
         this.jdbc = JdbcClient.create(dataSource);
     }
 
     @Given("the reservation validity is {int} minutes")
     public void theReservationValidityIs(int minutes) {
-        // BR5: the validity is the configured 15 minutes (ReservationRule); the scenarios check it
-        // through the times they use, so nothing is set here.
-        assertThat(minutes).isEqualTo(15);
+        // BR5: the rule the application runs with, not a copy of the number.
+        assertThat(reservationRule.validity()).isEqualTo(Duration.ofMinutes(minutes));
     }
 
     private ResponseSpec reserve(String token, String featureCode, BigDecimal distanceKm) {
@@ -149,6 +153,7 @@ public class ReserveScooterSteps {
                 .isOk()
                 .returnResult(new ParameterizedTypeReference<List<Map<String, Object>>>() {})
                 .getResponseBody();
+        assertThat(data.stateOf(fleet.code(code))).isEqualTo(ScooterState.RESERVED);
         assertThat(listed.stream().map(scooter -> scooter.get("code")).toList()).doesNotContain(fleet.code(code));
     }
 
@@ -181,7 +186,7 @@ public class ReserveScooterSteps {
 
     @Then("exactly one reservation is accepted")
     public void exactlyOneReservationIsAccepted() {
-        assertThat(startUse.raceStatuses()).containsOnlyOnce(HttpStatus.CREATED);
+        assertThat(startUse.raceStatuses()).containsExactlyInAnyOrder(HttpStatus.CREATED, HttpStatus.CONFLICT);
     }
 
     @Then("scooter {string} is reserved")
