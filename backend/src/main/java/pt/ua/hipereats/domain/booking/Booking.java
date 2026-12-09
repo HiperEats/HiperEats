@@ -1,0 +1,99 @@
+package pt.ua.hipereats.domain.booking;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * A courier's booking of a scooter: a reservation (HE-33) or a use (HE-32), for one delivery.
+ *
+ * @param id                 null until the booking is stored
+ * @param deliveryAddress    the address as text, as the courier gives it
+ * @param deliveryDistanceKm distance from the store to the address; sent by the client until HE-215
+ * @param shiftId            the shift the booking was made in, then the one its use started in (BR3)
+ * @param reservedAt         when the scooter was reserved; null for a use started right away
+ * @param startedAt          when the use started; null while it is a reservation
+ */
+public record Booking(
+        Long id,
+        long courierId,
+        String scooterCode,
+        BookingStatus status,
+        String deliveryAddress,
+        BigDecimal deliveryDistanceKm,
+        long shiftId,
+        Instant reservedAt,
+        Instant startedAt) {
+
+    public Booking {
+        Objects.requireNonNull(scooterCode, "scooterCode");
+        Objects.requireNonNull(status, "status");
+        Objects.requireNonNull(deliveryAddress, "deliveryAddress");
+        Objects.requireNonNull(deliveryDistanceKm, "deliveryDistanceKm");
+    }
+
+    /** A use started right away, without a reservation (HE-32). */
+    public static Booking startUse(
+            long courierId,
+            String scooterCode,
+            String deliveryAddress,
+            BigDecimal deliveryDistanceKm,
+            long shiftId,
+            Instant at) {
+        return new Booking(
+                null,
+                courierId,
+                scooterCode,
+                BookingStatus.IN_USE,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                null,
+                at);
+    }
+
+    /**
+     * The reservation becomes a use, for the delivery it was made for, in the shift the use starts in
+     * (HE-32, BR5).
+     *
+     * @throws IllegalStateException if the booking is not a reservation
+     */
+    public Booking startUse(long currentShiftId, Instant at) {
+        if (status != BookingStatus.RESERVED) {
+            throw new IllegalStateException("Booking " + id + " is " + status + ", not a reservation");
+        }
+        return new Booking(
+                id,
+                courierId,
+                scooterCode,
+                BookingStatus.IN_USE,
+                deliveryAddress,
+                deliveryDistanceKm,
+                currentShiftId,
+                reservedAt,
+                at);
+    }
+
+    /** Whether the booking still holds its scooter (BR4). */
+    public boolean isActive() {
+        return status.isActive();
+    }
+
+    public boolean isReservationOf(String code) {
+        return status == BookingStatus.RESERVED && scooterCode.equals(code);
+    }
+
+    /** The same booking with the id it was stored with. */
+    public Booking withId(long newId) {
+        return new Booking(
+                newId,
+                courierId,
+                scooterCode,
+                status,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt);
+    }
+}
