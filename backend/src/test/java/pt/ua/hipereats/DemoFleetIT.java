@@ -2,7 +2,6 @@ package pt.ua.hipereats;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.zaxxer.hikari.HikariDataSource;
 import java.util.List;
 import java.util.Map;
@@ -109,7 +108,6 @@ class DemoFleetIT {
     }
 
     @Test
-    @Requirement("HE-477")
     void whenTheDemoDataIsLoaded_thenEveryStoreOfTheSimulatorHasItsTenScooters() {
         startWithTheDemoData();
 
@@ -129,7 +127,6 @@ class DemoFleetIT {
 
     /** Reserved and in use need a booking, which the demo data does not have yet. */
     @Test
-    @Requirement("HE-477")
     void whenTheDemoDataIsLoaded_thenTheFleetShowsTheStatesTheOperatorWorksWith() {
         startWithTheDemoData();
 
@@ -141,7 +138,6 @@ class DemoFleetIT {
 
     /** The states docs/demo-data.md promises, scooter by scooter. */
     @Test
-    @Requirement("HE-477")
     void whenTheDemoDataIsLoadedOnAServerWithoutIt_thenEachScooterHasTheStateTheDocsGive() {
         startWithTheDemoData();
 
@@ -160,7 +156,6 @@ class DemoFleetIT {
      * the demo store. The demo scooters go to a store of their own, with room for them.
      */
     @Test
-    @Requirement("HE-477")
     void whenAStoreWithTheNameOfADemoStoreAlreadyExists_thenTheDemoScootersGoToAStoreOfTheirOwn() {
         // Only this one is named Aveiro (the stores of other tests are renamed), with 5 places.
         jdbc.sql("UPDATE stores SET name = name || ' (other test)' WHERE name = 'Aveiro'")
@@ -180,7 +175,6 @@ class DemoFleetIT {
 
     /** A demo store is found by its scooters, not by its name, so renaming it creates no copy. */
     @Test
-    @Requirement("HE-477")
     void whenADemoStoreIsRenamed_thenTheNextStartCreatesNoEmptyCopyOfIt() {
         startWithTheDemoData();
         jdbc.sql("UPDATE stores SET name = 'Aveiro Centro'"
@@ -201,7 +195,6 @@ class DemoFleetIT {
     }
 
     @Test
-    @Requirement("HE-477")
     void whenTheDemoDataIsLoaded_thenThereAreDemoAccountsOfEveryRoleExceptAdmin() {
         startWithTheDemoData();
 
@@ -217,7 +210,6 @@ class DemoFleetIT {
     }
 
     @Test
-    @Requirement("HE-477")
     void whenTheDemoDataIsLoaded_thenEveryDemoCourierAndTechnicianWorksAtItsStore() {
         startWithTheDemoData();
 
@@ -238,7 +230,6 @@ class DemoFleetIT {
 
     /** The fleet and the accounts are loaded before the demo shifts, which then cover the demo couriers. */
     @Test
-    @Requirement("HE-477")
     void whenTheDemoDataIsLoaded_thenTheDemoCouriersHaveTheirShifts() {
         startWithTheDemoData();
 
@@ -251,7 +242,6 @@ class DemoFleetIT {
 
     /** The script runs at every start: it adds what is missing and keeps what the users changed. */
     @Test
-    @Requirement("HE-477")
     void whenTheApplicationStartsAgain_thenNothingIsDuplicatedAndTheChangesAreKept() {
         startWithTheDemoData();
         int storesNamedAveiro = count("SELECT count(*) FROM stores WHERE name = 'Aveiro'");
