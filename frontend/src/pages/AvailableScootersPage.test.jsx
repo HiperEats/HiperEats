@@ -245,7 +245,7 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
       await screen.findByRole('list', { name: 'Available scooters' })
     }
 
-    it('when the courier reserves a scooter, sends the scooter, the address and the distance, and says it is held for 15 minutes', async () => {
+    it('when the courier reserves a scooter, sends the scooter, the address and the distance, and says it is held for them', async () => {
       await listFor({
         [RESERVATIONS]: json(201, {
           id: 43,
@@ -259,7 +259,7 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Reserve SC-002' }))
 
       expect(await screen.findByTestId('reservation-made')).toHaveTextContent(
-        'Reservation of SC-002 made: the scooter is held for 15 minutes.',
+        'Reservation of SC-002 made: the scooter is held for you.',
       )
       const [, request] = fetch.mock.calls.find(([url]) => url === RESERVATIONS)
       expect(request.method).toBe('POST')
@@ -302,6 +302,60 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
 
       expect(screen.getByRole('alert')).toHaveTextContent('Enter the delivery address before reserving a scooter.')
       expect(fetch).not.toHaveBeenCalledWith(RESERVATIONS, expect.anything())
+    })
+
+    describe('start the use of the reservation (HE-33, BR5)', () => {
+      const BOOKINGS = '/api/v1/bookings'
+
+      /** The courier reserves SC-002 for the delivery; the reservation is shown, the list is not. */
+      async function reserveSc002(responses) {
+        await openPage({
+          [AVAILABLE_FOR_1_5_KM]: json(200, [SC001, SC002]),
+          [RESERVATIONS]: json(201, {
+            id: 43,
+            scooterCode: 'SC-002',
+            status: 'RESERVED',
+            deliveryAddress: 'Rua Direita 10',
+            deliveryDistanceKm: 1.5,
+          }),
+          ...responses,
+        })
+        fireEvent.change(screen.getByLabelText('Delivery address'), { target: { value: 'Rua Direita 10' } })
+        searchFor('1.5')
+        await screen.findByRole('list', { name: 'Available scooters' })
+        fireEvent.click(screen.getByRole('button', { name: 'Reserve SC-002' }))
+        await screen.findByTestId('reservation-made')
+      }
+
+      it('when the courier starts the use of the reservation, sends only the scooter, without asking for the address, and says it is unlocked', async () => {
+        await reserveSc002({ [BOOKINGS]: json(201, { id: 43, scooterCode: 'SC-002', status: 'IN_USE' }) })
+
+        fireEvent.click(screen.getByRole('button', { name: 'Start use of SC-002' }))
+
+        expect(await screen.findByTestId('use-started')).toHaveTextContent(
+          'Use of SC-002 started: the scooter is unlocked.',
+        )
+        const [, request] = fetch.mock.calls.find(([url]) => url === BOOKINGS)
+        expect(request.method).toBe('POST')
+        expect(JSON.parse(request.body)).toEqual({ scooterCode: 'SC-002' })
+        expect(screen.queryByTestId('reservation-made')).not.toBeInTheDocument()
+      })
+
+      it('when the reservation has expired, says so and does not say the use started', async () => {
+        await reserveSc002({
+          [BOOKINGS]: json(409, {
+            status: 409,
+            title: 'Reservation expired',
+            detail: 'Your reservation of scooter SC-002 has expired; reserve it again or choose another scooter',
+            rule: 'BR5',
+          }),
+        })
+
+        fireEvent.click(screen.getByRole('button', { name: 'Start use of SC-002' }))
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('Your reservation of scooter SC-002 has expired')
+        expect(screen.queryByTestId('use-started')).not.toBeInTheDocument()
+      })
     })
   })
 })
