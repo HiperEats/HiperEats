@@ -16,7 +16,12 @@ Flyway runs them in order of name, so the demo couriers get their shifts at the 
 
 The stores and scooter codes are those of the fleet simulator (`simulator/src/main/resources/application.yml`),
 so its telemetry reaches scooters the platform knows. Every store has a capacity of 12: its 10 scooters
-and room for the operator to register more.
+and room for the operator to register more (BR13).
+
+A demo store is found by its scooters, not by its name: while scooter `XX-01` does not exist, the script
+creates a new store for the 10 scooters, even if a store with the same name already exists (store names
+are not unique), and it never adds scooters to a store it did not create. Renaming a demo store is kept:
+the next start creates no copy of it.
 
 | Store | Scooters | Standard | Long range |
 |---|---|---|---|
@@ -45,9 +50,17 @@ The admin is not here: it is the first admin of `FIRST_ADMIN_EMAIL` (HE-35).
 
 **Password.** The script can only write to the platform's database, so it creates the accounts there.
 At start-up the backend gives each account ending in `@demo.hipereats.test` its identity in Keycloak,
-with the password `DEMO_PASSWORD` from `.env` (at least 8 characters). The password is never written
-in the repository. While `DEMO_PASSWORD` is empty the demo accounts cannot log in. An identity that
-already exists keeps its password: after changing `DEMO_PASSWORD`, run `docker compose down -v`
-(erases the local data) and start again.
+with the password `DEMO_PASSWORD` from `.env` (at least 8 characters). Admin accounts never get it, even
+in that domain. The password is never written in the repository. While `DEMO_PASSWORD` is empty the demo
+accounts cannot log in. An identity that already exists keeps its password.
+
+To change `DEMO_PASSWORD`:
+
+- **Locally:** run `docker compose down -v` and start again. This erases all the local data (database
+  and Keycloak).
+- **On the deployment server: never run `down -v`**, which erases the production database and
+  Keycloak. Change the password of each demo user in the Keycloak admin console (realm `hipereats`,
+  Users, Credentials), or delete only the demo users there and restart the backend, which creates them
+  again with the new `DEMO_PASSWORD`.
 
 On the deployment server, `DEMO_PASSWORD` is set in the server's own `.env`.

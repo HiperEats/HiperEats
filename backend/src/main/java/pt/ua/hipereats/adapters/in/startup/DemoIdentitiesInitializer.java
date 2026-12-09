@@ -33,6 +33,11 @@ public class DemoIdentitiesInitializer implements ApplicationRunner {
         if (properties.password() == null || properties.password().isEmpty()) {
             return;
         }
+        if (properties.emailDomain() == null || properties.emailDomain().isBlank()) {
+            // Without a domain every email would match: no account gets the demo password.
+            LOG.warn("DEMO_PASSWORD is set but hipereats.demo.email-domain is empty: no demo identity is created");
+            return;
+        }
         try {
             int created = demoIdentities.registerDemoIdentities(properties.emailDomain(), properties.password());
             if (created > 0) {
