@@ -2,10 +2,10 @@ import { defineConfig, devices } from '@playwright/test'
 
 // Browser tests of the web UI with Playwright. The accessibility checks (HE-479, project
 // "accessibility") open the built app with "vite preview" and answer the API calls in the browser
-// with synthetic data (e2e/api.js), so they need neither the backend nor Docker and run on every pull
-// request: "npm run test:a11y" runs only this project. Each project has its own folder (testDir), so
-// the end-to-end tests of the whole stack (HE-476), which do not run on every build, go in a project
-// of their own with its own folder and never pick up these checks.
+// with synthetic data (e2e/accessibility/api.js), so they need neither the backend nor Docker and run
+// on every pull request: "npm run test:a11y" runs only this project. The end-to-end tests of the whole
+// stack (HE-476, e2e/core), which do not run on every build, have their own configuration
+// (playwright.e2e.config.js) and never run here.
 export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,

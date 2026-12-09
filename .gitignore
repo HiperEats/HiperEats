@@ -13,6 +13,7 @@ coverage/
 .npm/
 # Playwright (HE-479): reports and traces of the browser tests
 playwright-report/
+playwright-report-e2e/
 test-results/
 
 # IDEs and editors
