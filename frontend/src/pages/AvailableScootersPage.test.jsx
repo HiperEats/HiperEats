@@ -234,4 +234,74 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
       expect(fetch).not.toHaveBeenCalledWith('/api/v1/bookings', expect.anything())
     })
   })
+
+  describe('reserve a scooter (HE-33)', () => {
+    const RESERVATIONS = '/api/v1/bookings/reservations'
+
+    async function listFor(responses) {
+      await openPage({ [AVAILABLE_FOR_1_5_KM]: json(200, [SC001, SC002]), ...responses })
+      fireEvent.change(screen.getByLabelText('Delivery address'), { target: { value: ' Rua Direita 10 ' } })
+      searchFor('1.5')
+      await screen.findByRole('list', { name: 'Available scooters' })
+    }
+
+    it('when the courier reserves a scooter, sends the scooter, the address and the distance, and says it is held for 15 minutes', async () => {
+      await listFor({
+        [RESERVATIONS]: json(201, {
+          id: 43,
+          scooterCode: 'SC-002',
+          status: 'RESERVED',
+          deliveryAddress: 'Rua Direita 10',
+          deliveryDistanceKm: 1.5,
+        }),
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Reserve SC-002' }))
+
+      expect(await screen.findByTestId('reservation-made')).toHaveTextContent(
+        'Reservation of SC-002 made: the scooter is held for 15 minutes.',
+      )
+      const [, request] = fetch.mock.calls.find(([url]) => url === RESERVATIONS)
+      expect(request.method).toBe('POST')
+      expect(JSON.parse(request.body)).toEqual({
+        scooterCode: 'SC-002',
+        deliveryAddress: 'Rua Direita 10',
+        deliveryDistanceKm: 1.5,
+      })
+      expect(request.headers.get('Authorization')).toBe('Bearer token-of-COURIER')
+      expect(screen.queryByRole('list', { name: 'Available scooters' })).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Delivery address')).toHaveValue('')
+    })
+
+    it('when a business rule refuses the reservation, shows the reason the backend gives', async () => {
+      await listFor({
+        [RESERVATIONS]: json(422, { status: 422, rule: 'BR4', detail: 'The courier already has an active booking' }),
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Reserve SC-001' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('The courier already has an active booking')
+      expect(screen.queryByTestId('reservation-made')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Delivery address')).toHaveValue(' Rua Direita 10 ')
+    })
+
+    it('when the answer has no reason, says the scooter could not be reserved', async () => {
+      await listFor({ [RESERVATIONS]: json(500, null) })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Reserve SC-001' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('The scooter could not be reserved. Try again.')
+    })
+
+    it('without a delivery address, asks for it and does not call the API', async () => {
+      await openPage({ [AVAILABLE_FOR_1_5_KM]: json(200, [SC001]) })
+      searchFor('1.5')
+      await screen.findByRole('list', { name: 'Available scooters' })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Reserve SC-001' }))
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter the delivery address before reserving a scooter.')
+      expect(fetch).not.toHaveBeenCalledWith(RESERVATIONS, expect.anything())
+    })
+  })
 })
