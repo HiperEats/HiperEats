@@ -247,6 +247,23 @@ class StartUseServiceTest {
         }
 
         @Test
+        @DisplayName("BR5, BR4: an expired reservation of another scooter is expired first, so it does not block a new use")
+        void whenTheCourierHoldsAnExpiredReservationOfAnotherScooter_thenTheNewUseStartsAndTheOldScooterIsReleased() {
+            reservedByRita(now.minus(Duration.ofMinutes(15)).minusSeconds(1));
+            scooter("AV-02", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
+
+            Booking use = start("AV-02", "1");
+
+            assertThat(use.status()).isEqualTo(BookingStatus.IN_USE);
+            assertThat(scooters.state("AV-01")).isEqualTo(ScooterState.AVAILABLE);
+            assertThat(scooters.state("AV-02")).isEqualTo(ScooterState.IN_USE);
+            assertThat(bookings.all())
+                    .extracting(Booking::status)
+                    .containsExactlyInAnyOrder(BookingStatus.EXPIRED, BookingStatus.IN_USE);
+            assertThat(unlocked).containsExactly("AV-02");
+        }
+
+        @Test
         void whenTheUseOfTheReservationSendsADelivery_thenItIsRefusedInsteadOfIgnored() {
             reservedByRita(now.minus(Duration.ofMinutes(10)));
 

@@ -341,7 +341,7 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
         expect(screen.queryByTestId('reservation-made')).not.toBeInTheDocument()
       })
 
-      it('when the reservation has expired, says so and does not say the use started', async () => {
+      it('when the reservation has expired, says so, does not say the use started and no longer shows the reservation', async () => {
         await reserveSc002({
           [BOOKINGS]: json(409, {
             status: 409,
@@ -355,6 +355,7 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
 
         expect(await screen.findByRole('alert')).toHaveTextContent('Your reservation of scooter SC-002 has expired')
         expect(screen.queryByTestId('use-started')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('reservation-made')).not.toBeInTheDocument()
       })
     })
   })
