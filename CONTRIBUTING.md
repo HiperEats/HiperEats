@@ -222,6 +222,7 @@ AI tools are welcome; the responsibility stays with the person who opens the pul
 - The same rules apply to all code, including the tests and the review.
 - Give agents [AGENTS.md](AGENTS.md) before they change anything.
 - In the **AI use** section of the pull request, say what was produced with AI, and which Claude review findings you accepted or rejected and why.
+- Pull requests from Dependabot or from forks get no Claude review, because they get no secrets; the review job is skipped, so the human reviewer looks closer (as for SonarCloud).
 
 ## Definition of ready
 
