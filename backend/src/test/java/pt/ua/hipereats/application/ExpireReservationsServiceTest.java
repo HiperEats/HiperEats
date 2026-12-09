@@ -1,0 +1,160 @@
+package pt.ua.hipereats.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import pt.ua.hipereats.application.port.out.BookingRepository;
+import pt.ua.hipereats.application.port.out.ScooterRepository;
+import pt.ua.hipereats.domain.booking.Booking;
+import pt.ua.hipereats.domain.booking.BookingStatus;
+import pt.ua.hipereats.domain.booking.ReservationRule;
+import pt.ua.hipereats.domain.fleet.Scooter;
+import pt.ua.hipereats.domain.fleet.ScooterState;
+import pt.ua.hipereats.domain.fleet.ScooterType;
+
+/** A reservation that is not used within its validity is released (HE-33, BR5). The ports are fakes. */
+@Requirement("HE-33")
+class ExpireReservationsServiceTest {
+
+    private static final Instant RESERVED_AT = Instant.parse("2026-12-07T19:00:00Z");
+    private static final long AVEIRO = 10L;
+
+    private final InMemoryScooters scooters = new InMemoryScooters();
+    private final InMemoryBookings bookings = new InMemoryBookings();
+
+    private ExpireReservationsService service(Instant now) {
+        return new ExpireReservationsService(
+                scooters,
+                bookings,
+                new ReservationRule(Duration.ofMinutes(15)),
+                Clock.fixed(now, ZoneOffset.UTC));
+    }
+
+    private Booking reservationOf(String code) {
+        scooters.add(new Scooter(code, ScooterType.STANDARD, ScooterState.RESERVED, AVEIRO));
+        return bookings.save(Booking.reservation(
+                1L, code, "Rua Direita 10, Aveiro", new BigDecimal("1"), 9L, RESERVED_AT));
+    }
+
+    @Test
+    @DisplayName("BR5: a reservation not used after 15 min expires and its scooter is available again")
+    void whenReservationIsNotUsedInTime_thenItExpiresAndTheScooterIsAvailable() {
+        Booking reservation = reservationOf("AV-01");
+
+        int released = service(RESERVED_AT.plusSeconds(15 * 60 + 1)).expireReservations();
+
+        assertThat(released).isEqualTo(1);
+        assertThat(bookings.findById(reservation.id()).orElseThrow().status()).isEqualTo(BookingStatus.EXPIRED);
+        assertThat(scooters.state("AV-01")).isEqualTo(ScooterState.AVAILABLE);
+    }
+
+    @Test
+    @DisplayName("BR5: at the last moment of the validity the reservation is still held")
+    void whenReservationIsStillValid_thenItIsKept() {
+        Booking reservation = reservationOf("AV-01");
+
+        int released = service(RESERVED_AT.plusSeconds(15 * 60)).expireReservations();
+
+        assertThat(released).isZero();
+        assertThat(bookings.findById(reservation.id()).orElseThrow().status()).isEqualTo(BookingStatus.RESERVED);
+        assertThat(scooters.state("AV-01")).isEqualTo(ScooterState.RESERVED);
+    }
+
+    @Test
+    @DisplayName("A reservation that became a use is not touched")
+    void whenReservationBecameAUse_thenItIsNotReleased() {
+        scooters.add(new Scooter("AV-02", ScooterType.STANDARD, ScooterState.IN_USE, AVEIRO));
+        Booking use = bookings.save(Booking.startUse(
+                1L, "AV-02", "Rua Direita 10, Aveiro", new BigDecimal("1"), 9L, RESERVED_AT));
+
+        int released = service(RESERVED_AT.plusSeconds(60 * 60)).expireReservations();
+
+        assertThat(released).isZero();
+        assertThat(bookings.findById(use.id()).orElseThrow().status()).isEqualTo(BookingStatus.IN_USE);
+        assertThat(scooters.state("AV-02")).isEqualTo(ScooterState.IN_USE);
+    }
+
+    private static final class InMemoryScooters implements ScooterRepository {
+        private final Map<String, Scooter> byCode = new HashMap<>();
+
+        ScooterState state(String code) {
+            return byCode.get(code).state();
+        }
+
+        @Override
+        public void add(Scooter scooter) {
+            byCode.put(scooter.code(), scooter);
+        }
+
+        @Override
+        public Optional<Scooter> findByCode(String code) {
+            return Optional.ofNullable(byCode.get(code));
+        }
+
+        @Override
+        public List<Scooter> findByStore(long storeId) {
+            return byCode.values().stream().filter(s -> s.storeId() == storeId).toList();
+        }
+
+        @Override
+        public List<Scooter> findByStoreAndState(long storeId, ScooterState state) {
+            return findByStore(storeId).stream().filter(s -> s.state() == state).toList();
+        }
+
+        @Override
+        public Optional<Scooter> findAndLock(String code) {
+            return findByCode(code);
+        }
+
+        @Override
+        public void update(Scooter scooter, ScooterState from) {
+            if (byCode.get(scooter.code()).state() != from) {
+                throw new IllegalStateException("not " + from);
+            }
+            byCode.put(scooter.code(), scooter);
+        }
+    }
+
+    private static final class InMemoryBookings implements BookingRepository {
+        private final Map<Long, Booking> byId = new HashMap<>();
+        private long nextId = 1;
+
+        @Override
+        public Optional<Booking> findActiveByCourier(long courierId) {
+            return byId.values().stream()
+                    .filter(b -> b.courierId() == courierId && b.isActive())
+                    .findFirst();
+        }
+
+        @Override
+        public List<Booking> findReservations() {
+            return new ArrayList<>(byId.values().stream()
+                    .filter(b -> b.status() == BookingStatus.RESERVED)
+                    .toList());
+        }
+
+        @Override
+        public Optional<Booking> findById(long id) {
+            return Optional.ofNullable(byId.get(id));
+        }
+
+        @Override
+        public Booking save(Booking booking) {
+            Booking saved = booking.id() == null ? booking.withId(nextId++) : booking;
+            byId.put(saved.id(), saved);
+            return saved;
+        }
+    }
+}
