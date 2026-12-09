@@ -1,0 +1,124 @@
+package pt.ua.hipereats.adapters.in.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.never;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import pt.ua.hipereats.application.port.in.ReserveScooterCommand;
+import pt.ua.hipereats.application.port.in.ReserveScooterUseCase;
+import pt.ua.hipereats.domain.booking.Booking;
+import pt.ua.hipereats.domain.booking.BookingStatus;
+
+/** POST /api/v1/bookings/reservations: a courier reserves a scooter for a delivery (HE-33). */
+@WebMvcTest(ReservationController.class)
+@Import(SecurityConfiguration.class)
+@Requirement("HE-33")
+class ReservationControllerTest {
+
+    private static final String RITA = "rita@example.test";
+    private static final String RESERVATIONS = "/api/v1/bookings/reservations";
+    private static final String BODY = """
+            {"scooterCode": "AV-01", "deliveryAddress": "Rua Direita 10, Aveiro", "deliveryDistanceKm": 1.5}
+            """;
+    private static final ReserveScooterCommand COMMAND =
+            new ReserveScooterCommand("AV-01", "Rua Direita 10, Aveiro", new BigDecimal("1.5"));
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @MockitoBean
+    private ReserveScooterUseCase reserve;
+
+    private static RequestPostProcessor courier() {
+        Jwt token = Jwt.withTokenValue("token")
+                .header("alg", "none")
+                .claim("email", RITA)
+                .build();
+        return authentication(
+                new JwtAuthenticationToken(token, List.of(new SimpleGrantedAuthority("ROLE_COURIER")), RITA));
+    }
+
+    private MvcTestResult post(String body, RequestPostProcessor user) {
+        return mvc.post()
+                .uri(RESERVATIONS)
+                .with(user)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .exchange();
+    }
+
+    @Test
+    void whenCourierReservesAScooter_then201WithTheReservationAndItsLocation() {
+        given(reserve.reserve(RITA, COMMAND))
+                .willReturn(new Booking(
+                        42L,
+                        1L,
+                        "AV-01",
+                        BookingStatus.RESERVED,
+                        "Rua Direita 10, Aveiro",
+                        new BigDecimal("1.5"),
+                        9L,
+                        Instant.parse("2026-12-07T19:00:00Z"),
+                        null));
+
+        MvcTestResult result = post(BODY, courier());
+
+        assertThat(result).hasStatus(HttpStatus.CREATED).hasHeader("Location", "http://localhost/api/v1/bookings/42");
+        assertThat(result).bodyJson().isStrictlyEqualTo("""
+                {"id": 42, "scooterCode": "AV-01", "status": "RESERVED",
+                 "deliveryAddress": "Rua Direita 10, Aveiro", "deliveryDistanceKm": 1.5, "shiftId": 9,
+                 "reservedAt": "2026-12-07T19:00:00Z", "startedAt": null}
+                """);
+    }
+
+    @Test
+    void whenReservationHasNoDelivery_then400AndNothingIsReserved() {
+        assertThat(post("""
+                {"scooterCode": "AV-01"}
+                """, courier())).hasStatus(HttpStatus.BAD_REQUEST);
+
+        then(reserve).should(never()).reserve(any(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"OPERATOR", "TECHNICIAN", "CHAIN_MANAGER", "ADMIN"})
+    void whenUserIsNotACourier_then403(String role) {
+        MvcTestResult result = post(BODY, jwt().authorities(new SimpleGrantedAuthority("ROLE_" + role)));
+
+        assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
+        then(reserve).should(never()).reserve(any(), any());
+    }
+
+    @Test
+    void whenNoToken_then401() {
+        assertThat(mvc.post()
+                        .uri(RESERVATIONS)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY)
+                        .exchange())
+                .hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+}
