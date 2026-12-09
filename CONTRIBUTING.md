@@ -33,6 +33,8 @@ Open <http://localhost:3000>: the page shows the status of the backend. The back
 
 **Demo shifts (HE-214).** With Docker Compose (here and on the deployment server), Flyway also runs `backend/src/main/resources/db/demo` at every start of the backend: every courier account gets two shifts a day, 11:00–15:00 and 18:00–22:00 (Europe/Lisbon), for the next 60 days, without touching the shifts it already has. A courier created while the backend runs gets them at the next start (`docker compose restart backend`). The tests never load them.
 
+**Demo fleet and accounts (HE-477).** `db/demo` also creates the three stores of the fleet simulator (Aveiro, Ílhavo, Águeda) with their 10 scooters each, and demo accounts of every role but admin, ending in `@demo.hipereats.test`. They log in with `DEMO_PASSWORD` from `.env`. It only adds what is missing, so the changes made in the demo stay after a restart. The list is in [docs/demo-data.md](docs/demo-data.md).
+
 Keycloak (HE-195) checks who the user is: it keeps the passwords and signs the access tokens. The backend still decides what each user can do, from the role and status of the account in its own database. A user needs both: an identity in Keycloak and an account in the backend with the same email.
 
 To work on one part without rebuilding the containers, run the backend and the frontend in separate terminals. Start only the database and Keycloak in Docker; the backend container must be stopped, because both use port 8080:
@@ -76,6 +78,7 @@ Format the code and run the tests of every part you changed before opening a pul
 | `frontend/` | `npm run format` | formats the code with Prettier (`npm run format:check` only checks it, as CI does) |
 | `frontend/` | `npm test` | unit tests (Vitest) |
 | `frontend/` | `npm run coverage` | unit tests with coverage, the report SonarCloud reads (`coverage/lcov.info`) |
+| `frontend/` | `npm run test:a11y` | accessibility checks: axe on every page in Chromium, WCAG 2.1 AA, fails on serious violations (HE-479; once: `npx playwright install chromium`) |
 | `frontend/` | `npm run build` | production build |
 
 If you changed only documentation (Markdown files or images), you do not need to set up the project or run the tests: check the links and how the page looks on GitHub. The branch, the pull request and the approval are the same, and CI still runs.
