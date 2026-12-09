@@ -1,4 +1,4 @@
-@HE-32 @wip
+@HE-32
 Feature: Start use
   As a courier, I want to start using a scooter right away, so that I can leave with the order.
 
