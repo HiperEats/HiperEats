@@ -1,0 +1,144 @@
+import { useEffect, useState } from 'react'
+import { apiFetch, problemMessage, sendJson } from '../api/client'
+import './MyUsePage.css'
+
+const ACTIVE_BOOKING = '/api/v1/bookings?active=true'
+const LOAD_FAILED = 'Your use could not be loaded. Try again.'
+const END_FAILED = 'The use could not be ended. Try again.'
+
+/** Times of the platform, Europe/Lisbon, whatever the zone of the browser. */
+const LISBON_TIME = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Lisbon',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+function lisbonTime(isoDateTime) {
+  return LISBON_TIME.format(new Date(isoDateTime))
+}
+
+/** "€2.00": the overtime charge of an ended use (BR7). */
+function euros(amount) {
+  return `€${Number(amount).toFixed(2)}`
+}
+
+function EndedUse({ ended }) {
+  const charge = Number(ended.overtimeCharge.amount)
+  return (
+    <div role="status" className="use-ended" data-testid="use-ended">
+      <p className="use-ended-title">{`Use of ${ended.scooterCode} ended at ${lisbonTime(ended.endedAt)}.`}</p>
+      <p data-testid="overtime-charge">
+        {charge > 0 ? `Overtime charged to the chain: ${euros(charge)}. You pay nothing.` : 'No overtime charged.'}
+      </p>
+    </div>
+  )
+}
+
+/**
+ * The courier's use in progress (HE-34): its scooter and when it started, and "End use" once the
+ * scooter is locked at its store. The platform checks the lock and the position of the scooter
+ * (BR6, BR12), charges any overtime to the chain (BR7), and sends a scooter with low battery or a
+ * fault to maintenance (BR8); a refusal shows the reason the API gives.
+ */
+export default function MyUsePage({ title }) {
+  const [booking, setBooking] = useState(undefined)
+  const [loadError, setLoadError] = useState(null)
+  const [error, setError] = useState(null)
+  const [ending, setEnding] = useState(false)
+  const [ended, setEnded] = useState(null)
+
+  useEffect(() => {
+    let current = true
+    async function load() {
+      try {
+        const response = await apiFetch(ACTIVE_BOOKING)
+        if (response.status === 401) {
+          return
+        }
+        if (!response.ok) {
+          throw new Error(LOAD_FAILED)
+        }
+        const [active] = await response.json()
+        if (current) {
+          setBooking(active ?? null)
+        }
+      } catch {
+        if (current) {
+          setLoadError(LOAD_FAILED)
+        }
+      }
+    }
+    void load()
+    return () => {
+      current = false
+    }
+  }, [])
+
+  async function endUse() {
+    setError(null)
+    setEnding(true)
+    try {
+      const response = await sendJson(`/api/v1/bookings/${booking.id}`, 'PATCH', { status: 'ENDED' })
+      if (response.status === 401) {
+        return
+      }
+      if (!response.ok) {
+        setError(await problemMessage(response, END_FAILED))
+        return
+      }
+      setEnded(await response.json())
+      setBooking(null)
+    } catch {
+      setError(END_FAILED)
+    } finally {
+      setEnding(false)
+    }
+  }
+
+  const inUse = booking?.status === 'IN_USE'
+
+  return (
+    <section className="my-use">
+      <h2>{title}</h2>
+      {loadError && (
+        <p role="alert" className="error" data-testid="use-error">
+          {loadError}
+        </p>
+      )}
+      {booking === undefined && !loadError && <p>Loading your use…</p>}
+      {ended && <EndedUse ended={ended} />}
+      {booking === null && !ended && (
+        <p className="use-empty" data-testid="no-use">
+          You have no use in progress.
+        </p>
+      )}
+      {booking?.status === 'RESERVED' && (
+        <p className="use-empty" data-testid="reservation">
+          {`You reserved ${booking.scooterCode}. Start its use from Available scooters.`}
+        </p>
+      )}
+      {inUse && (
+        <div className="use-card" data-testid="use-in-progress">
+          <dl className="use-details">
+            <dt>Scooter</dt>
+            <dd data-testid="use-scooter">{booking.scooterCode}</dd>
+            <dt>Started at</dt>
+            <dd data-testid="use-started">{lisbonTime(booking.startedAt)}</dd>
+            <dt>Delivery</dt>
+            <dd>{booking.deliveryAddress}</dd>
+          </dl>
+          <p className="use-hint">Lock the scooter in the parking area of your store, then end the use.</p>
+          {error && (
+            <p role="alert" className="error" data-testid="end-error">
+              {error}
+            </p>
+          )}
+          <button type="button" className="end-use" disabled={ending} onClick={endUse}>
+            {ending ? 'Ending…' : 'End use'}
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
