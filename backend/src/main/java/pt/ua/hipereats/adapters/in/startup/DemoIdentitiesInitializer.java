@@ -34,7 +34,7 @@ public class DemoIdentitiesInitializer implements ApplicationRunner {
             return;
         }
         if (properties.emailDomain() == null || properties.emailDomain().isBlank()) {
-            // Without a domain every email would match: no account gets the demo password.
+            // Without a domain no account can be told apart as a demo account (and null would fail).
             LOG.warn("DEMO_PASSWORD is set but hipereats.demo.email-domain is empty: no demo identity is created");
             return;
         }

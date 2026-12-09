@@ -242,16 +242,10 @@ class DemoFleetIT {
     void whenTheDemoDataIsLoaded_thenTheDemoCouriersHaveTheirShifts() {
         startWithTheDemoData();
 
-        // Only the 60 days from the first day: another test (DemoShiftsIT) may have loaded the demo data
-        // with another first day in the shared database.
-        assertThat(jdbc.sql("SELECT count(*) FROM shifts JOIN user_accounts ON user_accounts.id = shifts.courier_id"
-                                + " WHERE user_accounts.email = 'courier1.aveiro@demo.hipereats.test'"
-                                + " AND shifts.starts_at >= (" + demoFirstDay
-                                + ")::timestamp AT TIME ZONE 'Europe/Lisbon'"
-                                + " AND shifts.starts_at < (" + demoFirstDay + " + 60)::timestamp"
-                                + " AT TIME ZONE 'Europe/Lisbon'")
-                        .query(Integer.class)
-                        .single())
+        // Every test starts without the demo accounts (and their shifts), so these are the shifts of
+        // this start only.
+        assertThat(count("SELECT count(*) FROM shifts JOIN user_accounts ON user_accounts.id = shifts.courier_id"
+                        + " WHERE user_accounts.email = 'courier1.aveiro@demo.hipereats.test'"))
                 .isEqualTo(120);
     }
 

@@ -48,7 +48,7 @@ class DemoIdentitiesInitializerTest {
         then(demoIdentities).should(never()).registerDemoIdentities(anyString(), anyString());
     }
 
-    /** Without a domain every email would match "@": no account gets the demo password. */
+    /** Without a domain no account can be told apart as a demo account: none gets the demo password. */
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = " ")
