@@ -271,6 +271,46 @@ class ReserveScooterServiceTest {
         assertThat(scooters.state("AV-08")).isEqualTo(ScooterState.AVAILABLE);
     }
 
+    @Requirement("HE-33")
+    @Test
+    @DisplayName("BR5: a reservation past its validity no longer counts for BR4, so the courier can reserve")
+    void whenTheOtherReservationIsPastItsValidity_thenItExpiresAndTheNewReservationIsMade() {
+        scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
+        scooter("AV-02", ScooterType.STANDARD, ScooterState.RESERVED, AVEIRO, 80);
+        Booking expired = bookings.save(
+                Booking.reservation(RITA_ID, "AV-02", ADDRESS, new BigDecimal("1"), SHIFT_ID, at("18:50")));
+        now = at("19:05:01");
+
+        assertThat(reserve("AV-01", "1").status()).isEqualTo(BookingStatus.RESERVED);
+        assertThat(bookings.findById(expired.id()).orElseThrow().status()).isEqualTo(BookingStatus.EXPIRED);
+        assertThat(scooters.state("AV-02")).isEqualTo(ScooterState.AVAILABLE);
+    }
+
+    @Requirement("HE-33")
+    @Test
+    @DisplayName("BR5: the courier's expired reservation of this same scooter releases it, so it can be reserved")
+    void whenTheExpiredReservationIsOfTheSameScooter_thenTheScooterIsReservedAgain() {
+        scooter("AV-01", ScooterType.STANDARD, ScooterState.RESERVED, AVEIRO, 80);
+        bookings.save(Booking.reservation(RITA_ID, "AV-01", ADDRESS, new BigDecimal("1"), SHIFT_ID, at("18:50")));
+        now = at("19:06");
+
+        assertThat(reserve("AV-01", "1").status()).isEqualTo(BookingStatus.RESERVED);
+        assertThat(scooters.state("AV-01")).isEqualTo(ScooterState.RESERVED);
+    }
+
+    @Requirement("HE-33")
+    @Test
+    @DisplayName("BR4: a reservation still within its validity at 19:05:00 still counts, so the courier is refused")
+    void whenTheOtherReservationIsStillValid_thenTheReservationIsRefused() {
+        scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
+        scooter("AV-02", ScooterType.STANDARD, ScooterState.RESERVED, AVEIRO, 80);
+        bookings.save(Booking.reservation(RITA_ID, "AV-02", ADDRESS, new BigDecimal("1"), SHIFT_ID, at("18:50")));
+        now = at("19:05");
+
+        assertRefusedBy(() -> reserve("AV-01", "1"), "BR4");
+        assertThat(scooters.state("AV-01")).isEqualTo(ScooterState.AVAILABLE);
+    }
+
     /** Test fakes, as in StartUseServiceTest. */
     private static final class InMemoryScooters implements ScooterRepository {
         private final Map<String, Scooter> byCode = new HashMap<>();
