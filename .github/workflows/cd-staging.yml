@@ -33,6 +33,10 @@ jobs:
       || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev')
     runs-on: [self-hosted, hipereats-vm]
     timeout-minutes: 30
+    # Its own folder: this checkout cleans only "staging", never the production checkout beside it.
+    defaults:
+      run:
+        working-directory: staging
     environment:
       name: staging
       url: http://deti-tqs-19.ua.pt:3001
@@ -48,6 +52,7 @@ jobs:
         with:
           # The commit CI tested, not whatever dev points to now.
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          path: staging
 
       - name: Check the staging settings and the shared Keycloak
         run: |
@@ -78,6 +83,17 @@ jobs:
           curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
             --output /dev/null http://localhost:3001/
           echo "Deployed staging $(git rev-parse --short HEAD): http://deti-tqs-19.ua.pt:3001"
+
+      # The health check says the backend is up, not that it can log in. This asks the staging realm for
+      # a token with the client secret of the staging environment file; the secret is masked in the log.
+      - name: Check the staging login
+        run: |
+          secret=$(grep -m1 '^KEYCLOAK_CLIENT_SECRET=' "$ENV_FILE" | cut -d= -f2-)
+          echo "::add-mask::$secret"
+          token=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            --user "hipereats-backend:$secret" --data grant_type=client_credentials \
+            http://localhost:8081/realms/hipereats-staging/protocol/openid-connect/token)
+          grep -q '"access_token"' <<< "$token"
 
       - name: Show the containers and the latest logs
         if: always()

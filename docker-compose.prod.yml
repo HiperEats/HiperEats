@@ -19,6 +19,10 @@ services:
       # Secret of the staging realm (infra/keycloak/hipereats-staging-realm.json), read when that realm
       # is imported. It must equal KEYCLOAK_CLIENT_SECRET of the staging environment file.
       KEYCLOAK_STAGING_CLIENT_SECRET: ${KEYCLOAK_STAGING_CLIENT_SECRET:?Set KEYCLOAK_STAGING_CLIENT_SECRET in the production .env on the VM (docs/deployment.md)}
+    volumes:
+      # The staging realm, imported beside the production one the first time Keycloak starts with it.
+      # Only production mounts it (the base file mounts the production realm alone).
+      - ./infra/keycloak/hipereats-staging-realm.json:/opt/keycloak/data/import/hipereats-staging-realm.json:ro
   simulator:
     restart: unless-stopped
   mosquitto:

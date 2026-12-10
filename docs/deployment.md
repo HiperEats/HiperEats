@@ -33,8 +33,10 @@ Every change that reaches `main` is deployed once CI has passed on it:
 To redeploy without a new commit (for example after changing the `.env`), run the CD workflow by
 hand from `main` (Actions → CD → Run workflow).
 
-Only the CD workflow uses the VM's runner; every other job runs on `ubuntu-latest`. Pull requests
-never run on the VM.
+Only the two CD workflows use the VM's runner: `cd.yml` (production) and `cd-staging.yml` (staging).
+Every other job runs on `ubuntu-latest`. Pull requests never run on the VM. Each CD workflow checks out
+into its own folder of the runner's workspace (`production` or `staging`), so one never deletes the
+other's files.
 
 ## Staging (HE-493)
 
@@ -44,6 +46,15 @@ web UI. It does not run its own Keycloak: it uses production's, with a separate 
 users and their passwords are separate from the production ones. The realm file is a copy of
 [`infra/keycloak/hipereats-realm.json`](../infra/keycloak/hipereats-realm.json) with its own name and
 secret: when the production realm changes, change the copy too.
+
+Only production's Keycloak imports the staging realm: `docker-compose.prod.yml` mounts it, and the
+base `docker-compose.yml` (used locally by everyone) mounts the production realm alone.
+
+To reset the staging users alone, without touching production's: delete the realm `hipereats-staging`
+in the Keycloak admin console (on the VM it is `localhost:8081`), restart the production Keycloak
+(`docker compose -p hipereats restart keycloak`), then restart the staging backend
+(`docker compose -p hipereats-staging restart backend`). Keycloak skips a realm it already has, so
+editing the staging realm file alone changes nothing once the realm exists.
 
 | What | Where |
 |---|---|

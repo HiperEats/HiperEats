@@ -5,18 +5,24 @@
 # It does not run Keycloak: it uses the one of production (project "hipereats", network
 # hipereats-shared, see docker-compose.prod.yml) with its own realm "hipereats-staging", so the
 # staging users are separate from the production users.
+# Like production, its services start again after a reboot of the VM, unless someone stopped them.
 services:
   db:
     ports: !override
       - "127.0.0.1:5433:5432"
+    restart: unless-stopped
 
   mosquitto:
     ports: !override []
+    restart: unless-stopped
 
   keycloak:
     # Never started by staging (its port 8081 belongs to production). A profile nobody enables keeps
     # it out of a plain "up" in this project.
     profiles: [not-used-by-staging]
+
+  simulator:
+    restart: unless-stopped
 
   backend:
     environment:
@@ -32,10 +38,12 @@ services:
         condition: service_healthy
       mosquitto:
         condition: service_started
+    restart: unless-stopped
 
   frontend:
     ports: !override
       - "3001:80"
+    restart: unless-stopped
 
 networks:
   shared:
