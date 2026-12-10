@@ -32,9 +32,9 @@ public class MaintenanceTicketController {
     @Operation(
             summary = "Send an available scooter to maintenance (operator, technician)",
             description = "HE-200: the operator or the technician noticed a problem in an available scooter. The"
-                    + " scooter goes to maintenance, so that it is not booked, and a ticket is opened with the"
-                    + " reason (BR8). The ticket is due by the SLA of the time it is opened, at peak or off-peak"
-                    + " (BR9).")
+                    + " scooter goes to maintenance, so that it is not booked, and a ticket is opened, with the"
+                    + " given reason as its description (BR8). The ticket is due by the SLA of the"
+                    + " time it is opened, at peak or off-peak (BR9).")
     @ApiResponse(
             responseCode = "201",
             description = "Scooter in maintenance and ticket opened; Location has the ticket's address")
