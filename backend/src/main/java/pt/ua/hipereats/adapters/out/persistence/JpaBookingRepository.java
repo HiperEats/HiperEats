@@ -1,5 +1,6 @@
 package pt.ua.hipereats.adapters.out.persistence;
 
+import jakarta.persistence.EntityManager;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -23,9 +24,11 @@ class JpaBookingRepository implements BookingRepository {
             .toList();
 
     private final BookingJpaRepository bookings;
+    private final EntityManager entityManager;
 
-    JpaBookingRepository(BookingJpaRepository bookings) {
+    JpaBookingRepository(BookingJpaRepository bookings, EntityManager entityManager) {
         this.bookings = bookings;
+        this.entityManager = entityManager;
     }
 
     @Override
@@ -34,8 +37,28 @@ class JpaBookingRepository implements BookingRepository {
     }
 
     @Override
+    public List<Booking> findReservations() {
+        return bookings.findByStatus(BookingStatus.RESERVED).stream()
+                .map(BookingEntity::toDomain)
+                .toList();
+    }
+
+    @Override
     public Optional<Booking> findById(long id) {
         return bookings.findById(id).map(BookingEntity::toDomain);
+    }
+
+    /** Hibernate keeps the entities a transaction has read: without the refresh, this would be the old one. */
+    @Override
+    public Optional<Booking> findByIdAgain(long id) {
+        Optional<BookingEntity> booking = bookings.findById(id);
+        booking.ifPresent(entityManager::refresh);
+        return booking.map(BookingEntity::toDomain);
+    }
+
+    @Override
+    public Optional<String> findScooterCode(long id) {
+        return bookings.findScooterCodeById(id);
     }
 
     @Override

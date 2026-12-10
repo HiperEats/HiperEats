@@ -1,0 +1,56 @@
+# Load tests (HE-475)
+
+`critical-flows.js` is a [k6](https://k6.io) test of the critical flows of the MVP: log in, see the available scooters, see my shift, reserve a scooter and start its use. Its thresholds are the SLOs of [docs/slos.md](../docs/slos.md): k6 exits with an error when one is missed. Never loosen a threshold to make a run pass.
+
+It does not run in CI: it needs a deployed stack and takes 5 minutes.
+
+## The load
+
+| Scenario | Load |
+|---|---|
+| `browse` | 50 couriers for 5 minutes: each asks for their shift and the available scooters, then waits 1 s |
+| `book` | each of the 50 couriers reserves a scooter and, 1 s later, starts its use, spread evenly over the 5 minutes |
+| `login` | 1 log-in per second, 300 in total |
+
+- The couriers get their access tokens before the load starts, and those requests do not count.
+- Besides the SLOs, every flow must get its expected answer (201 for reserve and start use, 200 for the others) in more than 99 % of the requests, and the expected number of requests. Otherwise a run of fast refusals (4xx) would pass.
+- There are only 50 reservations and 50 starts of a use, because a use cannot be ended until HE-34 is in `dev`: one error is already 2 %, above the 1 % of the SLO. Starting a use without a reservation is not in the load.
+
+## Run it
+
+1. Install [k6](https://grafana.com/docs/k6/latest/set-up/install-k6/). `DEMO_PASSWORD` must be set in the `.env` of the stack.
+2. Prepare the data **before every run**, on the machine where the stack runs:
+
+   ```bash
+   ./load-tests/prepare.sh
+   ```
+
+   It creates (or resets) a store of its own, "Load test", with 50 available scooters and 50 couriers on shift for the next 2 hours. The demo data is not touched. The first time, it restarts the backend, which then creates the identities of the couriers in Keycloak.
+3. Run the test, from another machine when the stack is on the deployment VM:
+
+   ```bash
+   cd load-tests
+   mkdir -p results
+   read -rs DEMO_PASSWORD && export DEMO_PASSWORD
+   BASE_URL=http://localhost:8080 K6_WEB_DASHBOARD=true K6_WEB_DASHBOARD_EXPORT=results/report.html k6 run critical-flows.js
+   ```
+
+4. Delete the data when it is no longer needed, for example before a demo (the operator sees the "Load test" store):
+
+   ```bash
+   ./load-tests/prepare.sh clean
+   ```
+
+`results/` gets the table of the SLOs (`summary.md`), every metric (`summary.json`) and the HTML report (`report.html`). It is not committed. `DURATION_S=60` makes a short run, to check the script only: the SLOs are for 5 minutes.
+
+## Against the deployment VM
+
+The VM is only reachable from the University network. It must have a version with the reservations (HE-33) and the demo accounts (HE-477). Run `prepare.sh` there without copying it:
+
+```bash
+ssh <user>@deti-tqs-19.ua.pt 'sudo bash -s' < load-tests/prepare.sh
+```
+
+Then run k6 on your machine with `BASE_URL=http://deti-tqs-19.ua.pt:8080`, and delete the data in the same way with `sudo bash -s clean`. Tell the team before: the first `prepare.sh` restarts the backend, and the load shares the VM with whoever is using it.
+
+To keep a run as evidence for the QA Manual, copy its three files to `docs/load-tests/<yyyy-mm-dd>/`.

@@ -16,6 +16,9 @@ playwright-report/
 playwright-report-e2e/
 test-results/
 
+# k6 (HE-475): results of the load test; the runs kept as evidence go to docs/load-tests/
+load-tests/results/
+
 # IDEs and editors
 .idea/
 *.iml

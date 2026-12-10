@@ -13,6 +13,9 @@ import java.util.Objects;
  * @param shiftId            the shift the booking was made in, then the one its use started in (BR3)
  * @param reservedAt         when the scooter was reserved; null for a use started right away
  * @param startedAt          when the use started; null while it is a reservation
+ * @param endedAt            when the use ended (HE-34); null until then
+ * @param overtimeCharge     what the chain is charged for the overtime of the ended use, in euros (BR7);
+ *                           null until the use ends
  */
 public record Booking(
         Long id,
@@ -23,13 +26,60 @@ public record Booking(
         BigDecimal deliveryDistanceKm,
         long shiftId,
         Instant reservedAt,
-        Instant startedAt) {
+        Instant startedAt,
+        Instant endedAt,
+        BigDecimal overtimeCharge) {
+
+    /** A booking whose use has not ended. */
+    public Booking(
+            Long id,
+            long courierId,
+            String scooterCode,
+            BookingStatus status,
+            String deliveryAddress,
+            BigDecimal deliveryDistanceKm,
+            long shiftId,
+            Instant reservedAt,
+            Instant startedAt) {
+        this(
+                id,
+                courierId,
+                scooterCode,
+                status,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt,
+                null,
+                null);
+    }
 
     public Booking {
         Objects.requireNonNull(scooterCode, "scooterCode");
         Objects.requireNonNull(status, "status");
         Objects.requireNonNull(deliveryAddress, "deliveryAddress");
         Objects.requireNonNull(deliveryDistanceKm, "deliveryDistanceKm");
+    }
+
+    /** A reservation of a scooter for a delivery, made in the shift {@code shiftId} (HE-33, BR5). */
+    public static Booking reservation(
+            long courierId,
+            String scooterCode,
+            String deliveryAddress,
+            BigDecimal deliveryDistanceKm,
+            long shiftId,
+            Instant at) {
+        return new Booking(
+                null,
+                courierId,
+                scooterCode,
+                BookingStatus.RESERVED,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                at,
+                null);
     }
 
     /** A use started right away, without a reservation (HE-32). */
@@ -74,6 +124,49 @@ public record Booking(
                 at);
     }
 
+    /**
+     * The reservation expires: it no longer holds the scooter (HE-33, BR5).
+     *
+     * @throws IllegalStateException if the booking is not a reservation
+     */
+    public Booking expire() {
+        if (status != BookingStatus.RESERVED) {
+            throw new IllegalStateException("Booking " + id + " is " + status + ", not a reservation");
+        }
+        return new Booking(
+                id,
+                courierId,
+                scooterCode,
+                BookingStatus.EXPIRED,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt);
+    }
+
+    /**
+     * The courier cancels the reservation: it no longer holds the scooter (HE-38, BR5). Whether the
+     * reservation is still valid is checked by the use case, which knows the validity.
+     *
+     * @throws IllegalStateException if the booking is not a reservation
+     */
+    public Booking cancel() {
+        if (status != BookingStatus.RESERVED) {
+            throw new IllegalStateException("Booking " + id + " is " + status + ", not a reservation");
+        }
+        return new Booking(
+                id,
+                courierId,
+                scooterCode,
+                BookingStatus.CANCELLED,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt);
+    }
+
     /** Whether the booking still holds its scooter (BR4). */
     public boolean isActive() {
         return status.isActive();
@@ -94,6 +187,33 @@ public record Booking(
                 deliveryDistanceKm,
                 shiftId,
                 reservedAt,
-                startedAt);
+                startedAt,
+                endedAt,
+                overtimeCharge);
+    }
+
+    /**
+     * The courier ends the use (HE-34); the chain is charged {@code charge} for its overtime (BR7).
+     *
+     * @throws IllegalStateException if the booking is not a use in progress
+     */
+    public Booking end(Instant at, BigDecimal charge) {
+        if (status != BookingStatus.IN_USE) {
+            throw new IllegalStateException("Booking " + id + " is " + status + ", not a use in progress");
+        }
+        Objects.requireNonNull(at, "at");
+        Objects.requireNonNull(charge, "charge");
+        return new Booking(
+                id,
+                courierId,
+                scooterCode,
+                BookingStatus.ENDED,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt,
+                at,
+                charge);
     }
 }

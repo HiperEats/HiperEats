@@ -7,7 +7,8 @@ name: CD
 # job runs on a self-hosted runner installed on the VM itself (labels self-hosted and
 # hipereats-vm), which fetches its jobs from GitHub. How the VM is set up: docs/deployment.md.
 #
-# Only this workflow may use that runner: every other job runs on ubuntu-latest. Pull requests
+# Only the two CD workflows (this one and cd-staging.yml) use that runner: every other job runs on
+# ubuntu-latest. Each CD workflow checks out into its own folder of the workspace (HE-493). Pull requests
 # never run here, and fork pull requests need a maintainer's approval before any workflow runs.
 on:
   workflow_run:
@@ -38,6 +39,10 @@ jobs:
       || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: [self-hosted, hipereats-vm]
     timeout-minutes: 30
+    # Its own folder: this checkout cleans only "production", never the staging checkout beside it.
+    defaults:
+      run:
+        working-directory: production
     environment:
       name: production
       url: http://deti-tqs-19.ua.pt:3000
@@ -54,6 +59,7 @@ jobs:
         with:
           # The commit CI tested, not whatever main points to now.
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          path: production
 
       - name: Check the production settings
         run: |
@@ -76,6 +82,8 @@ jobs:
             http://localhost:8080/actuator/health | tee /dev/stderr | grep -q '"status":"UP"'
           curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
             --output /dev/null http://localhost:3000/
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            --output /dev/null http://localhost:3002/api/dashboards/uid/hipereats-slos
           echo "Deployed $(git rev-parse --short HEAD): http://deti-tqs-19.ua.pt:3000"
 
       - name: Show the containers and the latest logs

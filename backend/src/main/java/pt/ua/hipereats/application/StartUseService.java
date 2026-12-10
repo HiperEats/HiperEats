@@ -2,7 +2,6 @@ package pt.ua.hipereats.application;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -22,14 +21,13 @@ import pt.ua.hipereats.application.port.out.UserAccountRepository;
 import pt.ua.hipereats.domain.account.UserAccount;
 import pt.ua.hipereats.domain.booking.Booking;
 import pt.ua.hipereats.domain.booking.BookingRefusedException;
+import pt.ua.hipereats.domain.booking.BookingStatus;
 import pt.ua.hipereats.domain.booking.ReservationRule;
 import pt.ua.hipereats.domain.fleet.DeliveryRadiusRule;
 import pt.ua.hipereats.domain.fleet.RangeRule;
 import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
 import pt.ua.hipereats.domain.fleet.ScooterTypeRule;
-import pt.ua.hipereats.domain.shift.Shift;
-import pt.ua.hipereats.domain.telemetry.TelemetryReading;
 
 /**
  * A courier starts a use of a scooter (HE-32): right away, or of the scooter they reserved (BR5).
@@ -38,6 +36,9 @@ import pt.ua.hipereats.domain.telemetry.TelemetryReading;
  * a use of the same scooter at once the second sees it in use and gets a conflict. The unlock command
  * (BR12) is sent only after the use is committed, so a use that fails to be stored never unlocks a
  * scooter.
+ *
+ * <p>A reservation of another scooter that is past its validity is expired first (BR5), so it no longer
+ * counts for BR4.
  *
  * <p>Checked in this order: the scooter exists, it belongs to the courier's store (BR6), it is
  * available or reserved by this courier with a valid reservation (BR5), the courier is on shift (BR3),
@@ -50,19 +51,13 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
 
     private static final Logger log = LoggerFactory.getLogger(StartUseService.class);
 
-    /** Shifts of the platform last a few hours; one that covers now started less than a day ago. */
-    private static final Duration LONGEST_SHIFT = Duration.ofDays(1);
-
     private final UserAccountRepository accounts;
     private final ScooterRepository scooters;
-    private final ShiftRepository shifts;
     private final BookingRepository bookings;
-    private final TelemetryRepository telemetry;
     private final ScooterCommandSender commands;
-    private final RangeRule rangeRule;
-    private final ScooterTypeRule typeRule;
-    private final DeliveryRadiusRule radiusRule;
+    private final BookingEligibility eligibility;
     private final ReservationRule reservationRule;
+    private final ReservationExpiry expiry;
     private final Clock clock;
     private final TransactionOperations transaction;
 
@@ -82,14 +77,11 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
             TransactionOperations transaction) {
         this.accounts = accounts;
         this.scooters = scooters;
-        this.shifts = shifts;
         this.bookings = bookings;
-        this.telemetry = telemetry;
         this.commands = commands;
-        this.rangeRule = rangeRule;
-        this.typeRule = typeRule;
-        this.radiusRule = radiusRule;
+        this.eligibility = new BookingEligibility(shifts, telemetry, radiusRule, typeRule, rangeRule);
         this.reservationRule = reservationRule;
+        this.expiry = new ReservationExpiry(scooters, bookings, reservationRule);
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -118,24 +110,24 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
         Instant now = clock.instant();
         UserAccount courier = accounts.findByEmail(UserAccount.normalizeEmail(courierEmail))
                 .orElseThrow(() -> new BookingRefusedException("BR6", "The courier works at no store"));
+        expireOwnStaleReservationOfAnotherScooter(courier.id(), command.scooterCode(), now);
         Scooter scooter = scooters.findAndLock(command.scooterCode())
                 .orElseThrow(() -> new ScooterNotFoundException(command.scooterCode()));
-        if (courier.storeId() == null || scooter.storeId() != courier.storeId()) {
-            throw new BookingRefusedException("BR6", "Scooter " + scooter.code() + " belongs to another store");
-        }
+        eligibility.checkStore(courier, scooter);
         Optional<Booking> active = bookings.findActiveByCourier(courier.id());
         Optional<Booking> ownReservation = active.filter(booking -> booking.isReservationOf(scooter.code()));
         Optional<Booking> reservation =
                 ownReservation.filter(booking -> reservationRule.isValidAt(booking.reservedAt(), now));
         if (ownReservation.isPresent() && reservation.isEmpty()) {
-            // Expiring the reservation (scooter available again) is HE-33's; here it only cannot be used.
+            // The scooter is released by the expiry job (HE-33, BR5); here the expired reservation only cannot be used.
             throw new ReservationExpiredException(scooter.code());
         }
         if (reservation.isPresent() && (command.deliveryAddress() != null || command.deliveryDistanceKm() != null)) {
             throw new DeliveryNotAllowedException();
         }
         Scooter inUse = reservation.isPresent() ? scooter.startReservedUse() : scooter.startUse();
-        long shiftId = currentShift(courier.id(), now)
+        long shiftId = eligibility
+                .currentShift(courier.id(), now)
                 .orElseThrow(() -> new BookingRefusedException("BR3", "The courier is not on shift"));
 
         Booking use;
@@ -159,15 +151,16 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
     }
 
     /**
-     * The id of the courier's shift that covers this moment (BR3), if any. The query ends a second
-     * after now, so that a shift starting exactly now is found whatever the precision of the database
-     * (PostgreSQL keeps microseconds); {@link Shift#covers} then applies the bounds of BR3.
+     * The courier's reservation of another scooter that is past its validity is expired before the checks,
+     * so that it does not block this use for BR4 until the expiry job runs (BR5). A reservation of the
+     * scooter asked for is left alone: the check below says it has expired.
      */
-    private Optional<Long> currentShift(long courierId, Instant now) {
-        return shifts.findStartingBetween(courierId, now.minus(LONGEST_SHIFT), now.plusSeconds(1)).stream()
-                .filter(shift -> shift.covers(now))
-                .map(Shift::id)
-                .findFirst();
+    private void expireOwnStaleReservationOfAnotherScooter(long courierId, String scooterCode, Instant now) {
+        bookings.findActiveByCourier(courierId)
+                .filter(booking -> booking.status() == BookingStatus.RESERVED)
+                .filter(booking -> !booking.isReservationOf(scooterCode))
+                .filter(booking -> !reservationRule.isValidAt(booking.reservedAt(), now))
+                .ifPresent(booking -> expiry.expireIfInvalid(booking, now));
     }
 
     private void checkDelivery(Scooter scooter, StartUseCommand command) {
@@ -177,25 +170,6 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
                 || command.deliveryAddress().isBlank()) {
             throw new DeliveryRequiredException();
         }
-        if (!radiusRule.covers(distance)) {
-            throw new BookingRefusedException(
-                    "BR2",
-                    "The delivery address is " + distance + " km from the store, beyond the delivery radius of "
-                            + radiusRule.radiusKm() + " km");
-        }
-        if (!typeRule.serves(scooter.type(), distance)) {
-            throw new BookingRefusedException("BR14", "A delivery " + distance + " km away needs a long-range scooter");
-        }
-        int battery = telemetry
-                .findLatest(scooter.code())
-                .map(TelemetryReading::batteryPercent)
-                .orElseThrow(() -> new BookingRefusedException(
-                        "BR1", "Scooter " + scooter.code() + " has not reported its battery yet"));
-        if (!rangeRule.covers(scooter.type(), battery, distance)) {
-            throw new BookingRefusedException(
-                    "BR1",
-                    "The battery (" + battery + " %) does not cover " + rangeRule.requiredRangeKm(distance)
-                            + " km, the round trip with its margin");
-        }
+        eligibility.checkDelivery(scooter, distance);
     }
 }
