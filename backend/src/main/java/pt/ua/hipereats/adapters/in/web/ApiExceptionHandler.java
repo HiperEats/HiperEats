@@ -22,7 +22,6 @@ import pt.ua.hipereats.application.PasswordRejectedException;
 import pt.ua.hipereats.application.ReservationExpiredException;
 import pt.ua.hipereats.domain.account.InvalidAccountException;
 import pt.ua.hipereats.domain.booking.BookingNotFoundException;
-import pt.ua.hipereats.domain.booking.BookingNotOwnedException;
 import pt.ua.hipereats.domain.booking.BookingRefusedException;
 import pt.ua.hipereats.domain.booking.ReservationNoLongerActiveException;
 import pt.ua.hipereats.domain.fleet.ScooterCodeAlreadyUsedException;
@@ -159,11 +158,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
-    /** Only the courier of a use can end it (HE-34). */
+    /**
+     * The booking belongs to another courier: 403, for a use (HE-34) and a reservation (HE-38). Unlike GET of
+     * a booking, this says it exists.
+     */
     @ExceptionHandler(BookingOfAnotherCourierException.class)
     ProblemDetail bookingOfAnotherCourier(BookingOfAnotherCourierException e) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
-        problem.setTitle("Another courier's use");
+        problem.setTitle("Booking belongs to another courier");
         return problem;
     }
 
@@ -187,14 +189,6 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
         problem.setTitle("Reservation no longer active");
         problem.setProperty("rule", "BR5");
-        return problem;
-    }
-
-    /** The booking belongs to another courier: 403 (HE-38). Unlike GET of a booking, this says it exists. */
-    @ExceptionHandler(BookingNotOwnedException.class)
-    ProblemDetail bookingNotOwned(BookingNotOwnedException e) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
-        problem.setTitle("Booking belongs to another courier");
         return problem;
     }
 

@@ -10,7 +10,7 @@ public interface CancelReservationUseCase {
      *
      * @return the cancelled reservation
      * @throws pt.ua.hipereats.domain.booking.BookingNotFoundException if there is no such booking
-     * @throws pt.ua.hipereats.domain.booking.BookingNotOwnedException if it is another courier's
+     * @throws pt.ua.hipereats.application.BookingOfAnotherCourierException if it is another courier's
      * @throws pt.ua.hipereats.domain.booking.ReservationNoLongerActiveException if it expired or became a use
      */
     Booking cancel(String courierEmail, long bookingId);

@@ -11,7 +11,6 @@ import pt.ua.hipereats.application.port.out.UserAccountRepository;
 import pt.ua.hipereats.domain.account.UserAccount;
 import pt.ua.hipereats.domain.booking.Booking;
 import pt.ua.hipereats.domain.booking.BookingNotFoundException;
-import pt.ua.hipereats.domain.booking.BookingNotOwnedException;
 import pt.ua.hipereats.domain.booking.BookingStatus;
 import pt.ua.hipereats.domain.booking.ReservationNoLongerActiveException;
 import pt.ua.hipereats.domain.booking.ReservationRule;
@@ -58,7 +57,7 @@ public class CancelReservationService implements CancelReservationUseCase {
     private Booking cancelInTransaction(String courierEmail, long bookingId) {
         Instant now = clock.instant();
         UserAccount courier = accounts.findByEmail(UserAccount.normalizeEmail(courierEmail))
-                .orElseThrow(() -> new BookingNotOwnedException(bookingId));
+                .orElseThrow(() -> new BookingOfAnotherCourierException(bookingId));
         // Only the scooter code before the lock: the booking itself is loaded under the lock, so that
         // of two requests that cancel the same reservation at once, the second sees it cancelled.
         String scooterCode =
@@ -67,7 +66,7 @@ public class CancelReservationService implements CancelReservationUseCase {
                 .orElseThrow(() -> new IllegalStateException("Reserved scooter not found: " + scooterCode));
         Booking current = bookings.findById(bookingId).orElseThrow(() -> new BookingNotFoundException(bookingId));
         if (current.courierId() != courier.id()) {
-            throw new BookingNotOwnedException(bookingId);
+            throw new BookingOfAnotherCourierException(bookingId);
         }
         if (current.status() != BookingStatus.RESERVED || !reservationRule.isValidAt(current.reservedAt(), now)) {
             throw new ReservationNoLongerActiveException(bookingId);
