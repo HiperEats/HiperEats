@@ -16,6 +16,8 @@ import java.util.Objects;
  * @param endedAt            when the use ended (HE-34); null until then
  * @param overtimeCharge     what the chain is charged for the overtime of the ended use, in euros (BR7);
  *                           null until the use ends
+ * @param faultCode          the latest fault the scooter reported during the use (HE-197), handled when
+ *                           the use ends (BR8); null when it reported none
  */
 public record Booking(
         Long id,
@@ -28,7 +30,36 @@ public record Booking(
         Instant reservedAt,
         Instant startedAt,
         Instant endedAt,
-        BigDecimal overtimeCharge) {
+        BigDecimal overtimeCharge,
+        String faultCode) {
+
+    /** A booking whose scooter reported no fault during the use. */
+    public Booking(
+            Long id,
+            long courierId,
+            String scooterCode,
+            BookingStatus status,
+            String deliveryAddress,
+            BigDecimal deliveryDistanceKm,
+            long shiftId,
+            Instant reservedAt,
+            Instant startedAt,
+            Instant endedAt,
+            BigDecimal overtimeCharge) {
+        this(
+                id,
+                courierId,
+                scooterCode,
+                status,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt,
+                endedAt,
+                overtimeCharge,
+                null);
+    }
 
     /** A booking whose use has not ended. */
     public Booking(
@@ -167,7 +198,33 @@ public record Booking(
                 reservedAt,
                 startedAt,
                 endedAt,
-                overtimeCharge);
+                overtimeCharge,
+                faultCode);
+    }
+
+    /**
+     * The scooter reports a fault during the use: it is kept until the use ends (HE-197, BR8).
+     *
+     * @throws IllegalStateException if the booking is not a use in progress
+     */
+    public Booking reportFault(String fault) {
+        if (status != BookingStatus.IN_USE) {
+            throw new IllegalStateException("Booking " + id + " is " + status + ", not a use in progress");
+        }
+        Objects.requireNonNull(fault, "fault");
+        return new Booking(
+                id,
+                courierId,
+                scooterCode,
+                status,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt,
+                endedAt,
+                overtimeCharge,
+                fault);
     }
 
     /**
@@ -192,6 +249,7 @@ public record Booking(
                 reservedAt,
                 startedAt,
                 at,
-                charge);
+                charge,
+                faultCode);
     }
 }
