@@ -1,6 +1,7 @@
 package pt.ua.hipereats.adapters.in.web;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.regex.Pattern;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 
 /**
@@ -22,12 +23,19 @@ public record SendToMaintenanceRequest(
                 requiredMode = Schema.RequiredMode.REQUIRED)
         String reason) {
 
+    /** Anything but separators (Z) and control or format characters (C), such as the zero-width space. */
+    private static final Pattern VISIBLE_CHARACTER = Pattern.compile("[^\\p{Z}\\p{C}]");
+
     public SendToMaintenanceRequest {
         if (scooterCode == null || scooterCode.isBlank()) {
             throw new IllegalArgumentException("scooterCode is required");
         }
-        if (reason == null || reason.isBlank()) {
+        if (reason == null || !VISIBLE_CHARACTER.matcher(reason).find()) {
             throw new IllegalArgumentException("reason is required");
+        }
+        // PostgreSQL cannot store the character NUL in a text.
+        if (reason.indexOf('\0') >= 0) {
+            throw new IllegalArgumentException("reason has a character that is not allowed");
         }
         reason = reason.strip();
         if (reason.length() > MaintenanceTicket.MAX_DESCRIPTION_LENGTH) {

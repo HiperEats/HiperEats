@@ -162,8 +162,8 @@ export default function ScootersPage({ title }) {
 
   /**
    * Asks the API for a change of the scooter: `send` makes the request and `done` shows its answer.
-   * A refused change (409) shows why and reads the scooter again. A failure that can be tried again
-   * leaves the maintenance form open.
+   * A refused change (409) shows why and reads the scooter again. A failure that can be tried again,
+   * such as a 409 that finds the scooter in the same state, leaves the maintenance form open.
    */
   async function change(send, done, failed) {
     if (busy) {
@@ -185,12 +185,14 @@ export default function ScootersPage({ title }) {
         const refused = await problemMessage(response, failed)
         setMessage(refused)
         if (response.status === 409) {
-          setAsking(null)
           const current = await readScooter(scooter.code)
           if (current.scooter) {
             setScooter(current.scooter)
           } else {
             setMessage(`${refused} ${STATE_UNKNOWN}`)
+          }
+          if (current.scooter?.state !== scooter.state) {
+            setAsking(null)
           }
         }
       }
@@ -236,6 +238,7 @@ export default function ScootersPage({ title }) {
 
   function cancel() {
     setAsking(null)
+    setMessage(null)
     setCancelled((count) => count + 1)
   }
 
