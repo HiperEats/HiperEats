@@ -51,11 +51,11 @@ public class CancelReservationService implements CancelReservationUseCase {
     }
 
     @Override
-    public void cancel(String courierEmail, long bookingId) {
-        transaction.executeWithoutResult(status -> cancelInTransaction(courierEmail, bookingId));
+    public Booking cancel(String courierEmail, long bookingId) {
+        return transaction.execute(status -> cancelInTransaction(courierEmail, bookingId));
     }
 
-    private void cancelInTransaction(String courierEmail, long bookingId) {
+    private Booking cancelInTransaction(String courierEmail, long bookingId) {
         Instant now = clock.instant();
         UserAccount courier = accounts.findByEmail(UserAccount.normalizeEmail(courierEmail))
                 .orElseThrow(() -> new BookingNotOwnedException(bookingId));
@@ -70,6 +70,6 @@ public class CancelReservationService implements CancelReservationUseCase {
             throw new ReservationNoLongerActiveException(bookingId);
         }
         scooters.update(scooter.release(), ScooterState.RESERVED);
-        bookings.save(current.cancel());
+        return bookings.save(current.cancel());
     }
 }

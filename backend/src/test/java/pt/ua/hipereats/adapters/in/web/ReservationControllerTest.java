@@ -2,6 +2,7 @@ package pt.ua.hipereats.adapters.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
@@ -27,12 +28,16 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import pt.ua.hipereats.application.port.in.CancelReservationUseCase;
 import pt.ua.hipereats.application.port.in.ReserveScooterCommand;
 import pt.ua.hipereats.application.port.in.ReserveScooterUseCase;
 import pt.ua.hipereats.domain.booking.Booking;
+import pt.ua.hipereats.domain.booking.BookingNotFoundException;
+import pt.ua.hipereats.domain.booking.BookingNotOwnedException;
 import pt.ua.hipereats.domain.booking.BookingStatus;
+import pt.ua.hipereats.domain.booking.ReservationNoLongerActiveException;
 
-/** POST /api/v1/bookings/reservations: a courier reserves a scooter for a delivery (HE-33). */
+/** /api/v1/bookings/reservations: a courier reserves a scooter (HE-33) and cancels it (HE-38). */
 @WebMvcTest(ReservationController.class)
 @Import(SecurityConfiguration.class)
 class ReservationControllerTest {
@@ -51,6 +56,9 @@ class ReservationControllerTest {
     @MockitoBean
     private ReserveScooterUseCase reserve;
 
+    @MockitoBean
+    private CancelReservationUseCase cancellation;
+
     private static RequestPostProcessor courier() {
         Jwt token = Jwt.withTokenValue("token")
                 .header("alg", "none")
@@ -67,6 +75,10 @@ class ReservationControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .exchange();
+    }
+
+    private MvcTestResult delete(String path, RequestPostProcessor user) {
+        return mvc.delete().uri(RESERVATIONS + path).with(user).exchange();
     }
 
     @Requirement("HE-33")
@@ -123,5 +135,71 @@ class ReservationControllerTest {
                         .content(BODY)
                         .exchange())
                 .hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Requirement("HE-38")
+    @Test
+    void whenCourierCancelsAReservation_then200WithTheCancelledReservation() {
+        given(cancellation.cancel(RITA, 42L))
+                .willReturn(new Booking(
+                        42L,
+                        1L,
+                        "AV-01",
+                        BookingStatus.CANCELLED,
+                        "Rua Direita 10, Aveiro",
+                        new BigDecimal("1.5"),
+                        9L,
+                        Instant.parse("2026-12-07T19:00:00Z"),
+                        null));
+
+        MvcTestResult result = delete("/42", courier());
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo("CANCELLED");
+        then(cancellation).should().cancel(RITA, 42L);
+    }
+
+    @Requirement("HE-38")
+    @Test
+    void whenTheReservationIsNoLongerValid_then409() {
+        given(cancellation.cancel(RITA, 42L)).willThrow(new ReservationNoLongerActiveException(42L));
+
+        assertThat(delete("/42", courier())).hasStatus(HttpStatus.CONFLICT);
+        then(cancellation).should().cancel(RITA, 42L);
+    }
+
+    @Requirement("HE-38")
+    @Test
+    void whenTheReservationIsAnotherCouriers_then403() {
+        given(cancellation.cancel(RITA, 42L)).willThrow(new BookingNotOwnedException(42L));
+
+        assertThat(delete("/42", courier())).hasStatus(HttpStatus.FORBIDDEN);
+        then(cancellation).should().cancel(RITA, 42L);
+    }
+
+    @Requirement("HE-38")
+    @Test
+    void whenTheBookingDoesNotExist_then404() {
+        given(cancellation.cancel(RITA, 42L)).willThrow(new BookingNotFoundException(42L));
+
+        assertThat(delete("/42", courier())).hasStatus(HttpStatus.NOT_FOUND);
+        then(cancellation).should().cancel(RITA, 42L);
+    }
+
+    @Requirement("HE-38")
+    @ParameterizedTest
+    @ValueSource(strings = {"OPERATOR", "TECHNICIAN", "CHAIN_MANAGER", "ADMIN"})
+    void whenNotACourierCancels_then403(String role) {
+        MvcTestResult result = delete("/42", jwt().authorities(new SimpleGrantedAuthority("ROLE_" + role)));
+
+        assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
+        then(cancellation).should(never()).cancel(any(), anyLong());
+    }
+
+    @Requirement("HE-38")
+    @Test
+    void whenCancelHasNoToken_then401() {
+        assertThat(mvc.delete().uri(RESERVATIONS + "/42").exchange()).hasStatus(HttpStatus.UNAUTHORIZED);
+        then(cancellation).should(never()).cancel(any(), anyLong());
     }
 }
