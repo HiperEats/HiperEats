@@ -1,6 +1,7 @@
 package pt.ua.hipereats.adapters.in.web;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.net.URI;
@@ -77,12 +78,20 @@ public class ReservationController {
      */
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('COURIER')")
-    @Operation(summary = "Cancel the courier's reservation while it is valid (courier)")
+    @Operation(
+            summary = "Cancel the courier's reservation while it is valid (courier)",
+            description = "HE-38: the courier no longer needs the reserved scooter and cancels the reservation"
+                    + " while it is valid (BR5), so that its scooter is available again at once for other"
+                    + " couriers. The booking is kept with its new status.")
     @ApiResponse(responseCode = "200", description = "Reservation cancelled; its scooter is available again")
     @ApiResponse(responseCode = "403", description = "Not a courier, or the reservation is another courier's")
     @ApiResponse(responseCode = "404", description = "No booking with this id")
     @ApiResponse(responseCode = "409", description = "The reservation expired (BR5) or already became a use")
-    public BookingResponse cancel(@PathVariable long id, Authentication courier) {
+    public BookingResponse cancel(
+            @Parameter(description = "The booking id of the reservation, as in the Location of its creation")
+                    @PathVariable
+                    long id,
+            Authentication courier) {
         return BookingResponse.from(cancellation.cancel(courier.getName(), id));
     }
 }
