@@ -71,9 +71,14 @@ main {
 
 .login input,
 .stacked-form input,
-.stacked-form select {
+.stacked-form select,
+.stacked-form textarea {
   padding: 0.5rem;
   font: inherit;
+}
+
+.stacked-form textarea {
+  resize: vertical;
 }
 
 button {
@@ -171,6 +176,10 @@ td {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.actions + .stacked-form {
   margin-top: 1rem;
 }
 
