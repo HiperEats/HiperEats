@@ -9,6 +9,7 @@ Guidelines for every contributor, human or agent: how to run the project, how a 
 | Product concept, team and project links | [README.md](README.md) |
 | User stories, sprint and their state | [Jira backlog](https://hipereats.atlassian.net/jira/software/projects/HE/boards/2/backlog) |
 | User stories, business rules (`BR<n>`), lifecycles, SLOs and API | [Product Specification](docs/HiperEats%20-%20Product%20Specification%20report.pdf) |
+| SLOs of the critical flows: the targets of the specification, those it does not have yet, and how they are measured | [docs/slos.md](docs/slos.md) |
 | Team decisions, by meeting | [Meeting minutes](docs/Minutes); a later decision replaces an earlier one |
 | Package layout, domain, REST, telemetry and testing rules | [AGENTS.md](AGENTS.md); they apply to humans too |
 | Gherkin scenarios | [backend/src/test/resources/features](backend/src/test/resources/features) |
