@@ -21,6 +21,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.EnumSource.Mode;
 import org.springframework.dao.OptimisticLockingFailureException;
+import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
 import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
@@ -50,10 +51,20 @@ class SendToMaintenanceServiceTest {
     private MaintenanceTicket send(String code) {
         SendToMaintenanceService service = new SendToMaintenanceService(
                 scooters,
-                ticket -> {
-                    MaintenanceTicket saved = ticket.withId(tickets.size() + 1L);
-                    tickets.add(saved);
-                    return saved;
+                new MaintenanceTicketRepository() {
+                    @Override
+                    public MaintenanceTicket save(MaintenanceTicket ticket) {
+                        MaintenanceTicket saved = ticket.withId(tickets.size() + 1L);
+                        tickets.add(saved);
+                        return saved;
+                    }
+
+                    @Override
+                    public Optional<MaintenanceTicket> findById(long id) {
+                        return tickets.stream()
+                                .filter(stored -> stored.id() == id)
+                                .findFirst();
+                    }
                 },
                 new SlaRule(
                         List.of(PeakWindow.parse("11:30-14:30"), PeakWindow.parse("19:00-22:00")),

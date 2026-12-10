@@ -82,6 +82,8 @@ jobs:
             http://localhost:8080/actuator/health | tee /dev/stderr | grep -q '"status":"UP"'
           curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
             --output /dev/null http://localhost:3000/
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            --output /dev/null http://localhost:3002/api/dashboards/uid/hipereats-slos
           echo "Deployed $(git rev-parse --short HEAD): http://deti-tqs-19.ua.pt:3000"
 
       - name: Show the containers and the latest logs

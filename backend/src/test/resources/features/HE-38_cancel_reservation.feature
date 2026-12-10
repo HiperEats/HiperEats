@@ -1,4 +1,4 @@
-@HE-38 @wip
+@HE-38
 Feature: Cancel reservation
   As a courier, I want to cancel my reservation, so that the scooter goes back to the other couriers.
 

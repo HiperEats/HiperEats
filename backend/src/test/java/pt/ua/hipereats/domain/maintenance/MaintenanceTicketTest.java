@@ -42,7 +42,66 @@ class MaintenanceTicketTest {
     @Requirement("HE-34")
     void whenAFaultTicketHasNoFaultCode_thenItIsRefused() {
         assertThatThrownBy(() -> new MaintenanceTicket(
-                        null, "AV-01", TicketReason.FAULT, null, null, TicketStatus.OPEN, NOW, DUE, 7L))
+                        null, "AV-01", TicketReason.FAULT, null, null, TicketStatus.OPEN, NOW, DUE, 7L, null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @Requirement("HE-202")
+    void whenAnOpenTicketIsAssigned_thenItIsAssignedToTheTechnician() {
+        MaintenanceTicket ticket =
+                MaintenanceTicket.lowBattery("AV-01", NOW, DUE, 7L).withId(5L);
+
+        MaintenanceTicket assigned = ticket.assignTo(42L);
+
+        assertThat(assigned.id()).isEqualTo(5L);
+        assertThat(assigned.status()).isEqualTo(TicketStatus.ASSIGNED);
+        assertThat(assigned.technicianId()).isEqualTo(42L);
+    }
+
+    @Test
+    @Requirement("HE-202")
+    void whenAnOperatorsReportIsAssigned_thenItKeepsItsDescriptionAndDeadline() {
+        MaintenanceTicket ticket = MaintenanceTicket.reportedByOperator("AV-01", "Brake lever is loose", NOW, DUE)
+                .withId(5L);
+
+        MaintenanceTicket assigned = ticket.assignTo(42L);
+
+        assertThat(assigned.description()).isEqualTo("Brake lever is loose");
+        assertThat(assigned.dueAt()).isEqualTo(DUE);
+    }
+
+    @Test
+    @Requirement("HE-202")
+    void whenAnAssignedTicketIsAssignedToAnotherTechnician_thenTheNewTechnicianHasIt() {
+        MaintenanceTicket ticket = new MaintenanceTicket(
+                5L, "AV-01", TicketReason.LOW_BATTERY, null, null, TicketStatus.ASSIGNED, NOW, DUE, 7L, 42L);
+
+        assertThat(ticket.assignTo(43L).technicianId()).isEqualTo(43L);
+    }
+
+    @Test
+    @Requirement("HE-202")
+    void whenAResolvedTicketIsAssigned_thenItIsRefused() {
+        MaintenanceTicket ticket = new MaintenanceTicket(
+                5L, "AV-01", TicketReason.LOW_BATTERY, null, null, TicketStatus.RESOLVED, NOW, DUE, 7L, null);
+
+        assertThatThrownBy(() -> ticket.assignTo(42L)).isInstanceOf(TicketAlreadyResolvedException.class);
+    }
+
+    @Test
+    @Requirement("HE-202")
+    void whenAnOpenTicketHasATechnician_thenItIsRefused() {
+        assertThatThrownBy(() -> new MaintenanceTicket(
+                        5L, "AV-01", TicketReason.LOW_BATTERY, null, null, TicketStatus.OPEN, NOW, DUE, 7L, 42L))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @Requirement("HE-202")
+    void whenAnAssignedTicketHasNoTechnician_thenItIsRefused() {
+        assertThatThrownBy(() -> new MaintenanceTicket(
+                        5L, "AV-01", TicketReason.LOW_BATTERY, null, null, TicketStatus.ASSIGNED, NOW, DUE, 7L, null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -69,7 +128,7 @@ class MaintenanceTicketTest {
     @DisplayName("BR9: a ticket keeps its deadline when it gets its id")
     void whenATicketGetsItsId_thenItKeepsItsDeadline() {
         MaintenanceTicket ticket = new MaintenanceTicket(
-                null, "AV-01", TicketReason.LOW_BATTERY, null, null, TicketStatus.OPEN, NOW, DUE, 7L);
+                null, "AV-01", TicketReason.LOW_BATTERY, null, null, TicketStatus.OPEN, NOW, DUE, 7L, null);
 
         assertThat(ticket.withId(3L).dueAt()).isEqualTo(DUE);
     }
@@ -79,7 +138,7 @@ class MaintenanceTicketTest {
     @DisplayName("BR9: a ticket without a deadline is refused")
     void whenATicketHasNoDeadline_thenItIsRefused() {
         assertThatThrownBy(() -> new MaintenanceTicket(
-                        null, "AV-01", TicketReason.LOW_BATTERY, null, null, TicketStatus.OPEN, NOW, null, 7L))
+                        null, "AV-01", TicketReason.LOW_BATTERY, null, null, TicketStatus.OPEN, NOW, null, 7L, null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("dueAt");
     }
@@ -100,6 +159,7 @@ class MaintenanceTicketTest {
                         TicketStatus.OPEN,
                         NOW,
                         DUE,
+                        null,
                         null));
     }
 
@@ -142,6 +202,7 @@ class MaintenanceTicketTest {
     }
 
     private static MaintenanceTicket ticket(TicketReason reason, String faultCode, String description) {
-        return new MaintenanceTicket(null, "AV-01", reason, faultCode, description, TicketStatus.OPEN, NOW, DUE, null);
+        return new MaintenanceTicket(
+                null, "AV-01", reason, faultCode, description, TicketStatus.OPEN, NOW, DUE, null, null);
     }
 }
