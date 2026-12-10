@@ -1,6 +1,7 @@
 package pt.ua.hipereats.adapters.out.payments;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
@@ -29,6 +30,7 @@ class StripePaymentGatewayTest {
 
     private static final Instant AT = Instant.parse("2026-12-10T19:40:00Z");
     private static final String TEST_KEY = "sk_test_not_a_real_key";
+    private static final String RESTRICTED_TEST_KEY = "rk_test_not_a_real_key";
     private static final String PAYMENT_METHOD = "pm_card_visa";
 
     private String previousBase;
@@ -84,6 +86,32 @@ class StripePaymentGatewayTest {
                         () -> new StripePaymentGateway(new StripeProperties("sk_live_not_a_real_key", PAYMENT_METHOD)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("test key");
+    }
+
+    @Test
+    @Requirement("HE-204")
+    void whenARestrictedTestKeyIsConfigured_thenTheBackendStarts() {
+        assertThatCode(() -> new StripePaymentGateway(new StripeProperties(RESTRICTED_TEST_KEY, PAYMENT_METHOD)))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    @Requirement("HE-204")
+    void whenARestrictedLiveKeyIsConfigured_thenTheBackendRefusesToStart() {
+        assertThatThrownBy(
+                        () -> new StripePaymentGateway(new StripeProperties("rk_live_not_a_real_key", PAYMENT_METHOD)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("test key");
+    }
+
+    @Test
+    @Requirement("HE-204")
+    void whenARestrictedTestKeyCharges_thenStripeReceivesItAsTheBearerKey() {
+        String reference =
+                new StripePaymentGateway(new StripeProperties(RESTRICTED_TEST_KEY, PAYMENT_METHOD)).charge(charge());
+
+        assertThat(reference).isEqualTo("pi_test_1");
+        assertThat(lastAuthorization.get()).isEqualTo("Bearer " + RESTRICTED_TEST_KEY);
     }
 
     @Test

@@ -10,7 +10,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * {@code .env} file in Docker Compose); it is never written in the repository. It must be a test key: the
  * platform charges only in test mode, see {@link StripePaymentGateway}.
  *
- * @param secretKey           the Stripe secret key of test mode ({@code sk_test_...}); empty until it is set
+ * @param secretKey           the Stripe key of test mode ({@code sk_test_...} or {@code rk_test_...}); empty until it is set
  * @param testPaymentMethod   the test payment method the charges are paid with; a Stripe test card by default
  */
 @ConfigurationProperties("hipereats.payments.stripe")

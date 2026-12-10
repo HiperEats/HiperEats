@@ -27,9 +27,9 @@ class StripePaymentGateway implements PaymentGateway {
 
     StripePaymentGateway(StripeProperties properties) {
         this.properties = properties;
-        if (isConfigured() && !properties.secretKey().startsWith("sk_test_")) {
+        if (isConfigured() && !isTestKey(properties.secretKey())) {
             throw new IllegalStateException(
-                    "The Stripe key must be a test key (sk_test_): the platform charges only in test mode");
+                    "The Stripe key must be a test key (sk_test_ or rk_test_): the platform charges only in test mode");
         }
     }
 
@@ -62,5 +62,10 @@ class StripePaymentGateway implements PaymentGateway {
 
     private boolean isConfigured() {
         return properties.secretKey() != null && !properties.secretKey().isBlank();
+    }
+
+    /** A secret key (sk_test_) or a restricted key (rk_test_), both of test mode. */
+    private static boolean isTestKey(String key) {
+        return key.startsWith("sk_test_") || key.startsWith("rk_test_");
     }
 }
