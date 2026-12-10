@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { apiFetch, problemMessage, sendJson } from '../api/client'
 import './MyUsePage.css'
 
@@ -23,10 +23,32 @@ function euros(amount) {
   return `€${Number(amount).toFixed(2)}`
 }
 
+/**
+ * The courier's active booking (a reservation or a use), or null when there is none; undefined when
+ * the session has expired (the app then shows the log-in page). Throws when it cannot be loaded.
+ */
+async function fetchActiveBooking() {
+  const response = await apiFetch(ACTIVE_BOOKING)
+  if (response.status === 401) {
+    return undefined
+  }
+  if (!response.ok) {
+    throw new Error(LOAD_FAILED)
+  }
+  const [active] = await response.json()
+  return active ?? null
+}
+
 function EndedUse({ ended }) {
   const charge = Number(ended.overtimeCharge.amount)
+  const result = useRef(null)
+  // The button that ended the use is gone: the focus goes to the result, so that keyboard and
+  // screen reader users keep their place.
+  useEffect(() => {
+    result.current?.focus()
+  }, [])
   return (
-    <div role="status" className="use-ended" data-testid="use-ended">
+    <div role="status" className="use-ended" data-testid="use-ended" tabIndex={-1} ref={result}>
       <p className="use-ended-title">{`Use of ${ended.scooterCode} ended at ${lisbonTime(ended.endedAt)}.`}</p>
       <p data-testid="overtime-charge">
         {charge > 0 ? `Overtime charged to the chain: ${euros(charge)}. You pay nothing.` : 'No overtime charged.'}
@@ -50,26 +72,18 @@ export default function MyUsePage({ title }) {
 
   useEffect(() => {
     let current = true
-    async function load() {
-      try {
-        const response = await apiFetch(ACTIVE_BOOKING)
-        if (response.status === 401) {
-          return
+    fetchActiveBooking().then(
+      (active) => {
+        if (current && active !== undefined) {
+          setBooking(active)
         }
-        if (!response.ok) {
-          throw new Error(LOAD_FAILED)
-        }
-        const [active] = await response.json()
-        if (current) {
-          setBooking(active ?? null)
-        }
-      } catch {
+      },
+      () => {
         if (current) {
           setLoadError(LOAD_FAILED)
         }
-      }
-    }
-    void load()
+      },
+    )
     return () => {
       current = false
     }
@@ -81,6 +95,19 @@ export default function MyUsePage({ title }) {
     try {
       const response = await sendJson(`/api/v1/bookings/${booking.id}`, 'PATCH', { status: 'ENDED' })
       if (response.status === 401) {
+        return
+      }
+      if (response.status === 404) {
+        // The use is no longer in progress, for example ended by an earlier request whose answer was
+        // lost: show what the platform has now.
+        try {
+          const active = await fetchActiveBooking()
+          if (active !== undefined) {
+            setBooking(active)
+          }
+        } catch {
+          setLoadError(LOAD_FAILED)
+        }
         return
       }
       if (!response.ok) {

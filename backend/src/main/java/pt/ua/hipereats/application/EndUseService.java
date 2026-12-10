@@ -108,21 +108,27 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
         Instant now = clock.instant();
         UserAccount courier = accounts.findByEmail(UserAccount.normalizeEmail(courierEmail))
                 .orElseThrow(() -> new NoActiveUseException(bookingId));
-        Booking listed = bookings.findById(bookingId).orElseThrow(() -> new NoActiveUseException(bookingId));
-        if (listed.courierId() != courier.id()) {
+        // Only the scooter code before the lock: the booking itself is loaded under the lock, so that
+        // of two requests that end the same use at once, the second sees it ended.
+        String scooterCode = bookings.findScooterCode(bookingId).orElseThrow(() -> new NoActiveUseException(bookingId));
+        Scooter scooter = scooters.findAndLock(scooterCode)
+                .orElseThrow(() -> new IllegalStateException("Scooter of use " + bookingId + " not found"));
+        Booking booking = bookings.findById(bookingId).orElseThrow(() -> new NoActiveUseException(bookingId));
+        if (booking.courierId() != courier.id()) {
             throw new BookingOfAnotherCourierException(bookingId);
         }
-        Scooter scooter = scooters.findAndLock(listed.scooterCode())
-                .orElseThrow(() -> new IllegalStateException("Scooter of use " + bookingId + " not found"));
-        // Read again with the scooter locked: a concurrent request may have ended the use meanwhile.
-        Booking use = bookings.findById(bookingId)
-                .filter(booking -> booking.status() == BookingStatus.IN_USE)
-                .orElseThrow(() -> new NoActiveUseException(bookingId));
+        if (booking.status() != BookingStatus.IN_USE) {
+            throw new NoActiveUseException(bookingId);
+        }
+        Booking use = booking;
 
+        // BR12: only a reading taken after the use started tells where the scooter was returned; the
+        // last reading before it is the one of the scooter parked before the ride.
         TelemetryReading reading = telemetry
                 .findLatest(scooter.code())
+                .filter(latest -> latest.timestamp().toInstant().isAfter(use.startedAt()))
                 .orElseThrow(() -> new BookingRefusedException(
-                        "BR12", "Scooter " + scooter.code() + " has not reported where it is yet"));
+                        "BR12", "Scooter " + scooter.code() + " has not reported where it is since the use started"));
         if (!reading.locked()) {
             throw new BookingRefusedException(
                     "BR12", "Scooter " + scooter.code() + " is not locked: lock it at the store first");

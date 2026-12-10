@@ -22,8 +22,15 @@ public record ParkingAreaRule(int radiusMeters) {
         return distance.compareTo(BigDecimal.valueOf(radiusMeters)) <= 0;
     }
 
-    /** The distance from the store to the scooter in whole metres, as a refusal tells it to the courier. */
+    /**
+     * The distance from the store to the scooter in whole metres, as a refusal tells it to the courier:
+     * rounded up, so that a scooter just outside the area is never told to be at its edge (50.3 m is
+     * told as 51 m). Rounded to the centimetre first, as in {@link #contains}.
+     */
     public long metresBetween(GeoPosition store, GeoPosition scooter) {
-        return Math.round(store.distanceMetersTo(scooter));
+        return BigDecimal.valueOf(store.distanceMetersTo(scooter))
+                .setScale(2, RoundingMode.HALF_UP)
+                .setScale(0, RoundingMode.CEILING)
+                .longValueExact();
     }
 }

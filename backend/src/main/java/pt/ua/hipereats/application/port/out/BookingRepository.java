@@ -12,6 +12,15 @@ public interface BookingRepository {
     Optional<Booking> findById(long id);
 
     /**
+     * The code of the scooter of a booking, read without loading the booking (HE-34): a use case reads
+     * it before it locks the scooter, then loads the booking under the lock, so that it sees the
+     * changes of a concurrent request.
+     */
+    default Optional<String> findScooterCode(long id) {
+        return findById(id).map(Booking::scooterCode);
+    }
+
+    /**
      * Stores a new booking (no id) or the changes of a stored one, and returns it with its id.
      *
      * @throws pt.ua.hipereats.domain.booking.BookingRefusedException (BR4) if the courier already has

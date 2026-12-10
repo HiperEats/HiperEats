@@ -12,7 +12,9 @@ ALTER TABLE bookings
     ADD COLUMN ended_at        TIMESTAMPTZ,
     ADD COLUMN overtime_charge NUMERIC(8, 2) CHECK (overtime_charge >= 0),
     DROP CONSTRAINT bookings_status_check,
-    ADD CONSTRAINT bookings_status_check CHECK (status IN ('RESERVED', 'IN_USE', 'ENDED')),
+    -- EXPIRED is the status of HE-33 (#64), which replaces this same constraint: both keep all four,
+    -- whichever migration runs last.
+    ADD CONSTRAINT bookings_status_check CHECK (status IN ('RESERVED', 'IN_USE', 'EXPIRED', 'ENDED')),
     ADD CONSTRAINT bookings_ended_has_end CHECK (
         status <> 'ENDED' OR (started_at IS NOT NULL AND ended_at IS NOT NULL AND overtime_charge IS NOT NULL));
 

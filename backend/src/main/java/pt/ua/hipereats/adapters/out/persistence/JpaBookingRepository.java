@@ -39,6 +39,11 @@ class JpaBookingRepository implements BookingRepository {
     }
 
     @Override
+    public Optional<String> findScooterCode(long id) {
+        return bookings.findScooterCodeById(id);
+    }
+
+    @Override
     public Booking save(Booking booking) {
         try {
             return bookings.saveAndFlush(BookingEntity.from(booking)).toDomain();
