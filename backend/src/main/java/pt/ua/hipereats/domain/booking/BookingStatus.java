@@ -8,6 +8,8 @@ public enum BookingStatus {
     IN_USE,
     /** The reservation was not used within its validity; the scooter is available again (HE-33, BR5). */
     EXPIRED,
+    /** The use ended with the scooter locked at its store (HE-34). */
+    ENDED,
     /** The courier cancelled the reservation within its validity; the scooter is available again (HE-38, BR5). */
     CANCELLED;
 

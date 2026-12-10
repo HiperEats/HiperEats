@@ -7,7 +7,10 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
+import pt.ua.hipereats.application.port.out.StoreLocation;
+import pt.ua.hipereats.application.port.out.StoreLocationRepository;
 import pt.ua.hipereats.application.port.out.StoreRepository;
+import pt.ua.hipereats.domain.fleet.GeoPosition;
 import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.fleet.ScooterCodeAlreadyUsedException;
 import pt.ua.hipereats.domain.fleet.ScooterState;
@@ -16,7 +19,7 @@ import pt.ua.hipereats.domain.fleet.StoreSummary;
 
 /** Stores and scooters in PostgreSQL, through JPA. */
 @Component
-class FleetPersistenceAdapter implements StoreRepository, ScooterRepository {
+class FleetPersistenceAdapter implements StoreRepository, ScooterRepository, StoreLocationRepository {
 
     /** Unique constraint on {@code scooters.code}, named in the migration. */
     static final String UNIQUE_CODE_CONSTRAINT = "scooters_code_unique";
@@ -50,6 +53,15 @@ class FleetPersistenceAdapter implements StoreRepository, ScooterRepository {
     public List<StoreSummary> listAll() {
         return stores.findAllByOrderByName().stream()
                 .map(store -> new StoreSummary(store.getId(), store.getName()))
+                .toList();
+    }
+
+    @Override
+    public List<StoreLocation> findLocated() {
+        return stores.findAll().stream()
+                .filter(store -> store.getLatitude() != null && store.getLongitude() != null)
+                .map(store -> new StoreLocation(
+                        store.getId(), store.getName(), new GeoPosition(store.getLatitude(), store.getLongitude())))
                 .toList();
     }
 

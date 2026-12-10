@@ -59,6 +59,16 @@ public record Scooter(String code, ScooterType type, ScooterState state, long st
         return changeState(ScooterState.IN_USE, EnumSet.of(ScooterState.RESERVED));
     }
 
+    /** The use ends with the scooter locked at its store: it is available again (HE-34, BR12). */
+    public Scooter endUse() {
+        return changeState(ScooterState.AVAILABLE, EnumSet.of(ScooterState.IN_USE));
+    }
+
+    /** The use ends with low battery or after a fault: the scooter goes to maintenance (HE-34, BR8). */
+    public Scooter endUseInMaintenance() {
+        return changeState(ScooterState.MAINTENANCE, EnumSet.of(ScooterState.IN_USE));
+    }
+
     /** A reservation expires, or is cancelled: the reserved scooter is available again (HE-33, BR5). */
     public Scooter release() {
         return changeState(ScooterState.AVAILABLE, EnumSet.of(ScooterState.RESERVED));

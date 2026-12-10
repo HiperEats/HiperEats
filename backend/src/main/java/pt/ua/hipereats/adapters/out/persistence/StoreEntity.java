@@ -19,6 +19,11 @@ class StoreEntity {
     @Column(name = "fleet_capacity", nullable = false)
     private int fleetCapacity;
 
+    /** Centre of the parking area (BR12, HE-34); null, with the longitude, for a store not placed yet. */
+    private Double latitude;
+
+    private Double longitude;
+
     protected StoreEntity() {
         // for JPA
     }
@@ -33,5 +38,13 @@ class StoreEntity {
 
     int getFleetCapacity() {
         return fleetCapacity;
+    }
+
+    Double getLatitude() {
+        return latitude;
+    }
+
+    Double getLongitude() {
+        return longitude;
     }
 }
