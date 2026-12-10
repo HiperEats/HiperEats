@@ -42,6 +42,12 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
+		<!-- Metrics in the format of Prometheus at /actuator/prometheus (HE-478). -->
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
+			<scope>runtime</scope>
+		</dependency>
 		<!-- OpenAPI description at /v3/api-docs and Swagger UI at /swagger-ui.html (HE-381).
 		     The 3.x line is the one built for Spring Boot 4. -->
 		<dependency>
