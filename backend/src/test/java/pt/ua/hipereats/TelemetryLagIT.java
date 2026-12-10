@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import pt.ua.hipereats.application.port.in.RecordTelemetryUseCase;
 import pt.ua.hipereats.domain.telemetry.TelemetryReading;
@@ -28,8 +29,8 @@ class TelemetryLagIT {
     private static final String SUM = "hipereats_telemetry_lag_seconds_sum";
     private static final String WITHIN_SLO = "hipereats_telemetry_lag_seconds_bucket{le=\"5.0\"}";
 
-    @Autowired
-    private RestTestClient client;
+    @LocalManagementPort
+    private int managementPort;
 
     @Autowired
     private RecordTelemetryUseCase recordTelemetry;
@@ -103,7 +104,10 @@ class TelemetryLagIT {
 
     /** The current value of a metric, or 0 while nothing was measured. */
     private double metric(String name) {
-        String body = client.get()
+        String body = RestTestClient.bindToServer()
+                .baseUrl("http://localhost:" + managementPort)
+                .build()
+                .get()
                 .uri("/actuator/prometheus")
                 .exchange()
                 .expectStatus()

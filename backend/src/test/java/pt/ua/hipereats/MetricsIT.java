@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /** What Prometheus reads from the backend (HE-478): the metrics behind the dashboard and the alerts on the SLOs. */
@@ -17,9 +18,18 @@ class MetricsIT {
     @Autowired
     private RestTestClient client;
 
+    /** Docker Compose does not publish this port, so only its other containers reach it. */
+    @LocalManagementPort
+    private int managementPort;
+
     @Test
     void whenPrometheusReadsTheMetricsWithoutAToken_thenItGetsThem() {
-        client.get().uri(PROMETHEUS).exchange().expectStatus().isOk();
+        onTheManagementPort().get().uri(PROMETHEUS).exchange().expectStatus().isOk();
+    }
+
+    @Test
+    void whenTheMetricsAreRequestedOnThePortOfTheApi_thenTheyAreNotThere() {
+        client.get().uri(PROMETHEUS).exchange().expectStatus().isNotFound();
     }
 
     /** The limits of SLO1 and SLO7 (500 ms), and of SLO4 and SLO6 (1 s), without interpolation between buckets. */
@@ -50,10 +60,18 @@ class MetricsIT {
     @ValueSource(strings = {"/actuator", "/actuator/metrics", "/actuator/env"})
     void whenAnotherActuatorEndpointIsRequestedWithoutAToken_thenItIsRefused(String uri) {
         client.get().uri(uri).exchange().expectStatus().isUnauthorized();
+        onTheManagementPort().get().uri(uri).exchange().expectStatus().isUnauthorized();
+    }
+
+    private RestTestClient onTheManagementPort() {
+        return RestTestClient.bindToServer()
+                .baseUrl("http://localhost:" + managementPort)
+                .build();
     }
 
     private String metrics() {
-        String body = client.get()
+        String body = onTheManagementPort()
+                .get()
                 .uri(PROMETHEUS)
                 .exchange()
                 .expectBody(String.class)
