@@ -115,6 +115,15 @@ public record Booking(
                 startedAt);
     }
 
+    /**
+     * The courier cancels the reservation: it no longer holds the scooter (HE-38, BR5).
+     *
+     * <p>Red step of HE-38: this stub changes nothing yet; the implementation comes in the next commit.
+     */
+    public Booking cancel() {
+        return this;
+    }
+
     /** Whether the booking still holds its scooter (BR4). */
     public boolean isActive() {
         return status.isActive();

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.math.BigDecimal;
 import java.time.Instant;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 @Requirement("HE-32")
@@ -60,5 +61,25 @@ class BookingTest {
         Booking use = Booking.startUse(3L, "AV-01", "Rua Direita 10", BigDecimal.ONE, 9L, NOW);
 
         assertThatThrownBy(() -> use.startUse(9L, NOW)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Requirement("HE-38")
+    @Test
+    @DisplayName("BR5: a cancelled reservation is cancelled and no longer holds its scooter")
+    void whenAReservationIsCancelled_thenItIsCancelledAndNoLongerActive() {
+        Booking reservation = Booking.reservation(3L, "AV-01", "Rua Direita 10", BigDecimal.ONE, 9L, NOW);
+
+        Booking cancelled = reservation.cancel();
+
+        assertThat(cancelled.status()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(cancelled.isActive()).isFalse();
+    }
+
+    @Requirement("HE-38")
+    @Test
+    void whenAUseIsInProgress_thenItCannotBeCancelled() {
+        Booking use = Booking.startUse(3L, "AV-01", "Rua Direita 10", BigDecimal.ONE, 9L, NOW);
+
+        assertThatThrownBy(use::cancel).isInstanceOf(IllegalStateException.class);
     }
 }
