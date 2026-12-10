@@ -12,8 +12,23 @@ public interface BookingRepository {
 
     Optional<Booking> findById(long id);
 
+    /**
+     * The booking as it is stored now, not as it was read earlier in this transaction (HE-33). Used under
+     * the scooter's lock, to see the changes of a concurrent request. Called inside a transaction.
+     */
+    Optional<Booking> findByIdAgain(long id);
+
     /** The bookings that are reservations (not yet a use nor expired). */
     List<Booking> findReservations();
+
+    /**
+     * The code of the scooter of a booking, read without loading the booking (HE-34): a use case reads
+     * it before it locks the scooter, then loads the booking under the lock, so that it sees the
+     * changes of a concurrent request.
+     */
+    default Optional<String> findScooterCode(long id) {
+        return findById(id).map(Booking::scooterCode);
+    }
 
     /**
      * Stores a new booking (no id) or the changes of a stored one, and returns it with its id.

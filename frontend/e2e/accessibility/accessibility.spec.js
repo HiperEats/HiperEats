@@ -1,6 +1,17 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { ACCOUNTS, AVAILABLE_SCOOTERS, FLEET_STATE, logInAs, reply, scooter, shiftToday, STORES, stubApi } from './api'
+import {
+  ACCOUNTS,
+  AVAILABLE_SCOOTERS,
+  FLEET_STATE,
+  logInAs,
+  reply,
+  scooter,
+  shiftToday,
+  STORES,
+  stubApi,
+  USE_IN_PROGRESS,
+} from './api'
 
 // Automated accessibility checks of the web UI (HE-479, guideline T8). axe checks the pages of every
 // role (and the home page with the menu of each role) in a real browser (Chromium) against WCAG 2.1 A
@@ -111,6 +122,25 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await page.goto('/my-shift')
     await expect(page.getByRole('list', { name: 'Shifts today' })).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'on shift')
+  })
+
+  test('whenTheCourierOpensMyUse_thenTheUseAndTheRefusalHaveNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, {
+      '/api/v1/bookings?active=true': [USE_IN_PROGRESS],
+      '/api/v1/bookings/7': reply(422, {
+        title: 'Booking refused',
+        status: 422,
+        rule: 'BR12',
+        detail: 'Scooter AV-01 is 51 m from its store, outside the parking area of 50 m',
+      }),
+    })
+    await logInAs(page, 'COURIER')
+    await page.goto('/my-use')
+    await expect(page.getByRole('button', { name: 'End use' })).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'use in progress')
+    await page.getByRole('button', { name: 'End use' }).click()
+    await expect(page.getByRole('alert')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'end refused')
   })
 
   test('whenTheFleetStateCannotBeLoaded_thenTheErrorHasNoSeriousViolations', async ({ page }, testInfo) => {
