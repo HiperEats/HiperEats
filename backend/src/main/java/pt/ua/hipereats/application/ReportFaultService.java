@@ -10,6 +10,7 @@ import pt.ua.hipereats.application.port.in.ReportFaultUseCase;
 import pt.ua.hipereats.application.port.out.BookingRepository;
 import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
+import pt.ua.hipereats.application.port.out.UnresolvedFaultQuery;
 import pt.ua.hipereats.application.port.out.UseInProgressRepository;
 import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
@@ -34,6 +35,7 @@ public class ReportFaultService implements ReportFaultUseCase {
     private final UseInProgressRepository uses;
     private final BookingRepository bookings;
     private final MaintenanceTicketRepository tickets;
+    private final UnresolvedFaultQuery unresolvedFaults;
     private final SlaRule sla;
     private final Clock clock;
 
@@ -42,12 +44,14 @@ public class ReportFaultService implements ReportFaultUseCase {
             UseInProgressRepository uses,
             BookingRepository bookings,
             MaintenanceTicketRepository tickets,
+            UnresolvedFaultQuery unresolvedFaults,
             SlaRule sla,
             Clock clock) {
         this.scooters = scooters;
         this.uses = uses;
         this.bookings = bookings;
         this.tickets = tickets;
+        this.unresolvedFaults = unresolvedFaults;
         this.sla = sla;
         this.clock = clock;
     }
@@ -75,8 +79,16 @@ public class ReportFaultService implements ReportFaultUseCase {
         }
     }
 
+    /**
+     * The operator can put a scooter back in service without a repair (deactivate, then activate). It then
+     * goes back to maintenance with the ticket it has: one fault has one ticket, and one deadline (BR9).
+     */
     private void sendToMaintenance(Scooter scooter, String faultCode) {
         scooters.update(scooter.sendToMaintenance(), scooter.state());
+        if (unresolvedFaults.hasUnresolvedTicket(scooter.code(), faultCode)) {
+            log.info("Scooter {} still reports {}: back to maintenance, with its ticket", scooter.code(), faultCode);
+            return;
+        }
         Instant now = clock.instant();
         tickets.save(MaintenanceTicket.fault(scooter.code(), faultCode, now, sla.deadlineFor(now), null));
         log.info("Scooter {} reported {}: sent to maintenance", scooter.code(), faultCode);

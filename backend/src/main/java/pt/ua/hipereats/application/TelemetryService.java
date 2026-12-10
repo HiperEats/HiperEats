@@ -60,9 +60,9 @@ public class TelemetryService implements RecordTelemetryUseCase, ScooterTelemetr
     }
 
     /**
-     * Outside the lock of {@link #keepIfLatest}: it may wait for the scooter in the database, and the
-     * telemetry of the other scooters must not wait with it. A failure does not undo the reading; the
-     * scooter repeats its fault in the next one, which tries again.
+     * Outside the lock of {@link #keepIfLatest}, and handled in the background by {@link
+     * BackgroundFaultReporter}, so that the telemetry of the other scooters does not wait for the
+     * database. A failure does not undo the reading.
      */
     private void reportFault(TelemetryReading reading) {
         try {
