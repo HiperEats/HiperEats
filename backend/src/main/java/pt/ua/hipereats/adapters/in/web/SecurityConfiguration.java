@@ -45,7 +45,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <ul>
  *   <li>Open to everyone: logging in ({@code POST /api/v1/sessions}), {@code /api/status},
  *       {@code /actuator/health}, the metrics that Prometheus reads ({@code /actuator/prometheus},
- *       HE-478: numbers per endpoint, no personal data) and the API documentation
+ *       HE-478: only on the management port, which Docker Compose does not publish) and the API documentation
  *       ({@code /v3/api-docs} and Swagger UI, HE-381).</li>
  *   <li>Everything else needs a valid access token of the Keycloak realm (HE-195):
  *       {@code Authorization: Bearer <token>}. Without one, or with a forged or expired one, one of
@@ -81,7 +81,7 @@ public class SecurityConfiguration {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests.requestMatchers(HttpMethod.POST, "/api/v1/sessions")
                         .permitAll()
-                        .requestMatchers("/api/status", "/actuator/health", "/actuator/health/**", "/error")
+                        .requestMatchers("/api/status", "/actuator/health", "/actuator/health/**", "/healthz", "/error")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/prometheus")
                         .permitAll()

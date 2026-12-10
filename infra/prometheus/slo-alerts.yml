@@ -10,7 +10,16 @@ groups:
         labels:
           slo: SLO1
         annotations:
-          summary: p95 of reserving or starting a use above 500 ms
+          summary: p95 of starting a use above 500 ms
+
+      - alert: ReserveSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le) (
+            rate(http_server_requests_seconds_bucket{method="POST", uri="/api/v1/bookings/reservations"}[5m]))) > 0.5
+        labels:
+          slo: SLO1
+        annotations:
+          summary: p95 of reserving a scooter above 500 ms
 
       - alert: EndUseSlow
         expr: |
@@ -62,9 +71,9 @@ groups:
     rules:
       - alert: FlowServerErrors
         expr: |
-          sum by (method, uri) (rate(http_server_requests_seconds_count{uri=~"/api/v1/(bookings|bookings/[{]id[}]|sessions|scooters|couriers/me/shift)", status=~"5.."}[5m]))
-            / sum by (method, uri) (rate(http_server_requests_seconds_count{uri=~"/api/v1/(bookings|bookings/[{]id[}]|sessions|scooters|couriers/me/shift)"}[5m])) > 0.01
-          and sum by (method, uri) (increase(http_server_requests_seconds_count{uri=~"/api/v1/(bookings|bookings/[{]id[}]|sessions|scooters|couriers/me/shift)", status=~"5.."}[5m])) >= 2
+          sum by (method, uri) (rate(http_server_requests_seconds_count{uri=~"/api/v1/(bookings|bookings/reservations|bookings/[{]id[}]|sessions|scooters|couriers/me/shift)", status=~"5.."}[5m]))
+            / sum by (method, uri) (rate(http_server_requests_seconds_count{uri=~"/api/v1/(bookings|bookings/reservations|bookings/[{]id[}]|sessions|scooters|couriers/me/shift)"}[5m])) > 0.01
+          and sum by (method, uri) (increase(http_server_requests_seconds_count{uri=~"/api/v1/(bookings|bookings/reservations|bookings/[{]id[}]|sessions|scooters|couriers/me/shift)", status=~"5.."}[5m])) >= 2
         labels:
           slo: SLO5-SLO7
         annotations:
@@ -72,11 +81,12 @@ groups:
 
       # Also needed: when the database or Keycloak is down while the token is checked, the 503 is
       # recorded with uri="UNKNOWN" and not with the path of the flow.
+      # The requests for the metrics and for the health (/healthz) are not part of the API.
       - alert: ApiServerErrors
         expr: |
-          sum(rate(http_server_requests_seconds_count{uri!~"/actuator.*", status=~"5.."}[5m]))
-            / sum(rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[5m])) > 0.01
-          and sum(increase(http_server_requests_seconds_count{uri!~"/actuator.*", status=~"5.."}[5m])) >= 2
+          sum(rate(http_server_requests_seconds_count{uri!~"/actuator.*|/healthz", status=~"5.."}[5m]))
+            / sum(rate(http_server_requests_seconds_count{uri!~"/actuator.*|/healthz"}[5m])) > 0.01
+          and sum(increase(http_server_requests_seconds_count{uri!~"/actuator.*|/healthz", status=~"5.."}[5m])) >= 2
         labels:
           slo: SLO5
         annotations:

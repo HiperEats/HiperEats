@@ -108,7 +108,8 @@ stopped), which also erases the users' passwords.
 
 [`docker-compose.prod.yml`](../docker-compose.prod.yml) adds two containers:
 
-- **Prometheus** reads the metrics of the backend (`/actuator/prometheus`) every 15 seconds, keeps
+- **Prometheus** reads the metrics of the backend (`/actuator/prometheus`, on port 8090, which is not
+  published: only the containers reach it) every 15 seconds, keeps
   them for 15 days (at most 2 GB, volume `prometheus-data`) and checks the alerts on the SLOs
   ([`slo-alerts.yml`](../infra/prometheus/slo-alerts.yml)). It has no log-in, so only the VM can reach it.
 - **Grafana** shows the dashboard *HiperEats - SLOs*: p95 latency and error rate of the critical
@@ -121,7 +122,8 @@ source of Grafana, read only when it starts (`docker compose restart grafana`).
 
 | Alert | SLO | Fires when |
 |---|---|---|
-| `StartUseSlow` | SLO1 | p95 of reserving or starting a use > 500 ms |
+| `ReserveSlow` | SLO1 | p95 of reserving a scooter > 500 ms |
+| `StartUseSlow` | SLO1 | p95 of starting a use > 500 ms |
 | `EndUseSlow` | SLO1 | p95 of ending a use > 500 ms |
 | `TelemetryLagHigh` | SLO2 | p95 of the telemetry lag > 5 s |
 | `OperatorDashboardSlow` | SLO4 | p95 of the operator dashboard > 1 s |

@@ -12,4 +12,4 @@ scrape_configs:
   - job_name: hipereats-backend
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ["backend:8080"]
+      - targets: ["backend:8090"]
