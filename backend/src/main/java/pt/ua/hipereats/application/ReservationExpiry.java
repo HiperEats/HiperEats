@@ -12,7 +12,7 @@ import pt.ua.hipereats.domain.fleet.ScooterState;
 /**
  * Expires a reservation that is past its validity (HE-33, BR5). Used by the expiry job, and by a courier's
  * new reservation, which finds its own expired one. It runs in the transaction of its caller: the scooter is
- * locked and the booking read again, so a reservation that was used meanwhile is left alone.
+ * locked and the booking read again, so a reservation that was used or expired meanwhile is left alone.
  */
 final class ReservationExpiry {
 
@@ -36,7 +36,7 @@ final class ReservationExpiry {
     boolean expireIfInvalid(Booking listed, Instant now) {
         Scooter scooter = scooters.findAndLock(listed.scooterCode())
                 .orElseThrow(() -> new IllegalStateException("Reserved scooter not found: " + listed.scooterCode()));
-        Booking current = bookings.findById(listed.id())
+        Booking current = bookings.findByIdAgain(listed.id())
                 .orElseThrow(() -> new IllegalStateException("Reservation not found: " + listed.id()));
         if (current.status() != BookingStatus.RESERVED || reservationRule.isValidAt(current.reservedAt(), now)) {
             return false;
