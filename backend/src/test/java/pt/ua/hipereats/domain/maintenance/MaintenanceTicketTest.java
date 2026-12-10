@@ -5,8 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class MaintenanceTicketTest {
 
@@ -37,8 +41,8 @@ class MaintenanceTicketTest {
     @Test
     @Requirement("HE-34")
     void whenAFaultTicketHasNoFaultCode_thenItIsRefused() {
-        assertThatThrownBy(() ->
-                        new MaintenanceTicket(null, "AV-01", TicketReason.FAULT, null, TicketStatus.OPEN, NOW, DUE, 7L))
+        assertThatThrownBy(() -> new MaintenanceTicket(
+                        null, "AV-01", TicketReason.FAULT, null, null, TicketStatus.OPEN, NOW, DUE, 7L))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -64,8 +68,8 @@ class MaintenanceTicketTest {
     @Requirement("HE-200")
     @DisplayName("BR9: a ticket keeps its deadline when it gets its id")
     void whenATicketGetsItsId_thenItKeepsItsDeadline() {
-        MaintenanceTicket ticket =
-                new MaintenanceTicket(null, "AV-01", TicketReason.LOW_BATTERY, null, TicketStatus.OPEN, NOW, DUE, 7L);
+        MaintenanceTicket ticket = new MaintenanceTicket(
+                null, "AV-01", TicketReason.LOW_BATTERY, null, null, TicketStatus.OPEN, NOW, DUE, 7L);
 
         assertThat(ticket.withId(3L).dueAt()).isEqualTo(DUE);
     }
@@ -75,8 +79,69 @@ class MaintenanceTicketTest {
     @DisplayName("BR9: a ticket without a deadline is refused")
     void whenATicketHasNoDeadline_thenItIsRefused() {
         assertThatThrownBy(() -> new MaintenanceTicket(
-                        null, "AV-01", TicketReason.LOW_BATTERY, null, TicketStatus.OPEN, NOW, null, 7L))
+                        null, "AV-01", TicketReason.LOW_BATTERY, null, null, TicketStatus.OPEN, NOW, null, 7L))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("dueAt");
+    }
+
+    @Test
+    @Requirement("HE-200")
+    @DisplayName("BR8: an operator's report opens a ticket with what the operator wrote, and no fault code or booking")
+    void whenAnOperatorReportsAProblem_thenAnOpenTicketKeepsWhatTheOperatorWrote() {
+        MaintenanceTicket ticket = MaintenanceTicket.reportedByOperator("AV-01", "Brake lever is loose", NOW, DUE);
+
+        assertThat(ticket)
+                .isEqualTo(new MaintenanceTicket(
+                        null,
+                        "AV-01",
+                        TicketReason.OPERATOR_REPORT,
+                        null,
+                        "Brake lever is loose",
+                        TicketStatus.OPEN,
+                        NOW,
+                        DUE,
+                        null));
+    }
+
+    @Test
+    @Requirement("HE-200")
+    void whenATicketGetsItsId_thenItKeepsItsDescription() {
+        MaintenanceTicket ticket = ticket(TicketReason.OPERATOR_REPORT, null, "Brake lever is loose");
+
+        assertThat(ticket.withId(3L).description()).isEqualTo("Brake lever is loose");
+    }
+
+    @Test
+    @Requirement("HE-200")
+    void whenTheDescriptionHasTheMaximumLength_thenItIsAccepted() {
+        String longest = "x".repeat(500);
+
+        MaintenanceTicket ticket = MaintenanceTicket.reportedByOperator("AV-01", longest, NOW, DUE);
+
+        assertThat(ticket.description()).isEqualTo(longest);
+    }
+
+    private static Stream<String> invalidDescriptions() {
+        return Stream.of(null, "", "   ", "x".repeat(501));
+    }
+
+    @ParameterizedTest
+    @Requirement("HE-200")
+    @MethodSource("invalidDescriptions")
+    void whenAnOperatorReportHasNoValidDescription_thenItIsRefused(String description) {
+        assertThatThrownBy(() -> ticket(TicketReason.OPERATOR_REPORT, null, description))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @ParameterizedTest
+    @Requirement("HE-200")
+    @CsvSource({"LOW_BATTERY,", "FAULT, BRAKE"})
+    void whenATicketOfAnotherReasonHasADescription_thenItIsRefused(TicketReason reason, String faultCode) {
+        assertThatThrownBy(() -> ticket(reason, faultCode, "Brake lever is loose"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static MaintenanceTicket ticket(TicketReason reason, String faultCode, String description) {
+        return new MaintenanceTicket(null, "AV-01", reason, faultCode, description, TicketStatus.OPEN, NOW, DUE, null);
     }
 }

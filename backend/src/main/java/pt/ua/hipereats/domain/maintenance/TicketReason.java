@@ -5,5 +5,7 @@ public enum TicketReason {
     /** The scooter ended a use at or below the low-battery alert level. */
     LOW_BATTERY,
     /** The scooter reported a fault. */
-    FAULT
+    FAULT,
+    /** An operator, or a technician, noticed a problem. */
+    OPERATOR_REPORT
 }

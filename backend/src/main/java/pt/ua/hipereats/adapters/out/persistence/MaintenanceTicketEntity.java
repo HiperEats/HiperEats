@@ -63,6 +63,7 @@ class MaintenanceTicketEntity {
     }
 
     MaintenanceTicket toDomain() {
-        return new MaintenanceTicket(id, scooterCode, reason, faultCode, status, openedAt, dueAt, bookingId);
+        // HE-200: stub
+        return new MaintenanceTicket(id, scooterCode, reason, faultCode, null, status, openedAt, dueAt, bookingId);
     }
 }

@@ -69,6 +69,14 @@ public record Scooter(String code, ScooterType type, ScooterState state, long st
         return changeState(ScooterState.MAINTENANCE, EnumSet.of(ScooterState.IN_USE));
     }
 
+    /**
+     * The operator or a technician noticed a problem: only an available scooter goes to maintenance, so
+     * that it is not booked (HE-200, BR8).
+     */
+    public Scooter sendToMaintenance() {
+        return this; // HE-200: stub
+    }
+
     /** A reservation expires, or is cancelled: the reserved scooter is available again (HE-33, BR5). */
     public Scooter release() {
         return changeState(ScooterState.AVAILABLE, EnumSet.of(ScooterState.RESERVED));
