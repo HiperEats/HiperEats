@@ -6,8 +6,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.net.URI;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,10 +18,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import pt.ua.hipereats.application.port.in.AssignTicketUseCase;
+import pt.ua.hipereats.application.port.in.OpenTicketsQuery;
 import pt.ua.hipereats.application.port.in.SendToMaintenanceUseCase;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 
-/** The maintenance tickets of the scooters (HE-200, HE-202). */
+/** The maintenance tickets of the scooters (HE-62, HE-200, HE-202). */
 @RestController
 @RequestMapping("/api/v1/maintenance-tickets")
 @Tag(name = "Maintenance tickets", description = "The maintenance tickets of the scooters")
@@ -27,10 +30,31 @@ public class MaintenanceTicketController {
 
     private final SendToMaintenanceUseCase sendToMaintenance;
     private final AssignTicketUseCase assignTicket;
+    private final OpenTicketsQuery openTickets;
 
-    public MaintenanceTicketController(SendToMaintenanceUseCase sendToMaintenance, AssignTicketUseCase assignTicket) {
+    public MaintenanceTicketController(
+            SendToMaintenanceUseCase sendToMaintenance,
+            AssignTicketUseCase assignTicket,
+            OpenTicketsQuery openTickets) {
         this.sendToMaintenance = sendToMaintenance;
         this.assignTicket = assignTicket;
+        this.openTickets = openTickets;
+    }
+
+    /** The tickets still to be resolved, for the operator dashboard (HE-62). */
+    @GetMapping
+    @PreAuthorize("hasAnyRole('OPERATOR', 'TECHNICIAN')")
+    @Operation(
+            summary = "List the open tickets by SLA deadline (operator, technician)",
+            description = "HE-62: the tickets of every store that are not resolved, assigned or not, with the earliest"
+                    + " SLA deadline first (BR9), so that the scooters closest to breaching the SLA are fixed"
+                    + " first. slaStatus is AT_RISK from the configured warning time before the deadline (30"
+                    + " minutes by default) and BREACHED once the deadline has passed (BR16). Each ticket"
+                    + " has its scooter, its store, the reason and the technician it is assigned to, if any.")
+    @ApiResponse(responseCode = "200", description = "The open tickets, or an empty list when there are none")
+    @ApiResponse(responseCode = "403", description = "Not an operator or a technician")
+    public List<OpenTicketResponse> list() {
+        return openTickets.openTickets().stream().map(OpenTicketResponse::from).toList();
     }
 
     /** An operator, or a technician, sends an available scooter to maintenance, which opens its ticket. */
