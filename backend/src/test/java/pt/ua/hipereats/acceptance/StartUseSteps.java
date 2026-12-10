@@ -308,5 +308,20 @@ public class StartUseSteps {
         assertThat(bothStatuses).containsExactlyInAnyOrder(HttpStatus.CREATED, HttpStatus.CONFLICT);
     }
 
+    /** Loads the logged-in courier's shift, for the reservation steps (HE-33). */
+    void loadCourierShift() {
+        courierShift();
+    }
+
+    /** The statuses of the two couriers who raced for the same scooter (also used by HE-33). */
+    List<HttpStatus> raceStatuses() {
+        return bothStatuses;
+    }
+
+    /** The token of the other courier of the store, once created (also used by HE-33). */
+    String otherCourierToken() {
+        return otherCourierToken;
+    }
+
     private record Refusal(HttpStatus status, String rule) {}
 }

@@ -272,11 +272,6 @@ public class EndUseSteps {
                 .isEqualTo(scenarioRule);
     }
 
-    @Then("scooter {string} is available")
-    public void scooterIsAvailable(String code) {
-        assertThat(data.stateOf(fleet.code(code))).isEqualTo(ScooterState.AVAILABLE);
-    }
-
     @Then("scooter {string} is still in use")
     public void scooterIsStillInUse(String code) {
         assertThat(data.stateOf(fleet.code(code))).isEqualTo(ScooterState.IN_USE);

@@ -1,5 +1,6 @@
 package pt.ua.hipereats.application.port.out;
 
+import java.util.List;
 import java.util.Optional;
 import pt.ua.hipereats.domain.booking.Booking;
 
@@ -10,6 +11,9 @@ public interface BookingRepository {
     Optional<Booking> findActiveByCourier(long courierId);
 
     Optional<Booking> findById(long id);
+
+    /** The bookings that are reservations (not yet a use nor expired). */
+    List<Booking> findReservations();
 
     /**
      * The code of the scooter of a booking, read without loading the booking (HE-34): a use case reads

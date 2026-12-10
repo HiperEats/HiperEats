@@ -34,6 +34,13 @@ class JpaBookingRepository implements BookingRepository {
     }
 
     @Override
+    public List<Booking> findReservations() {
+        return bookings.findByStatus(BookingStatus.RESERVED).stream()
+                .map(BookingEntity::toDomain)
+                .toList();
+    }
+
+    @Override
     public Optional<Booking> findById(long id) {
         return bookings.findById(id).map(BookingEntity::toDomain);
     }

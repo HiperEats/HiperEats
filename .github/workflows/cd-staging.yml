@@ -1,0 +1,107 @@
+name: CD staging
+
+# Staging (HE-493): every change that reaches dev, once CI has passed on it, is deployed to the
+# staging environment on the deployment VM (deti-tqs-19.ua.pt, port 3001), next to production.
+# Same runner and rules as the production deployment (cd.yml); the stack is described in
+# docker-compose.staging.yml and docs/deployment.md.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [dev]
+  # Redeploy by hand, for example after changing the staging .env on the VM. Only dev is deployed.
+  workflow_dispatch:
+
+# One staging deployment at a time; a newer one waits for the one in progress instead of cancelling it.
+concurrency:
+  group: cd-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to staging
+    # workflow_run: only a CI run of a push to dev that passed (not a pull request). workflow_dispatch:
+    # only from dev.
+    if: >-
+      (github.event_name == 'workflow_run'
+        && github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.event == 'push'
+        && github.event.workflow_run.head_repository.full_name == github.repository)
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev')
+    runs-on: [self-hosted, hipereats-vm]
+    timeout-minutes: 30
+    # Its own folder: this checkout cleans only "staging", never the production checkout beside it.
+    defaults:
+      run:
+        working-directory: staging
+    environment:
+      name: staging
+      url: http://deti-tqs-19.ua.pt:3001
+    env:
+      # The passwords and secrets of staging live only on the VM, outside the checkout.
+      ENV_FILE: ${{ vars.STAGING_ENV_FILE || '/srv/hipereats/staging.env' }}
+      # A project of its own: its containers, network aliases and volumes (the database) are separate
+      # from production's project "hipereats".
+      COMPOSE_PROJECT_NAME: hipereats-staging
+      COMPOSE_FILE: docker-compose.yml:docker-compose.staging.yml
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The commit CI tested, not whatever dev points to now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          path: staging
+
+      - name: Check the staging settings and the shared Keycloak
+        run: |
+          if [ ! -r "$ENV_FILE" ]; then
+            echo "::error::$ENV_FILE does not exist on the VM. Create it (docs/deployment.md)."
+            exit 1
+          fi
+          # Staging uses the Keycloak of production, on this network. The production deployment
+          # (cd.yml) creates it, so it must have run at least once with the current docker-compose.prod.yml.
+          if ! docker network inspect hipereats-shared >/dev/null 2>&1; then
+            echo "::error::The network hipereats-shared does not exist. Deploy production first (cd.yml on main)."
+            exit 1
+          fi
+
+      # Only the services that staging runs: Keycloak is production's (docker-compose.staging.yml).
+      # Builds the images of the commit and replaces only the containers whose image or settings
+      # changed. --wait fails when a service with a health check is not healthy within the timeout.
+      - name: Build and start the staging stack
+        run: >-
+          docker compose --env-file "$ENV_FILE"
+          up --detach --build --wait --wait-timeout 300
+          db mosquitto simulator backend frontend
+
+      - name: Smoke test
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            http://localhost:8082/actuator/health | tee /dev/stderr | grep -q '"status":"UP"'
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            --output /dev/null http://localhost:3001/
+          echo "Deployed staging $(git rev-parse --short HEAD): http://deti-tqs-19.ua.pt:3001"
+
+      # The health check says the backend is up, not that it can log in. This asks the staging realm for
+      # a token with the client secret of the staging environment file; the secret is masked in the log.
+      - name: Check the staging login
+        run: |
+          secret=$(grep -m1 '^KEYCLOAK_CLIENT_SECRET=' "$ENV_FILE" | cut -d= -f2-)
+          echo "::add-mask::$secret"
+          token=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            --user "hipereats-backend:$secret" --data grant_type=client_credentials \
+            http://localhost:8081/realms/hipereats-staging/protocol/openid-connect/token)
+          grep -q '"access_token"' <<< "$token"
+
+      - name: Show the containers and the latest logs
+        if: always()
+        run: |
+          docker compose --env-file "$ENV_FILE" ps
+          docker compose --env-file "$ENV_FILE" logs --tail 50 backend
+
+      # Each deployment builds new images; drop the unused ones so the VM disk does not fill up.
+      - name: Remove unused images
+        if: always()
+        run: docker image prune --force

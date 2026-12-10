@@ -132,6 +132,13 @@ class EndUseServiceTest {
             }
 
             @Override
+            public List<Booking> findReservations() {
+                return bookings.values().stream()
+                        .filter(b -> b.status() == BookingStatus.RESERVED)
+                        .toList();
+            }
+
+            @Override
             public Booking save(Booking booking) {
                 bookings.put(booking.id(), booking);
                 return booking;

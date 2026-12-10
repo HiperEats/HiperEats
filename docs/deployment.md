@@ -33,8 +33,59 @@ Every change that reaches `main` is deployed once CI has passed on it:
 To redeploy without a new commit (for example after changing the `.env`), run the CD workflow by
 hand from `main` (Actions → CD → Run workflow).
 
-Only the CD workflow uses the VM's runner; every other job runs on `ubuntu-latest`. Pull requests
-never run on the VM.
+Only the two CD workflows use the VM's runner: `cd.yml` (production) and `cd-staging.yml` (staging).
+Every other job runs on `ubuntu-latest`. Pull requests never run on the VM. Each CD workflow checks out
+into its own folder of the runner's workspace (`production` or `staging`), so one never deletes the
+other's files.
+
+## Staging (HE-493)
+
+Staging runs on the same VM as production, with its own database, broker, backend, simulator and
+web UI. It does not run its own Keycloak: it uses production's, with a separate realm
+(`hipereats-staging`, file [`infra/keycloak/hipereats-staging-realm.json`](../infra/keycloak/hipereats-staging-realm.json)), so the staging
+users and their passwords are separate from the production ones. The realm file is a copy of
+[`infra/keycloak/hipereats-realm.json`](../infra/keycloak/hipereats-realm.json) with its own name and
+secret: when the production realm changes, change the copy too.
+
+Only production's Keycloak imports the staging realm: `docker-compose.prod.yml` mounts it, and the
+base `docker-compose.yml` (used locally by everyone) mounts the production realm alone.
+
+To reset the staging users alone, without touching production's: delete the realm `hipereats-staging`
+in the Keycloak admin console (on the VM it is `localhost:8081`), restart the production Keycloak
+(`docker compose -p hipereats restart keycloak`), then restart the staging backend
+(`docker compose -p hipereats-staging restart backend`). Keycloak skips a realm it already has, so
+editing the staging realm file alone changes nothing once the realm exists.
+
+| What | Where |
+|---|---|
+| Web UI | http://deti-tqs-19.ua.pt:3001 |
+| Backend health | http://deti-tqs-19.ua.pt:8082/actuator/health |
+| Database | only on the VM, `localhost:5433` |
+
+The [CD staging workflow](../.github/workflows/cd-staging.yml) deploys every change that reaches
+`dev`, once CI has passed on it (or by hand, from `dev`). It uses the Compose project
+`hipereats-staging`, the files [`docker-compose.yml`](../docker-compose.yml) and
+[`docker-compose.staging.yml`](../docker-compose.staging.yml), and the environment file
+`/srv/hipereats/staging.env`.
+
+Set-up on the VM, once and in this order:
+
+1. Add `KEYCLOAK_STAGING_CLIENT_SECRET` to the production file `/srv/hipereats/.env`, with at least 32
+   random characters. Production's Compose file requires it, so the production deployment stops with
+   a clear message until it is there.
+2. Deploy production (CD on `main`). This creates the network `hipereats-shared`, which staging
+   joins, and Keycloak imports the staging realm the first time it starts with this change. Its
+   existing realm is kept.
+3. Create `/srv/hipereats/staging.env` (folder mode 700, file mode 600, owner `gh-runner`), with the
+   same variables as `.env.example` and these values:
+   - `KEYCLOAK_CLIENT_SECRET` equal to `KEYCLOAK_STAGING_CLIENT_SECRET` of the production file;
+   - its own `POSTGRES_PASSWORD`, `FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD` and `DEMO_PASSWORD`;
+   - `KEYCLOAK_ADMIN_PASSWORD`, any value: the Compose file requires it, but staging does not run
+     Keycloak.
+4. Run the CD staging workflow by hand from `dev` (Actions → CD staging → Run workflow). The
+   automatic deployment after a push to `dev` needs a passing CI run on `dev`.
+
+Memory is tight: the VM has 3.7 GiB of RAM and 2 CPUs for both stacks.
 
 ## Production settings
 
