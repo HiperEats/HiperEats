@@ -1,6 +1,8 @@
 package pt.ua.hipereats.adapters.in.web;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -29,18 +31,29 @@ public class MaintenanceTicketController {
     /** The operator assigns a ticket to an active technician (HE-202). */
     @PatchMapping("/{id}")
     @PreAuthorize("hasRole('OPERATOR')")
-    @Operation(summary = "Assign a maintenance ticket to a technician (operator)")
+    @Operation(
+            summary = "Assign a maintenance ticket to a technician (operator)",
+            description = "HE-202: the operator assigns an open or already assigned ticket to a technician, so that"
+                    + " everyone knows who fixes the scooter. The ticket becomes ASSIGNED and keeps the technician."
+                    + " The account must be an active account of the role TECHNICIAN, and a resolved ticket cannot"
+                    + " be reassigned.")
     @ApiResponse(responseCode = "200", description = "The ticket, assigned to the technician")
     @ApiResponse(responseCode = "403", description = "Not an operator")
     @ApiResponse(responseCode = "404", description = "No ticket with this id")
     @ApiResponse(responseCode = "409", description = "The ticket is resolved and cannot be reassigned")
     @ApiResponse(responseCode = "422", description = "The account is not an active technician")
-    public MaintenanceTicketResponse assign(@PathVariable long id, @RequestBody AssignTechnicianRequest request) {
+    public MaintenanceTicketResponse assign(
+            @Parameter(description = "The id of the maintenance ticket") @PathVariable long id,
+            @RequestBody AssignTechnicianRequest request) {
         return MaintenanceTicketResponse.from(assignTicket.assign(id, request.technicianId()));
     }
 
     /** The account of the technician to assign the ticket to. */
-    public record AssignTechnicianRequest(long technicianId) {}
+    public record AssignTechnicianRequest(
+            @Schema(
+                    description = "The id of the account of the technician: an active account of the role TECHNICIAN",
+                    requiredMode = Schema.RequiredMode.REQUIRED)
+            long technicianId) {}
 
     public record MaintenanceTicketResponse(
             Long id, String scooterCode, TicketReason reason, TicketStatus status, Long technicianId) {
