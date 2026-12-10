@@ -35,8 +35,7 @@ public class MaintenanceTicketController {
     @ApiResponse(responseCode = "404", description = "No ticket with this id")
     @ApiResponse(responseCode = "409", description = "The ticket is resolved and cannot be reassigned")
     @ApiResponse(responseCode = "422", description = "The account is not an active technician")
-    public MaintenanceTicketResponse assign(
-            @PathVariable long id, @RequestBody AssignTechnicianRequest request) {
+    public MaintenanceTicketResponse assign(@PathVariable long id, @RequestBody AssignTechnicianRequest request) {
         return MaintenanceTicketResponse.from(assignTicket.assign(id, request.technicianId()));
     }
 

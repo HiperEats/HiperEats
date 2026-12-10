@@ -51,18 +51,14 @@ class MaintenanceTicketAssignmentIT {
     /** An open low-battery ticket of a scooter at the store, as the end of a use leaves it (HE-34). */
     private long openTicket() {
         String code = data.addScooter(storeId, ScooterState.MAINTENANCE);
-        return jdbc.queryForObject(
-                """
+        return jdbc.queryForObject("""
                 INSERT INTO maintenance_tickets (scooter_code, reason, status, opened_at)
                 VALUES (?, 'LOW_BATTERY', 'OPEN', now()) RETURNING id
-                """,
-                Long.class,
-                code);
+                """, Long.class, code);
     }
 
     private long technician(long atStore) {
-        return accounts
-                .create("technician-" + UUID.randomUUID() + "@example.test", Role.TECHNICIAN, atStore)
+        return accounts.create("technician-" + UUID.randomUUID() + "@example.test", Role.TECHNICIAN, atStore)
                 .id();
     }
 
@@ -104,8 +100,7 @@ class MaintenanceTicketAssignmentIT {
     @Requirement("HE-202")
     void whenTheAccountIsNotATechnician_thenUnprocessableAndTheTicketStaysOpen() {
         long ticket = openTicket();
-        long anOperator = accounts
-                .create("operator-" + UUID.randomUUID() + "@example.test", Role.OPERATOR)
+        long anOperator = accounts.create("operator-" + UUID.randomUUID() + "@example.test", Role.OPERATOR)
                 .id();
 
         assign(operator, ticket, anOperator)
@@ -174,8 +169,7 @@ class MaintenanceTicketAssignmentIT {
     @Requirement("HE-202")
     void whenACourierAssignsTheTicket_thenForbiddenAndTheTicketStaysOpen() {
         long ticket = openTicket();
-        UserAccount courier = accounts.create(
-                "courier-" + UUID.randomUUID() + "@example.test", Role.COURIER, storeId);
+        UserAccount courier = accounts.create("courier-" + UUID.randomUUID() + "@example.test", Role.COURIER, storeId);
         String courierToken = "Bearer " + accounts.tokenOf(courier);
 
         assign(courierToken, ticket, technician(storeId))

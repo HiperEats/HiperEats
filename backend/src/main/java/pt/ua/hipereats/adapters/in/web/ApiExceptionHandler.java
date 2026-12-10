@@ -25,13 +25,13 @@ import pt.ua.hipereats.domain.account.InvalidAccountException;
 import pt.ua.hipereats.domain.booking.BookingNotFoundException;
 import pt.ua.hipereats.domain.booking.BookingRefusedException;
 import pt.ua.hipereats.domain.booking.ReservationNoLongerActiveException;
-import pt.ua.hipereats.domain.maintenance.MaintenanceTicketNotFoundException;
-import pt.ua.hipereats.domain.maintenance.TicketAlreadyResolvedException;
 import pt.ua.hipereats.domain.fleet.ScooterCodeAlreadyUsedException;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
 import pt.ua.hipereats.domain.fleet.ScooterStateChangeRefusedException;
 import pt.ua.hipereats.domain.fleet.StoreAtCapacityException;
 import pt.ua.hipereats.domain.fleet.StoreNotFoundException;
+import pt.ua.hipereats.domain.maintenance.MaintenanceTicketNotFoundException;
+import pt.ua.hipereats.domain.maintenance.TicketAlreadyResolvedException;
 
 /**
  * Error responses of the API as {@code ProblemDetail} ({@code application/problem+json}): the

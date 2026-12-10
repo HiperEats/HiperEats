@@ -31,10 +31,10 @@ public class TicketSteps {
 
     /** The ticket of the scenario, opened in the background. */
     private long ticketId;
+
     private ResponseSpec response;
 
-    public TicketSteps(
-            RestTestClient client, AccountSteps accounts, TestAccounts testAccounts, DataSource dataSource) {
+    public TicketSteps(RestTestClient client, AccountSteps accounts, TestAccounts testAccounts, DataSource dataSource) {
         this.client = client;
         this.accounts = accounts;
         this.testAccounts = testAccounts;
@@ -45,13 +45,10 @@ public class TicketSteps {
     @Given("an open maintenance ticket for a scooter")
     public void anOpenMaintenanceTicketForAScooter() {
         String code = fleet.addScooter(fleet.createStore(10), ScooterState.MAINTENANCE);
-        ticketId = jdbc.queryForObject(
-                """
+        ticketId = jdbc.queryForObject("""
                 INSERT INTO maintenance_tickets (scooter_code, reason, status, opened_at)
                 VALUES (?, 'LOW_BATTERY', 'OPEN', now()) RETURNING id
-                """,
-                Long.class,
-                code);
+                """, Long.class, code);
     }
 
     @Given("the maintenance ticket is resolved")

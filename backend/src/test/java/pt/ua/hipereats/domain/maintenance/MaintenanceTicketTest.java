@@ -35,15 +35,16 @@ class MaintenanceTicketTest {
     @Test
     @Requirement("HE-34")
     void whenAFaultTicketHasNoFaultCode_thenItIsRefused() {
-        assertThatThrownBy(() ->
-                        new MaintenanceTicket(null, "AV-01", TicketReason.FAULT, null, TicketStatus.OPEN, NOW, 7L, null))
+        assertThatThrownBy(() -> new MaintenanceTicket(
+                        null, "AV-01", TicketReason.FAULT, null, TicketStatus.OPEN, NOW, 7L, null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     @Requirement("HE-202")
     void whenAnOpenTicketIsAssigned_thenItIsAssignedToTheTechnician() {
-        MaintenanceTicket ticket = MaintenanceTicket.lowBattery("AV-01", NOW, 7L).withId(5L);
+        MaintenanceTicket ticket =
+                MaintenanceTicket.lowBattery("AV-01", NOW, 7L).withId(5L);
 
         MaintenanceTicket assigned = ticket.assignTo(42L);
 
@@ -55,8 +56,8 @@ class MaintenanceTicketTest {
     @Test
     @Requirement("HE-202")
     void whenAnAssignedTicketIsAssignedToAnotherTechnician_thenTheNewTechnicianHasIt() {
-        MaintenanceTicket ticket = new MaintenanceTicket(
-                5L, "AV-01", TicketReason.LOW_BATTERY, null, TicketStatus.ASSIGNED, NOW, 7L, 42L);
+        MaintenanceTicket ticket =
+                new MaintenanceTicket(5L, "AV-01", TicketReason.LOW_BATTERY, null, TicketStatus.ASSIGNED, NOW, 7L, 42L);
 
         assertThat(ticket.assignTo(43L).technicianId()).isEqualTo(43L);
     }

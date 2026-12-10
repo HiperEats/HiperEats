@@ -66,7 +66,6 @@ public record MaintenanceTicket(
     }
 
     public MaintenanceTicket withId(long newId) {
-        return new MaintenanceTicket(
-                newId, scooterCode, reason, faultCode, status, openedAt, bookingId, technicianId);
+        return new MaintenanceTicket(newId, scooterCode, reason, faultCode, status, openedAt, bookingId, technicianId);
     }
 }

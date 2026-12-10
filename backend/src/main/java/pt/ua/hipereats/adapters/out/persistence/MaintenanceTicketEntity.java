@@ -63,7 +63,6 @@ class MaintenanceTicketEntity {
     }
 
     MaintenanceTicket toDomain() {
-        return new MaintenanceTicket(
-                id, scooterCode, reason, faultCode, status, openedAt, bookingId, technicianId);
+        return new MaintenanceTicket(id, scooterCode, reason, faultCode, status, openedAt, bookingId, technicianId);
     }
 }

@@ -28,10 +28,10 @@ public class AssignTicketService implements AssignTicketUseCase {
     @Override
     @Transactional
     public MaintenanceTicket assign(long ticketId, long technicianId) {
-        MaintenanceTicket ticket = tickets.findById(ticketId)
-                .orElseThrow(() -> new MaintenanceTicketNotFoundException(ticketId));
-        UserAccount technician = accounts.findById(technicianId)
-                .orElseThrow(() -> new NotAnActiveTechnicianException(technicianId));
+        MaintenanceTicket ticket =
+                tickets.findById(ticketId).orElseThrow(() -> new MaintenanceTicketNotFoundException(ticketId));
+        UserAccount technician =
+                accounts.findById(technicianId).orElseThrow(() -> new NotAnActiveTechnicianException(technicianId));
         if (technician.role() != Role.TECHNICIAN || !technician.active()) {
             throw new NotAnActiveTechnicianException(technicianId);
         }

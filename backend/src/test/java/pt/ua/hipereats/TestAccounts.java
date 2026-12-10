@@ -77,7 +77,8 @@ public class TestAccounts {
     public void deleteAll() {
         // An assigned ticket refers to its technician (HE-202), and the platform never deletes an account
         // that is referred to, so the tickets of the technicians go first.
-        jdbc.sql("DELETE FROM maintenance_tickets WHERE technician_id IS NOT NULL").update();
+        jdbc.sql("DELETE FROM maintenance_tickets WHERE technician_id IS NOT NULL")
+                .update();
         jdbc.sql("DELETE FROM user_accounts").update();
         String token = serviceAccountToken();
         // Keycloak leaves the service accounts out of this list.
