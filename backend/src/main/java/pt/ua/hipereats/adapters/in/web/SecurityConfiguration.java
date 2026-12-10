@@ -44,8 +44,9 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <ul>
  *   <li>Open to everyone: logging in ({@code POST /api/v1/sessions}), {@code /api/status},
- *       {@code /actuator/health} and the API documentation ({@code /v3/api-docs} and Swagger UI,
- *       HE-381).</li>
+ *       {@code /actuator/health}, the metrics that Prometheus reads ({@code /actuator/prometheus},
+ *       HE-478: numbers per endpoint, no personal data) and the API documentation
+ *       ({@code /v3/api-docs} and Swagger UI, HE-381).</li>
  *   <li>Everything else needs a valid access token of the Keycloak realm (HE-195):
  *       {@code Authorization: Bearer <token>}. Without one, or with a forged or expired one, one of
  *       another realm or client, or one whose email has no active account, the answer is 401.</li>
@@ -81,6 +82,8 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(requests -> requests.requestMatchers(HttpMethod.POST, "/api/v1/sessions")
                         .permitAll()
                         .requestMatchers("/api/status", "/actuator/health", "/actuator/health/**", "/error")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/prometheus")
                         .permitAll()
                         .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**")
                         .permitAll()
