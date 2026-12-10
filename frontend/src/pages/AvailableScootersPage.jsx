@@ -14,6 +14,7 @@ const ADDRESS_REQUIRED = 'Enter the delivery address before starting a use.'
 const START_FAILED = 'The use could not be started. Try again.'
 const RESERVE_ADDRESS_REQUIRED = 'Enter the delivery address before reserving a scooter.'
 const RESERVE_FAILED = 'The scooter could not be reserved. Try again.'
+const CANCEL_FAILED = 'The reservation could not be cancelled. Try again.'
 
 const TYPE_NAMES = { STANDARD: 'Standard', LONG_RANGE: 'Long range' }
 
@@ -73,8 +74,8 @@ function ScooterCard({ scooter, onStart, onReserve, starting }) {
  * that have the range for it (BR1) and are of a type that serves that distance (BR14). The courier
  * can then narrow the list by type, on the page, and start a use of one of them for the delivery
  * (HE-32): the platform unlocks it (BR12), or says which rule refuses it. The courier can also
- * reserve one of them for the delivery (HE-33), held for its validity (BR5), and start the use of the
- * reservation (BR5).
+ * reserve one of them for the delivery (HE-33), held for its validity (BR5), start the use of the
+ * reservation (BR5), or cancel it while it is still valid (HE-38), which frees the scooter.
  */
 export default function AvailableScootersPage({ title }) {
   const [distance, setDistance] = useState('')
@@ -89,6 +90,8 @@ export default function AvailableScootersPage({ title }) {
   const [started, setStarted] = useState(null)
   /** The reservation made for the delivery (HE-33), shown until the next search. */
   const [reserved, setReserved] = useState(null)
+  /** The code of the scooter whose reservation the courier cancelled (HE-38), shown until the next search. */
+  const [cancelled, setCancelled] = useState(null)
   /** The number of the last search, so that an older answer never replaces a newer one. */
   const lastSearch = useRef(0)
 
@@ -117,6 +120,7 @@ export default function AvailableScootersPage({ title }) {
     setError(null)
     setStarted(null)
     setReserved(null)
+    setCancelled(null)
     setBusy(true)
     try {
       const response = await apiFetch(`/api/v1/scooters?available=true&deliveryDistanceKm=${encodeURIComponent(km)}`)
@@ -217,6 +221,34 @@ export default function AvailableScootersPage({ title }) {
     }
   }
 
+  /**
+   * The courier cancels the reservation held for the delivery (HE-38, BR5). A 404 or a 409 means the
+   * reservation is no longer held (it expired or became a use), so it is no longer shown.
+   */
+  async function cancelReservation(reservation) {
+    setError(null)
+    setStarting(true)
+    try {
+      const response = await apiFetch(`/api/v1/bookings/reservations/${reservation.id}`, { method: 'DELETE' })
+      if (response.status === 401) {
+        return
+      }
+      if (!response.ok) {
+        if (response.status === 404 || response.status === 409) {
+          setReserved(null)
+        }
+        setError(await problemMessage(response, CANCEL_FAILED))
+        return
+      }
+      setReserved(null)
+      setCancelled(reservation.scooterCode)
+    } catch {
+      setError(CANCEL_FAILED)
+    } finally {
+      setStarting(false)
+    }
+  }
+
   async function startUse(code) {
     const use = await sendBooking(code, {
       path: '/api/v1/bookings',
@@ -309,7 +341,21 @@ export default function AvailableScootersPage({ title }) {
           >
             Start use
           </button>
+          <button
+            type="button"
+            className="cancel-reservation"
+            disabled={starting}
+            aria-label={`Cancel reservation of ${reserved.scooterCode}`}
+            onClick={() => cancelReservation(reserved)}
+          >
+            Cancel reservation
+          </button>
         </div>
+      )}
+      {cancelled && (
+        <p role="status" className="reservation-cancelled" data-testid="reservation-cancelled">
+          {`Reservation of ${cancelled} cancelled: the scooter is available again.`}
+        </p>
       )}
       {scooters !== null && scooters.length === 0 && (
         <p className="scooters-empty">No scooter is available for this delivery.</p>
