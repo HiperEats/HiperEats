@@ -1,0 +1,644 @@
+# Tests of the alerts on the SLOs (HE-478), run by promtool (CONTRIBUTING.md, Tests).
+# Each limit of docs/slos.md (HE-492) has one test on the limit, with no alert, and one just above it.
+rule_files:
+  - slo-alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+
+  - name: SLO1 - 95 % of POST /api/v1/bookings within 500 ms, no alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/bookings",status="200",le="0.25"}'
+        values: '0+85x40'
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/bookings",status="200",le="0.5"}'
+        values: '0+95x40'
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/bookings",status="200",le="2.0"}'
+        values: '0+100x40'
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/bookings",status="200",le="+Inf"}'
+        values: '0+100x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: StartUseSlow
+        exp_alerts: []
+
+  - name: SLO1 - 94 % of POST /api/v1/bookings within 500 ms, alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/bookings",status="200",le="0.25"}'
+        values: '0+84x40'
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/bookings",status="200",le="0.5"}'
+        values: '0+94x40'
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/bookings",status="200",le="2.0"}'
+        values: '0+100x40'
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/bookings",status="200",le="+Inf"}'
+        values: '0+100x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: StartUseSlow
+        exp_alerts:
+          - exp_labels:
+              slo: SLO1
+            exp_annotations:
+              summary: p95 of starting a use above 500 ms
+
+  - name: SLO1 - 95 % of POST /api/v1/bookings/reservations within 500 ms, no alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/bookings/reservations",status="201",le="0.25"}'
+        values: '0+85x40'
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/bookings/reservations",status="201",le="0.5"}'
+        values: '0+95x40'
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/bookings/reservations",status="201",le="2.0"}'
+        values: '0+100x40'
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/bookings/reservations",status="201",le="+Inf"}'
+        values: '0+100x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ReserveSlow
+        exp_alerts: []
+
+  - name: SLO1 - 94 % of POST /api/v1/bookings/reservations within 500 ms, alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/bookings/reservations",status="201",le="0.25"}'
+        values: '0+84x40'
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/bookings/reservations",status="201",le="0.5"}'
+        values: '0+94x40'
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/bookings/reservations",status="201",le="2.0"}'
+        values: '0+100x40'
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/bookings/reservations",status="201",le="+Inf"}'
+        values: '0+100x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ReserveSlow
+        exp_alerts:
+          - exp_labels:
+              slo: SLO1
+            exp_annotations:
+              summary: p95 of reserving a scooter above 500 ms
+
+  - name: SLO1 - 95 % of PATCH /api/v1/bookings/{id} within 500 ms, no alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{method="PATCH",uri="/api/v1/bookings/{id}",status="200",le="0.25"}'
+        values: '0+85x40'
+      - series: 'http_server_requests_seconds_bucket{method="PATCH",uri="/api/v1/bookings/{id}",status="200",le="0.5"}'
+        values: '0+95x40'
+      - series: 'http_server_requests_seconds_bucket{method="PATCH",uri="/api/v1/bookings/{id}",status="200",le="2.0"}'
+        values: '0+100x40'
+      - series: 'http_server_requests_seconds_bucket{method="PATCH",uri="/api/v1/bookings/{id}",status="200",le="+Inf"}'
+        values: '0+100x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: EndUseSlow
+        exp_alerts: []
+
+  - name: SLO1 - 94 % of PATCH /api/v1/bookings/{id} within 500 ms, alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{method="PATCH",uri="/api/v1/bookings/{id}",status="200",le="0.25"}'
+        values: '0+84x40'
+      - series: 'http_server_requests_seconds_bucket{method="PATCH",uri="/api/v1/bookings/{id}",status="200",le="0.5"}'
+        values: '0+94x40'
+      - series: 'http_server_requests_seconds_bucket{method="PATCH",uri="/api/v1/bookings/{id}",status="200",le="2.0"}'
+        values: '0+100x40'
+      - series: 'http_server_requests_seconds_bucket{method="PATCH",uri="/api/v1/bookings/{id}",status="200",le="+Inf"}'
+        values: '0+100x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: EndUseSlow
+        exp_alerts:
+          - exp_labels:
+              slo: SLO1
+            exp_annotations:
+              summary: p95 of ending a use above 500 ms
+
+  - name: SLO4 - 95 % of GET /api/v1/stores/fleet-state within 1 s, no alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/stores/fleet-state",status="200",le="0.25"}'
+        values: '0+85x40'
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/stores/fleet-state",status="200",le="1.0"}'
+        values: '0+95x40'
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/stores/fleet-state",status="200",le="2.0"}'
+        values: '0+100x40'
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/stores/fleet-state",status="200",le="+Inf"}'
+        values: '0+100x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: OperatorDashboardSlow
+        exp_alerts: []
+
+  - name: SLO4 - 94 % of GET /api/v1/stores/fleet-state within 1 s, alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/stores/fleet-state",status="200",le="0.25"}'
+        values: '0+84x40'
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/stores/fleet-state",status="200",le="1.0"}'
+        values: '0+94x40'
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/stores/fleet-state",status="200",le="2.0"}'
+        values: '0+100x40'
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/stores/fleet-state",status="200",le="+Inf"}'
+        values: '0+100x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: OperatorDashboardSlow
+        exp_alerts:
+          - exp_labels:
+              slo: SLO4
+            exp_annotations:
+              summary: p95 of the operator dashboard above 1 s
+
+  - name: SLO6 - 95 % of POST /api/v1/sessions within 1 s, no alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/sessions",status="200",le="0.25"}'
+        values: '0+85x40'
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/sessions",status="200",le="1.0"}'
+        values: '0+95x40'
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/sessions",status="200",le="2.0"}'
+        values: '0+100x40'
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/sessions",status="200",le="+Inf"}'
+        values: '0+100x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: LoginSlow
+        exp_alerts: []
+
+  - name: SLO6 - 94 % of POST /api/v1/sessions within 1 s, alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/sessions",status="200",le="0.25"}'
+        values: '0+84x40'
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/sessions",status="200",le="1.0"}'
+        values: '0+94x40'
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/sessions",status="200",le="2.0"}'
+        values: '0+100x40'
+      - series: 'http_server_requests_seconds_bucket{method="POST",uri="/api/v1/sessions",status="200",le="+Inf"}'
+        values: '0+100x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: LoginSlow
+        exp_alerts:
+          - exp_labels:
+              slo: SLO6
+            exp_annotations:
+              summary: p95 of logging in above 1 s
+
+  - name: SLO7 - 95 % of GET /api/v1/scooters within 500 ms, no alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/scooters",status="200",le="0.25"}'
+        values: '0+85x40'
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/scooters",status="200",le="0.5"}'
+        values: '0+95x40'
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/scooters",status="200",le="2.0"}'
+        values: '0+100x40'
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/scooters",status="200",le="+Inf"}'
+        values: '0+100x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: CourierQuerySlow
+        exp_alerts: []
+
+  - name: SLO7 - 94 % of GET /api/v1/scooters within 500 ms, alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/scooters",status="200",le="0.25"}'
+        values: '0+84x40'
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/scooters",status="200",le="0.5"}'
+        values: '0+94x40'
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/scooters",status="200",le="2.0"}'
+        values: '0+100x40'
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/scooters",status="200",le="+Inf"}'
+        values: '0+100x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: CourierQuerySlow
+        exp_alerts:
+          - exp_labels:
+              slo: SLO7
+              uri: /api/v1/scooters
+            exp_annotations:
+              summary: p95 of GET /api/v1/scooters above 500 ms
+
+  - name: SLO7 - 95 % of GET /api/v1/couriers/me/shift within 500 ms, no alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/couriers/me/shift",status="200",le="0.25"}'
+        values: '0+85x40'
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/couriers/me/shift",status="200",le="0.5"}'
+        values: '0+95x40'
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/couriers/me/shift",status="200",le="2.0"}'
+        values: '0+100x40'
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/couriers/me/shift",status="200",le="+Inf"}'
+        values: '0+100x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: CourierQuerySlow
+        exp_alerts: []
+
+  - name: SLO7 - 94 % of GET /api/v1/couriers/me/shift within 500 ms, alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/couriers/me/shift",status="200",le="0.25"}'
+        values: '0+84x40'
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/couriers/me/shift",status="200",le="0.5"}'
+        values: '0+94x40'
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/couriers/me/shift",status="200",le="2.0"}'
+        values: '0+100x40'
+      - series: 'http_server_requests_seconds_bucket{method="GET",uri="/api/v1/couriers/me/shift",status="200",le="+Inf"}'
+        values: '0+100x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: CourierQuerySlow
+        exp_alerts:
+          - exp_labels:
+              slo: SLO7
+              uri: /api/v1/couriers/me/shift
+            exp_annotations:
+              summary: p95 of GET /api/v1/couriers/me/shift above 500 ms
+
+  - name: SLO2 - 95 % of the readings within 5 s, no alert
+    interval: 15s
+    input_series:
+      - series: 'hipereats_telemetry_lag_seconds_bucket{job="hipereats-backend",le="2.0"}'
+        values: '0+85x40'
+      - series: 'hipereats_telemetry_lag_seconds_bucket{job="hipereats-backend",le="5.0"}'
+        values: '0+95x40'
+      - series: 'hipereats_telemetry_lag_seconds_bucket{job="hipereats-backend",le="10.0"}'
+        values: '0+100x40'
+      - series: 'hipereats_telemetry_lag_seconds_bucket{job="hipereats-backend",le="+Inf"}'
+        values: '0+100x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: TelemetryLagHigh
+        exp_alerts: []
+
+  - name: SLO2 - 94 % of the readings within 5 s, alert
+    interval: 15s
+    input_series:
+      - series: 'hipereats_telemetry_lag_seconds_bucket{job="hipereats-backend",le="2.0"}'
+        values: '0+84x40'
+      - series: 'hipereats_telemetry_lag_seconds_bucket{job="hipereats-backend",le="5.0"}'
+        values: '0+94x40'
+      - series: 'hipereats_telemetry_lag_seconds_bucket{job="hipereats-backend",le="10.0"}'
+        values: '0+100x40'
+      - series: 'hipereats_telemetry_lag_seconds_bucket{job="hipereats-backend",le="+Inf"}'
+        values: '0+100x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: TelemetryLagHigh
+        exp_alerts:
+          - exp_labels:
+              slo: SLO2
+            exp_annotations:
+              summary: p95 of the telemetry lag above 5 s
+
+  - name: SLO5 - 1 % of POST /api/v1/bookings with a server error, no alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="POST",uri="/api/v1/bookings",status="201"}'
+        values: '0+198x40'
+      - series: 'http_server_requests_seconds_count{method="POST",uri="/api/v1/bookings",status="500"}'
+        values: '0+2x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FlowServerErrors
+        exp_alerts: []
+
+  - name: SLO5 - 1.5 % of POST /api/v1/bookings with a server error, alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="POST",uri="/api/v1/bookings",status="201"}'
+        values: '0+197x40'
+      - series: 'http_server_requests_seconds_count{method="POST",uri="/api/v1/bookings",status="500"}'
+        values: '0+3x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FlowServerErrors
+        exp_alerts:
+          - exp_labels:
+              slo: SLO5-SLO7
+              method: POST
+              uri: /api/v1/bookings
+            exp_annotations:
+              summary: Server errors of POST /api/v1/bookings above 1 %
+
+  - name: SLO5 - 1 % of POST /api/v1/bookings/reservations with a server error, no alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="POST",uri="/api/v1/bookings/reservations",status="201"}'
+        values: '0+198x40'
+      - series: 'http_server_requests_seconds_count{method="POST",uri="/api/v1/bookings/reservations",status="500"}'
+        values: '0+2x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FlowServerErrors
+        exp_alerts: []
+
+  - name: SLO5 - 1.5 % of POST /api/v1/bookings/reservations with a server error, alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="POST",uri="/api/v1/bookings/reservations",status="201"}'
+        values: '0+197x40'
+      - series: 'http_server_requests_seconds_count{method="POST",uri="/api/v1/bookings/reservations",status="500"}'
+        values: '0+3x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FlowServerErrors
+        exp_alerts:
+          - exp_labels:
+              slo: SLO5-SLO7
+              method: POST
+              uri: /api/v1/bookings/reservations
+            exp_annotations:
+              summary: Server errors of POST /api/v1/bookings/reservations above 1 %
+
+  - name: SLO5 - 1 % of PATCH /api/v1/bookings/{id} with a server error, no alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="PATCH",uri="/api/v1/bookings/{id}",status="200"}'
+        values: '0+198x40'
+      - series: 'http_server_requests_seconds_count{method="PATCH",uri="/api/v1/bookings/{id}",status="500"}'
+        values: '0+2x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FlowServerErrors
+        exp_alerts: []
+
+  - name: SLO5 - 1.5 % of PATCH /api/v1/bookings/{id} with a server error, alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="PATCH",uri="/api/v1/bookings/{id}",status="200"}'
+        values: '0+197x40'
+      - series: 'http_server_requests_seconds_count{method="PATCH",uri="/api/v1/bookings/{id}",status="500"}'
+        values: '0+3x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FlowServerErrors
+        exp_alerts:
+          - exp_labels:
+              slo: SLO5-SLO7
+              method: PATCH
+              uri: "/api/v1/bookings/{id}"
+            exp_annotations:
+              summary: Server errors of PATCH /api/v1/bookings/{id} above 1 %
+
+  - name: SLO6 - 1 % of POST /api/v1/sessions with a server error, no alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="POST",uri="/api/v1/sessions",status="200"}'
+        values: '0+198x40'
+      - series: 'http_server_requests_seconds_count{method="POST",uri="/api/v1/sessions",status="500"}'
+        values: '0+2x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FlowServerErrors
+        exp_alerts: []
+
+  - name: SLO6 - 1.5 % of POST /api/v1/sessions with a server error, alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="POST",uri="/api/v1/sessions",status="200"}'
+        values: '0+197x40'
+      - series: 'http_server_requests_seconds_count{method="POST",uri="/api/v1/sessions",status="500"}'
+        values: '0+3x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FlowServerErrors
+        exp_alerts:
+          - exp_labels:
+              slo: SLO5-SLO7
+              method: POST
+              uri: /api/v1/sessions
+            exp_annotations:
+              summary: Server errors of POST /api/v1/sessions above 1 %
+
+  - name: SLO7 - 1 % of GET /api/v1/scooters with a server error, no alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="GET",uri="/api/v1/scooters",status="200"}'
+        values: '0+198x40'
+      - series: 'http_server_requests_seconds_count{method="GET",uri="/api/v1/scooters",status="500"}'
+        values: '0+2x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FlowServerErrors
+        exp_alerts: []
+
+  - name: SLO7 - 1.5 % of GET /api/v1/scooters with a server error, alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="GET",uri="/api/v1/scooters",status="200"}'
+        values: '0+197x40'
+      - series: 'http_server_requests_seconds_count{method="GET",uri="/api/v1/scooters",status="500"}'
+        values: '0+3x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FlowServerErrors
+        exp_alerts:
+          - exp_labels:
+              slo: SLO5-SLO7
+              method: GET
+              uri: /api/v1/scooters
+            exp_annotations:
+              summary: Server errors of GET /api/v1/scooters above 1 %
+
+  - name: SLO7 - 1 % of GET /api/v1/couriers/me/shift with a server error, no alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="GET",uri="/api/v1/couriers/me/shift",status="200"}'
+        values: '0+198x40'
+      - series: 'http_server_requests_seconds_count{method="GET",uri="/api/v1/couriers/me/shift",status="500"}'
+        values: '0+2x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FlowServerErrors
+        exp_alerts: []
+
+  - name: SLO7 - 1.5 % of GET /api/v1/couriers/me/shift with a server error, alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="GET",uri="/api/v1/couriers/me/shift",status="200"}'
+        values: '0+197x40'
+      - series: 'http_server_requests_seconds_count{method="GET",uri="/api/v1/couriers/me/shift",status="500"}'
+        values: '0+3x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FlowServerErrors
+        exp_alerts:
+          - exp_labels:
+              slo: SLO5-SLO7
+              method: GET
+              uri: /api/v1/couriers/me/shift
+            exp_annotations:
+              summary: Server errors of GET /api/v1/couriers/me/shift above 1 %
+
+  - name: SLO5 - refusals (4xx) are correct answers, no alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="POST",uri="/api/v1/bookings",status="201"}'
+        values: '0+10x40'
+      - series: 'http_server_requests_seconds_count{method="POST",uri="/api/v1/bookings",status="409"}'
+        values: '0+90x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FlowServerErrors
+        exp_alerts: []
+
+  - name: SLO5 - one error with little traffic, no alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="POST",uri="/api/v1/bookings",status="201"}'
+        values: '0+1x40'
+      - series: 'http_server_requests_seconds_count{method="POST",uri="/api/v1/bookings",status="500"}'
+        values: '0x29 1x10'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FlowServerErrors
+        exp_alerts: []
+
+  - name: SLO5 - 1 % of the whole API with a server error, no alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="GET",uri="/api/v1/stores",status="200"}'
+        values: '0+198x40'
+      - series: 'http_server_requests_seconds_count{method="GET",uri="UNKNOWN",status="503"}'
+        values: '0+2x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ApiServerErrors
+        exp_alerts: []
+
+  - name: SLO5 - database or Keycloak down while the token is checked (uri UNKNOWN), alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="GET",uri="/api/v1/stores",status="200"}'
+        values: '0+197x40'
+      - series: 'http_server_requests_seconds_count{method="GET",uri="UNKNOWN",status="503"}'
+        values: '0+3x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ApiServerErrors
+        exp_alerts:
+          - exp_labels:
+              slo: SLO5
+            exp_annotations:
+              summary: Server errors of the whole API above 1 %
+
+  - name: SLO5 - the reads of Prometheus do not hide the errors of the API, alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="GET",uri="/api/v1/stores",status="200"}'
+        values: '0+197x40'
+      - series: 'http_server_requests_seconds_count{method="GET",uri="UNKNOWN",status="503"}'
+        values: '0+3x40'
+      - series: 'http_server_requests_seconds_count{method="GET",uri="/actuator/prometheus",status="200"}'
+        values: '0+9999x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ApiServerErrors
+        exp_alerts:
+          - exp_labels:
+              slo: SLO5
+            exp_annotations:
+              summary: Server errors of the whole API above 1 %
+
+  - name: SLO5 - the health checks that pass do not hide the errors of the API, alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="GET",uri="/api/v1/stores",status="200"}'
+        values: '0+197x40'
+      - series: 'http_server_requests_seconds_count{method="GET",uri="UNKNOWN",status="503"}'
+        values: '0+3x40'
+      - series: 'http_server_requests_seconds_count{method="GET",uri="/healthz",status="200"}'
+        values: '0+9999x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ApiServerErrors
+        exp_alerts:
+          - exp_labels:
+              slo: SLO5
+            exp_annotations:
+              summary: Server errors of the whole API above 1 %
+
+  - name: SLO5 - the health checks that fail are not errors of the API, no alert
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="GET",uri="/api/v1/stores",status="200"}'
+        values: '0+100x40'
+      - series: 'http_server_requests_seconds_count{method="GET",uri="/healthz",status="503"}'
+        values: '0+100x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ApiServerErrors
+        exp_alerts: []
+
+  - name: SLO5 - one error with little traffic, no alert for the whole API
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{method="GET",uri="/api/v1/stores",status="200"}'
+        values: '0+1x40'
+      - series: 'http_server_requests_seconds_count{method="GET",uri="UNKNOWN",status="503"}'
+        values: '0x29 1x10'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ApiServerErrors
+        exp_alerts: []
+
+  - name: SLO8 - backend down for less than 2 minutes (a deployment), no alert
+    interval: 15s
+    input_series:
+      - series: 'up{job="hipereats-backend",instance="backend:8080"}'
+        values: '1x32 0x7'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: BackendDown
+        exp_alerts: []
+
+  - name: SLO8 - backend down for more than 2 minutes, alert
+    interval: 15s
+    input_series:
+      - series: 'up{job="hipereats-backend",instance="backend:8080"}'
+        values: '1x30 0x9'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: BackendDown
+        exp_alerts:
+          - exp_labels:
+              slo: SLO8
+              job: hipereats-backend
+              instance: backend:8080
+            exp_annotations:
+              summary: The backend has not answered for 2 minutes
+
+  # 7 days are 1008 samples, one every 10 minutes: 20 without an answer are 98.02 %, 21 are 97.92 %.
+
+  - name: SLO8 - backend available 98.02 % of the last 7 days, no alert
+    interval: 10m
+    input_series:
+      - series: 'up{job="hipereats-backend",instance="backend:8080"}'
+        values: '1x988 0x19'
+    alert_rule_test:
+      - eval_time: 7d
+        alertname: BackendAvailabilityLow
+        exp_alerts: []
+
+  - name: SLO8 - backend available 97.92 % of the last 7 days, alert
+    interval: 10m
+    input_series:
+      - series: 'up{job="hipereats-backend",instance="backend:8080"}'
+        values: '1x987 0x20'
+    alert_rule_test:
+      - eval_time: 7d
+        alertname: BackendAvailabilityLow
+        exp_alerts:
+          - exp_labels:
+              slo: SLO8
+              job: hipereats-backend
+              instance: backend:8080
+            exp_annotations:
+              summary: Availability of the backend below 98 % in the last 7 days

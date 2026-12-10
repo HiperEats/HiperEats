@@ -215,6 +215,12 @@ The base images of the Dockerfiles and of `docker-compose.yml` are not scanned. 
   On every push to `dev`, CI imports the results of the tests linked to a story into Xray (job *Xray test results*) as a Test Execution of the current iteration's Test Plan, set in the repository variable `XRAY_TEST_PLAN_KEY`. Tests linked to no story (adapters, configuration) and scenarios tagged `@wip` are not imported. The listener of `xray-junit-extensions` writes the reports to `backend/target/xray/`.
 
   Xray creates a Test the first time it sees one and links it to its story; it recognises it later by its name (class and method in JUnit, feature and scenario in Gherkin). So keep scenario names unique within a feature, and when you rename a linked test, scenario, test class or feature, delete the old Test in Xray: otherwise it stays linked to the story with its last result. The rows of a Scenario Outline are named by their position (`Example #1.2`), so adding or reordering rows renames them too. The runs of a parameterized JUnit test share one name, so Xray does not tell them apart: name the case in the assertion message so a failure says which one.
+- The alerts on the SLOs (`infra/prometheus/slo-alerts.yml`, HE-478) have their own tests, with a case on each limit and one just above it. CI runs them in the job *Monitoring (alert rules)*; to run them, in the repository root:
+
+  ```bash
+  docker run --rm -v "$PWD/infra/prometheus:/etc/prometheus:ro" -w /etc/prometheus --entrypoint promtool prom/prometheus:v3.16.0 test rules slo-alerts.test.yml
+  ```
+
 - Never weaken, skip or delete a test to make a build pass.
 
 ## AI use
