@@ -63,6 +63,9 @@ class ReportFaultServiceTest {
                             tickets.add(saved);
                             return saved;
                         },
+                        (code, faultCode) -> tickets.stream()
+                                .anyMatch(ticket ->
+                                        ticket.scooterCode().equals(code) && faultCode.equals(ticket.faultCode())),
                         new SlaRule(
                                 List.of(PeakWindow.parse("11:30-14:30"), PeakWindow.parse("19:00-22:00")),
                                 Duration.ofHours(2),
@@ -153,6 +156,33 @@ class ReportFaultServiceTest {
                 .extracting(MaintenanceTicket::faultCode)
                 .isEqualTo(BRAKE);
         assertThat(scooters.stateOf("AV-01")).isEqualTo(ScooterState.MAINTENANCE);
+    }
+
+    @Test
+    @Requirement("HE-197")
+    @DisplayName("BR8: a scooter back in service with a fault whose ticket is unresolved gets no second ticket")
+    void whenAnAvailableScooterRepeatsAFaultWithAnUnresolvedTicket_thenItGoesToMaintenanceWithTheSameTicket() {
+        scooters.put("AV-01", ScooterState.AVAILABLE);
+        report(BRAKE);
+        scooters.put("AV-01", ScooterState.AVAILABLE);
+
+        report(BRAKE);
+
+        assertThat(tickets).hasSize(1);
+        assertThat(scooters.stateOf("AV-01")).isEqualTo(ScooterState.MAINTENANCE);
+    }
+
+    @Test
+    @Requirement("HE-197")
+    @DisplayName("BR8: a scooter back in service that reports another fault gets a ticket for it")
+    void whenAnAvailableScooterReportsAnotherFault_thenItGetsATicketForIt() {
+        scooters.put("AV-01", ScooterState.AVAILABLE);
+        report(BRAKE);
+        scooters.put("AV-01", ScooterState.AVAILABLE);
+
+        report(MOTOR);
+
+        assertThat(tickets).extracting(MaintenanceTicket::faultCode).containsExactly(BRAKE, MOTOR);
     }
 
     @ParameterizedTest

@@ -25,6 +25,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import pt.ua.hipereats.application.port.in.ChangeScooterStateUseCase;
 import pt.ua.hipereats.application.port.in.RecordTelemetryUseCase;
 import pt.ua.hipereats.application.port.in.ReportFaultUseCase;
 import pt.ua.hipereats.domain.account.Role;
@@ -62,6 +63,9 @@ class FaultFromTelemetryIT {
 
     @Autowired
     private ReportFaultUseCase reportFault;
+
+    @Autowired
+    private ChangeScooterStateUseCase fleet;
 
     private FleetTestData data;
     private JdbcClient jdbc;
@@ -139,6 +143,21 @@ class FaultFromTelemetryIT {
         assertThat(faultOfTheUseOf(scooter)).isEqualTo(BRAKE);
         assertThat(data.stateOf(scooter)).isEqualTo(ScooterState.IN_USE);
         assertThat(countTickets(scooter)).isZero();
+    }
+
+    @Test
+    @Requirement("HE-197")
+    @DisplayName("BR8: a faulty scooter activated again goes back to maintenance with the ticket it has")
+    void whenAFaultyScooterIsActivatedAgain_thenItGoesBackToMaintenanceWithTheSameTicket() {
+        String scooter = data.addScooter(store, ScooterState.AVAILABLE);
+        record(scooter, 0, BRAKE);
+        fleet.deactivate(scooter);
+        fleet.activate(scooter);
+
+        record(scooter, 5, BRAKE);
+
+        assertThat(data.stateOf(scooter)).isEqualTo(ScooterState.MAINTENANCE);
+        assertThat(countTickets(scooter)).isEqualTo(1);
     }
 
     @Test

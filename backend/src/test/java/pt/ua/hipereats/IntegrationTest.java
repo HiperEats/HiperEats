@@ -23,13 +23,19 @@ import org.springframework.context.annotation.Import;
  *
  * <p>The reservation expiry job is off here (HE-33): it would run every minute on the shared test clock
  * and expire the reservations that a scenario is checking. The scenarios expire them through the use case.
+ *
+ * <p>The faults of the telemetry are handled when the reading is recorded, not in the background (HE-197),
+ * so that a test can check the result right away.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 @SpringBootTest(
         webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "hipereats.reservations.expiry-job.enabled=false")
+        properties = {
+            "hipereats.reservations.expiry-job.enabled=false",
+            "hipereats.telemetry.faults-in-background=false"
+        })
 @AutoConfigureRestTestClient
 @Import({
     PostgresTestcontainersConfiguration.class,

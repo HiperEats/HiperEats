@@ -2,11 +2,16 @@ package pt.ua.hipereats.adapters.out.telemetry;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import javax.sql.DataSource;
 import org.eclipse.paho.client.mqttv3.MqttClient;
 import org.eclipse.paho.client.mqttv3.MqttException;
 import org.eclipse.paho.client.mqttv3.MqttMessage;
@@ -19,9 +24,15 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.MountableFile;
+import pt.ua.hipereats.FleetTestData;
 import pt.ua.hipereats.IntegrationTest;
+import pt.ua.hipereats.adapters.out.persistence.InMemoryTelemetryRepository;
+import pt.ua.hipereats.application.BackgroundFaultReporter;
+import pt.ua.hipereats.application.TelemetryService;
 import pt.ua.hipereats.application.port.in.RecordTelemetryUseCase;
+import pt.ua.hipereats.application.port.in.ReportFaultUseCase;
 import pt.ua.hipereats.application.port.in.ScooterTelemetryQuery;
+import pt.ua.hipereats.domain.fleet.ScooterState;
 import pt.ua.hipereats.domain.telemetry.TelemetryReading;
 
 /**
@@ -53,6 +64,12 @@ class MqttTelemetryIT {
 
     @Autowired
     private RecordTelemetryUseCase recordTelemetry;
+
+    @Autowired
+    private ReportFaultUseCase reportFault;
+
+    @Autowired
+    private DataSource dataSource;
 
     private MqttTelemetrySubscriber subscriber;
 
@@ -123,5 +140,49 @@ class MqttTelemetryIT {
         waitUntil(() -> telemetry.latestFor("AV-02").isPresent());
         Optional<TelemetryReading> reading = telemetry.latestFor("AV-02");
         assertThat(reading).get().extracting(TelemetryReading::batteryPercent).isEqualTo(42);
+    }
+
+    @Test
+    @Requirement("HE-197")
+    void whenTheFaultOfAScooterWaitsForTheDatabase_thenTheTelemetryOfTheOthersDoesNot() throws Exception {
+        FleetTestData data = new FleetTestData(dataSource);
+        String faulty = data.addScooter(data.createStore(50), ScooterState.AVAILABLE);
+        String other = FleetTestData.uniqueCode();
+        BackgroundFaultReporter reporter = new BackgroundFaultReporter(reportFault);
+        TelemetryService service = new TelemetryService(
+                new InMemoryTelemetryRepository(), reporter, Clock.systemUTC(), Duration.ofSeconds(30));
+        subscriber.stop();
+        subscriber = new MqttTelemetrySubscriber(
+                new TelemetryProperties(true, brokerUrl(), "test-backend", Duration.ofSeconds(1)), service);
+        subscriber.start();
+        waitUntil(subscriber::isSubscribed);
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement lock =
+                        connection.prepareStatement("SELECT id FROM scooters WHERE code = ? FOR UPDATE")) {
+            connection.setAutoCommit(false);
+            lock.setString(1, faulty);
+            lock.executeQuery();
+
+            publish(faulty, reading(faulty, "\"BRAKE_FAULT\""));
+            publish(other, reading(other, "null"));
+
+            // The fault waits up to 3 s for the scooter (its lock timeout).
+            long deadline = System.nanoTime() + Duration.ofMillis(1500).toNanos();
+            while (service.latestFor(other).isEmpty() && System.nanoTime() < deadline) {
+                Thread.sleep(20);
+            }
+            assertThat(service.latestFor(other)).isPresent();
+            connection.rollback();
+        }
+        waitUntil(() -> data.stateOf(faulty) == ScooterState.MAINTENANCE);
+        reporter.stop();
+    }
+
+    private static String reading(String scooterCode, String fault) {
+        return """
+                {"scooterCode":"%s","timestamp":"2026-11-25T19:40:05Z","batteryPercent":76,
+                 "latitude":40.6405,"longitude":-8.6538,"locked":true,"fault":%s}
+                """.formatted(scooterCode, fault);
     }
 }
