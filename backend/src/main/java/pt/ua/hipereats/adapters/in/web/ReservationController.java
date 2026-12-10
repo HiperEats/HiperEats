@@ -1,0 +1,58 @@
+package pt.ua.hipereats.adapters.in.web;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.net.URI;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import pt.ua.hipereats.application.port.in.ReserveScooterUseCase;
+import pt.ua.hipereats.domain.booking.Booking;
+
+/** A courier reserves a scooter for a delivery (HE-33). */
+@RestController
+@RequestMapping("/api/v1/bookings/reservations")
+@Tag(name = "Bookings", description = "The couriers' reservations of scooters")
+public class ReservationController {
+
+    private final ReserveScooterUseCase reserve;
+
+    public ReservationController(ReserveScooterUseCase reserve) {
+        this.reserve = reserve;
+    }
+
+    /**
+     * The logged-in courier reserves a scooter of their store for a delivery; it stays reserved for
+     * the validity of the reservation (BR5). 201 with the reservation, whose {@code Location} is the
+     * booking's address; 400 invalid body; 403 not a courier; 404 unknown scooter; 409 the scooter is
+     * not available; 422 a business rule refuses it, named in {@code rule} (BR1 to BR4, BR6, BR14).
+     *
+     * @param courier the logged-in courier, whose name is the email of the account
+     */
+    @PostMapping
+    @PreAuthorize("hasRole('COURIER')")
+    @Operation(summary = "Reserve a scooter of the courier's store for a delivery (courier)")
+    @ApiResponse(responseCode = "201", description = "Reservation made; Location has its address")
+    @ApiResponse(responseCode = "400", description = "Invalid body: no scooter code, a missing or invalid delivery")
+    @ApiResponse(responseCode = "403", description = "Not a courier")
+    @ApiResponse(responseCode = "404", description = "No scooter with this code")
+    @ApiResponse(responseCode = "409", description = "The scooter is not available")
+    @ApiResponse(
+            responseCode = "422",
+            description = "A rule refuses the reservation: outside the shift (BR3), another active booking (BR4), "
+                    + "outside the radius (BR2), another store (BR6), type (BR14) or battery (BR1)")
+    public ResponseEntity<BookingResponse> reserve(@RequestBody ReservationRequest request, Authentication courier) {
+        Booking reservation = reserve.reserve(courier.getName(), request.toCommand());
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/api/v1/bookings/{id}")
+                .buildAndExpand(reservation.id())
+                .toUri();
+        return ResponseEntity.created(location).body(BookingResponse.from(reservation));
+    }
+}
