@@ -2,9 +2,13 @@ package pt.ua.hipereats;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -19,6 +23,12 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @IntegrationTest
 class OpenApiIT {
+
+    private static final Pattern STORY_KEY = Pattern.compile("\\bHE-\\d+\\b");
+
+    /** What springdoc writes when the code says nothing: the reason phrase of the status. */
+    private static final Set<String> GENERIC_DESCRIPTIONS =
+            Set.of("OK", "Created", "Bad Request", "Forbidden", "Not Found", "Conflict", "default response");
 
     @Autowired
     private RestTestClient client;
@@ -72,6 +82,85 @@ class OpenApiIT {
                     }
                 }));
         assertThat(incomplete).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-495")
+    void whenTheApiDescriptionIsRequested_thenEveryApiV1OperationSaysWhatItDoesAndWhichStoryItServes() {
+        JsonNode paths = apiDocs().get("paths");
+
+        List<String> undescribed = new ArrayList<>();
+        forEachOperation(paths, (name, operation) -> {
+            String description = operation.path("description").asString("");
+            if (!STORY_KEY.matcher(description).find()) {
+                undescribed.add(name);
+            }
+        });
+        assertThat(undescribed)
+                .as("operations whose description does not name the story they serve (HE-<n>)")
+                .isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-495")
+    void whenTheApiDescriptionIsRequested_thenEveryParameterOfAnApiV1OperationIsDescribed() {
+        JsonNode paths = apiDocs().get("paths");
+
+        List<String> undescribed = new ArrayList<>();
+        forEachOperation(
+                paths,
+                (name, operation) -> operation.path("parameters").forEach(parameter -> {
+                    if (parameter.path("description").asString("").isBlank()) {
+                        undescribed.add(name + ": " + parameter.get("name").asString());
+                    }
+                }));
+        assertThat(undescribed).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-495")
+    void whenTheApiDescriptionIsRequested_thenEveryFieldOfARequestBodyIsDescribed() {
+        JsonNode docs = apiDocs();
+
+        List<String> undescribed = new ArrayList<>();
+        forEachOperation(
+                docs.get("paths"),
+                (name, operation) -> operation
+                        .path("requestBody")
+                        .path("content")
+                        .forEach(media -> {
+                            JsonNode schema = resolve(docs, media.path("schema"));
+                            schema.path("properties").properties().forEach(property -> {
+                                JsonNode field = resolve(docs, property.getValue());
+                                if (property.getValue()
+                                                .path("description")
+                                                .asString("")
+                                                .isBlank()
+                                        && field.path("description")
+                                                .asString("")
+                                                .isBlank()) {
+                                    undescribed.add(name + ": " + property.getKey());
+                                }
+                            });
+                        }));
+        assertThat(undescribed).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-495")
+    void whenTheApiDescriptionIsRequested_thenEveryStatusCodeOfAnApiV1OperationSaysItsCause() {
+        JsonNode paths = apiDocs().get("paths");
+
+        List<String> undescribed = new ArrayList<>();
+        forEachOperation(
+                paths,
+                (name, operation) -> operation.path("responses").properties().forEach(response -> {
+                    String description = response.getValue().path("description").asString("");
+                    if (description.isBlank() || GENERIC_DESCRIPTIONS.contains(description)) {
+                        undescribed.add(name + ": " + response.getKey());
+                    }
+                }));
+        assertThat(undescribed).isEmpty();
     }
 
     @Test
@@ -130,6 +219,21 @@ class OpenApiIT {
                 .returnResult(String.class)
                 .getResponseBody();
         return json.readTree(body);
+    }
+
+    private static void forEachOperation(JsonNode paths, BiConsumer<String, JsonNode> action) {
+        paths.properties()
+                .forEach(path -> path.getValue()
+                        .properties()
+                        .forEach(operation -> action.accept(
+                                operation.getKey().toUpperCase(Locale.ROOT) + " " + path.getKey(),
+                                operation.getValue())));
+    }
+
+    /** The schema itself, or the one of components/schemas it refers to with $ref. */
+    private static JsonNode resolve(JsonNode docs, JsonNode schema) {
+        String ref = schema.path("$ref").asString("");
+        return ref.isEmpty() ? schema : docs.at(ref.substring(1));
     }
 
     private static boolean isLogIn(String path) {
