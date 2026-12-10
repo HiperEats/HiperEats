@@ -2,7 +2,6 @@ package pt.ua.hipereats;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,7 +55,6 @@ class DemoIdentitiesIT {
     }
 
     @Test
-    @Requirement("HE-477")
     void whenTheDemoIdentitiesAreCreated_thenADemoAccountCanLogInWithTheDemoPassword() {
         demoDataAccount("operator@demo.hipereats.test", Role.OPERATOR);
 
@@ -71,7 +69,6 @@ class DemoIdentitiesIT {
     }
 
     @Test
-    @Requirement("HE-477")
     void whenTheBackendStartsAgain_thenNoIdentityIsCreatedTwiceAndTheDemoAccountStillLogsIn() {
         demoDataAccount("manager@demo.hipereats.test", Role.CHAIN_MANAGER);
         demoIdentities.registerDemoIdentities(DOMAIN, PASSWORD);
@@ -83,7 +80,6 @@ class DemoIdentitiesIT {
     }
 
     @Test
-    @Requirement("HE-477")
     void whenAnAccountIsNotADemoAccount_thenItGetsNoIdentity() {
         demoDataAccount("someone@example.test", Role.OPERATOR);
 
