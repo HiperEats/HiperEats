@@ -36,6 +36,16 @@ JOIN created ON created.name = missing.name
 CROSS JOIN generate_series(1, 10) AS n
 ON CONFLICT (code) DO NOTHING;
 
+-- The position of each demo store, the one of the simulator, where its scooters are locked to end a
+-- use (BR12, HE-34). Only a store that has none: a position the operator set is kept.
+UPDATE stores
+SET latitude = position.latitude, longitude = position.longitude
+FROM (VALUES ('AV', 40.6405, -8.6538),
+             ('IL', 40.6005, -8.6669),
+             ('AG', 40.5747, -8.4483)) AS position (code, latitude, longitude)
+WHERE stores.id = (SELECT store_id FROM scooters WHERE scooters.code = position.code || '-01')
+  AND stores.latitude IS NULL;
+
 -- An account of every role but admin (the first admin comes from FIRST_ADMIN_EMAIL): an operator, a
 -- chain manager, and at every store two couriers and a technician. Their store is the store of the
 -- scooter XX-01, so a renamed store keeps its accounts. Their identities in Keycloak, with

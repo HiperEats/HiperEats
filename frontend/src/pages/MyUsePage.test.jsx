@@ -1,0 +1,162 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { json, loggedInAs, renderAt, stubApi } from '../test/helpers'
+
+const ACTIVE = '/api/v1/bookings?active=true'
+const USE = '/api/v1/bookings/7'
+
+// Winter: Lisbon is UTC+0, so 19:00 UTC is 19:00 in Lisbon.
+const IN_USE = {
+  id: 7,
+  scooterCode: 'AV-01',
+  status: 'IN_USE',
+  deliveryAddress: 'Rua Direita 10, Aveiro',
+  deliveryDistanceKm: 1.5,
+  shiftId: 9,
+  reservedAt: null,
+  startedAt: '2026-12-09T19:00:00Z',
+}
+
+function ended(amount) {
+  return {
+    id: 7,
+    scooterCode: 'AV-01',
+    status: 'ENDED',
+    startedAt: '2026-12-09T19:00:00Z',
+    endedAt: '2026-12-09T19:40:00Z',
+    overtimeCharge: { amount, currency: 'EUR', chargedTo: 'CHAIN' },
+  }
+}
+
+/** The courier opens the page with these answers of the API. */
+async function openMyUse(answers) {
+  stubApi(answers)
+  loggedInAs('COURIER')
+  renderAt('/my-use')
+  await screen.findByRole('heading', { name: 'My use' })
+}
+
+describe('MyUsePage (HE-34)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+  })
+
+  it('when the courier has a use in progress, shows its scooter, start in Lisbon time and delivery', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]) })
+
+    expect(await screen.findByTestId('use-scooter')).toHaveTextContent('AV-01')
+    expect(screen.getByTestId('use-started')).toHaveTextContent('19:00')
+    expect(screen.getByText('Rua Direita 10, Aveiro')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'End use' })).toBeEnabled()
+  })
+
+  it('when the courier ends the use, sends the update of the booking to ENDED', async () => {
+    const patch = vi.fn(() => json(200, ended(0)))
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]), [USE]: patch })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'End use' }))
+
+    await screen.findByTestId('use-ended')
+    const [request] = patch.mock.calls[0]
+    expect(request.method).toBe('PATCH')
+    expect(JSON.parse(request.body)).toEqual({ status: 'ENDED' })
+    expect(new Headers(request.headers).get('Authorization')).toBe('Bearer token-of-COURIER')
+  })
+
+  it('BR7: when the use had overtime, says what the chain is charged and that the courier pays nothing', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]), [USE]: json(200, ended(2)) })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'End use' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Use of AV-01 ended at 19:40.')
+    expect(screen.getByTestId('overtime-charge')).toHaveTextContent(
+      'Overtime charged to the chain: €2.00. You pay nothing.',
+    )
+    expect(screen.queryByRole('button', { name: 'End use' })).not.toBeInTheDocument()
+  })
+
+  it('BR7: when the use had no overtime, says that nothing is charged', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]), [USE]: json(200, ended(0)) })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'End use' }))
+
+    expect(await screen.findByTestId('overtime-charge')).toHaveTextContent('No overtime charged.')
+  })
+
+  it('BR12: when the platform refuses the end, shows its reason and keeps the use', async () => {
+    await openMyUse({
+      [ACTIVE]: json(200, [IN_USE]),
+      [USE]: json(422, {
+        rule: 'BR12',
+        detail: 'Scooter AV-01 is 51 m from its store, outside the parking area of 50 m',
+      }),
+    })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'End use' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Scooter AV-01 is 51 m from its store, outside the parking area of 50 m',
+    )
+    expect(screen.getByTestId('use-scooter')).toHaveTextContent('AV-01')
+    expect(screen.getByRole('button', { name: 'End use' })).toBeEnabled()
+  })
+
+  it('after the use ends, moves the focus to the result, so keyboard users keep their place', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]), [USE]: json(200, ended(0)) })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'End use' }))
+
+    await waitFor(() => expect(screen.getByTestId('use-ended')).toHaveFocus())
+  })
+
+  it('when the use is no longer in progress (an earlier answer was lost), loads the active booking again', async () => {
+    // The use was ended by a request whose answer never came: the platform has no use in progress.
+    let endedBefore = false
+    await openMyUse({
+      [ACTIVE]: () => json(200, endedBefore ? [] : [IN_USE]),
+      [USE]: () => {
+        endedBefore = true
+        return json(404, { title: 'No use in progress', detail: 'No use 7 in progress' })
+      },
+    })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'End use' }))
+
+    expect(await screen.findByTestId('no-use')).toHaveTextContent('You have no use in progress.')
+    expect(screen.queryByRole('button', { name: 'End use' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('when the end fails without a reason, says to try again', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]), [USE]: () => Promise.reject(new Error('offline')) })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'End use' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The use could not be ended. Try again.')
+  })
+
+  it('when the courier has no active booking, says there is no use in progress', async () => {
+    await openMyUse({ [ACTIVE]: json(200, []) })
+
+    expect(await screen.findByTestId('no-use')).toHaveTextContent('You have no use in progress.')
+    expect(screen.queryByRole('button', { name: 'End use' })).not.toBeInTheDocument()
+  })
+
+  it('when the active booking is a reservation, says to start its use from Available scooters', async () => {
+    await openMyUse({
+      [ACTIVE]: json(200, [{ ...IN_USE, status: 'RESERVED', reservedAt: '2026-12-09T18:55:00Z', startedAt: null }]),
+    })
+
+    expect(await screen.findByTestId('reservation')).toHaveTextContent(
+      'You reserved AV-01. Start its use from Available scooters.',
+    )
+    expect(screen.queryByRole('button', { name: 'End use' })).not.toBeInTheDocument()
+  })
+
+  it('when the use cannot be loaded, says so', async () => {
+    await openMyUse({ [ACTIVE]: json(500, {}) })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your use could not be loaded. Try again.')
+  })
+})
