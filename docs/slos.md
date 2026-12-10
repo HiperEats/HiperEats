@@ -35,8 +35,9 @@ Measurement details marked **(proposal)** are for HE-475 and HE-478 to confirm.
   Prometheus **(proposal)**.
 - **Errors:** refusals (4xx, such as 409 and 422) are correct answers and do not count (spec, SLO5). In k6, a
   request with no answer counts as an error **(proposal)**.
-- **Why logging in has more time:** it is the only flow that calls Keycloak on every request, to check a password hash
-  that is slow on purpose, and the VM has 2 CPUs.
+- **Why logging in has more time:** it is the only flow that calls Keycloak each time, once per log-in, to check a
+  password hash that is slow on purpose, and the VM has 2 CPUs. The other flows check the access token in the
+  backend, with the public keys of Keycloak, which it keeps for 5 minutes.
 - SLO1 also covers reserving a scooter (HE-33) and ending a use (HE-34), with the same target, once they are in
   `dev`.
 
@@ -108,8 +109,10 @@ sum(rate(http_server_requests_seconds_count{uri!~"/actuator.*", status=~"5.."}[5
 avg_over_time(up{job="hipereats-backend"}[7d]) < 0.98
 ```
 
-- The alert on the whole API is needed besides the ones per flow: when the database or Keycloak is down while a
-  token is checked, the 503 is recorded with `uri="UNKNOWN"`, not with the path of the flow.
+- The alert on the whole API is needed besides the ones per flow: when a token cannot be checked, the 503 is
+  recorded with `uri="UNKNOWN"`, not with the path of the flow. That happens while the database is down, and while
+  Keycloak is down once the backend has to fetch its keys again. A log-in that fails because Keycloak is down
+  counts under `/api/v1/sessions`.
 - To warn while the backend is down, instead of when the week is lost: `up{job="hipereats-backend"} == 0` for 2
   minutes **(proposal)**, which leaves time for the restart of a deployment.
 - `up` says that the backend answers. With the database or Keycloak down it can still be 1; that shows in the
@@ -126,8 +129,8 @@ avg_over_time(up{job="hipereats-backend"}[7d]) < 0.98
 ## Open points
 
 - The QA Manual (T5 in section 1, and section 5.4) still has the SLOs of the specification under review in HE-52.
-  That task is done and the specification says they were confirmed in iteration 2, so the QA Manual has to be
-  corrected.
+  That task is done and the specification says they were confirmed in iteration 2. Daniel corrects both places in
+  HE-475, which updates the same parts of the manual with the k6 results.
 - SLO6 to SLO8 are not in the specification yet: add them to section 4.2.
 - No value was measured under load on the deployment VM. If HE-475 misses a target, the team and the Product Owner
   decide whether to improve the platform or change the target; the threshold is never loosened just to pass.
