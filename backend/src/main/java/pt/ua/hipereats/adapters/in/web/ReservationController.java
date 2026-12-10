@@ -7,24 +7,29 @@ import java.net.URI;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import pt.ua.hipereats.application.port.in.CancelReservationUseCase;
 import pt.ua.hipereats.application.port.in.ReserveScooterUseCase;
 import pt.ua.hipereats.domain.booking.Booking;
 
-/** A courier reserves a scooter for a delivery (HE-33). */
+/** A courier reserves a scooter for a delivery (HE-33) and cancels a reservation (HE-38). */
 @RestController
 @RequestMapping("/api/v1/bookings/reservations")
 @Tag(name = "Bookings", description = "The couriers' reservations of scooters")
 public class ReservationController {
 
     private final ReserveScooterUseCase reserve;
+    private final CancelReservationUseCase cancellation;
 
-    public ReservationController(ReserveScooterUseCase reserve) {
+    public ReservationController(ReserveScooterUseCase reserve, CancelReservationUseCase cancellation) {
         this.reserve = reserve;
+        this.cancellation = cancellation;
     }
 
     /**
@@ -54,5 +59,24 @@ public class ReservationController {
                 .buildAndExpand(reservation.id())
                 .toUri();
         return ResponseEntity.created(location).body(BookingResponse.from(reservation));
+    }
+
+    /**
+     * The logged-in courier cancels their reservation while it is valid (HE-38, BR5); its scooter is
+     * available again at once. 200 with the cancelled reservation; 403 not a courier, or another
+     * courier's reservation; 404 unknown booking; 409 the reservation expired or already became a use.
+     *
+     * @param id the booking id of the reservation
+     * @param courier the logged-in courier, whose name is the email of the account
+     */
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('COURIER')")
+    @Operation(summary = "Cancel the courier's reservation while it is valid (courier)")
+    @ApiResponse(responseCode = "200", description = "Reservation cancelled; its scooter is available again")
+    @ApiResponse(responseCode = "403", description = "Not a courier, or the reservation is another courier's")
+    @ApiResponse(responseCode = "404", description = "No booking with this id")
+    @ApiResponse(responseCode = "409", description = "The reservation expired (BR5) or already became a use")
+    public BookingResponse cancel(@PathVariable long id, Authentication courier) {
+        return BookingResponse.from(cancellation.cancel(courier.getName(), id));
     }
 }
