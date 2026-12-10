@@ -23,7 +23,7 @@ From the repository root, with your `.env` (`DEMO_PASSWORD` and the first admin 
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.e2e.yml up --build --wait
-docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < frontend/e2e/core/shift-now.sql
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < frontend/e2e/core/shift-now.sql
 cd frontend
 npx playwright install chromium   # first time only
 set -a && . ../.env && set +a && npm run test:e2e
