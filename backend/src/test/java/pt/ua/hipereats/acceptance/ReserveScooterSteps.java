@@ -169,6 +169,11 @@ public class ReserveScooterSteps {
                     .isEqualTo("RESERVED");
             return;
         }
+        if (result.equals("cancelled")) {
+            // HE-38: the cancellation itself is sent in CancelReservationSteps; this checks the booking.
+            assertThat(lastStatusOfLoggedInCourier()).isEqualTo("CANCELLED");
+            return;
+        }
         String prefix = "refused because ";
         Refusal refusal = result.startsWith(prefix) ? REFUSALS.get(result.substring(prefix.length())) : null;
         if (refusal == null) {
@@ -202,11 +207,15 @@ public class ReserveScooterSteps {
     @Then("the reservation has expired")
     public void theReservationHasExpired() {
         expire.expireReservations();
-        String status = jdbc.sql("SELECT status FROM bookings WHERE courier_id = :courier ORDER BY id DESC LIMIT 1")
+        assertThat(lastStatusOfLoggedInCourier()).isEqualTo("EXPIRED");
+    }
+
+    /** The status of the logged-in courier's latest booking. */
+    private String lastStatusOfLoggedInCourier() {
+        return jdbc.sql("SELECT status FROM bookings WHERE courier_id = :courier ORDER BY id DESC LIMIT 1")
                 .param("courier", idOf(accounts.loggedInEmail()))
                 .query(String.class)
                 .single();
-        assertThat(status).isEqualTo("EXPIRED");
     }
 
     private long idOf(String email) {
