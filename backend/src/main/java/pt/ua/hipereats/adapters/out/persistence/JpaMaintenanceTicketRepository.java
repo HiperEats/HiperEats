@@ -1,10 +1,11 @@
 package pt.ua.hipereats.adapters.out.persistence;
 
+import java.util.Optional;
 import org.springframework.stereotype.Component;
 import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 
-/** The maintenance tickets in PostgreSQL (HE-34). */
+/** The maintenance tickets in PostgreSQL (HE-34, HE-202). */
 @Component
 class JpaMaintenanceTicketRepository implements MaintenanceTicketRepository {
 
@@ -17,5 +18,10 @@ class JpaMaintenanceTicketRepository implements MaintenanceTicketRepository {
     @Override
     public MaintenanceTicket save(MaintenanceTicket ticket) {
         return tickets.saveAndFlush(MaintenanceTicketEntity.from(ticket)).toDomain();
+    }
+
+    @Override
+    public Optional<MaintenanceTicket> findById(long id) {
+        return tickets.findById(id).map(MaintenanceTicketEntity::toDomain);
     }
 }

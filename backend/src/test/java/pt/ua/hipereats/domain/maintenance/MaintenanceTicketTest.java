@@ -36,7 +36,7 @@ class MaintenanceTicketTest {
     @Requirement("HE-34")
     void whenAFaultTicketHasNoFaultCode_thenItIsRefused() {
         assertThatThrownBy(() ->
-                        new MaintenanceTicket(null, "AV-01", TicketReason.FAULT, null, TicketStatus.OPEN, NOW, 7L))
+                        new MaintenanceTicket(null, "AV-01", TicketReason.FAULT, null, TicketStatus.OPEN, NOW, 7L, null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

@@ -1,0 +1,54 @@
+package pt.ua.hipereats.adapters.in.web;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import pt.ua.hipereats.application.port.in.AssignTicketUseCase;
+import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
+import pt.ua.hipereats.domain.maintenance.TicketReason;
+import pt.ua.hipereats.domain.maintenance.TicketStatus;
+
+/** REST resource of the maintenance tickets. Only an operator assigns them (HE-202). */
+@RestController
+@RequestMapping("/api/v1/maintenance-tickets")
+@Tag(name = "Maintenance", description = "The maintenance tickets of the scooters")
+public class MaintenanceTicketController {
+
+    private final AssignTicketUseCase assignTicket;
+
+    public MaintenanceTicketController(AssignTicketUseCase assignTicket) {
+        this.assignTicket = assignTicket;
+    }
+
+    /** The operator assigns a ticket to an active technician (HE-202). */
+    @PatchMapping("/{id}")
+    @PreAuthorize("hasRole('OPERATOR')")
+    @Operation(summary = "Assign a maintenance ticket to a technician (operator)")
+    @ApiResponse(responseCode = "200", description = "The ticket, assigned to the technician")
+    @ApiResponse(responseCode = "403", description = "Not an operator")
+    @ApiResponse(responseCode = "404", description = "No ticket with this id")
+    @ApiResponse(responseCode = "409", description = "The ticket is resolved and cannot be reassigned")
+    @ApiResponse(responseCode = "422", description = "The account is not an active technician")
+    public MaintenanceTicketResponse assign(
+            @PathVariable long id, @RequestBody AssignTechnicianRequest request) {
+        return MaintenanceTicketResponse.from(assignTicket.assign(id, request.technicianId()));
+    }
+
+    /** The account of the technician to assign the ticket to. */
+    public record AssignTechnicianRequest(long technicianId) {}
+
+    public record MaintenanceTicketResponse(
+            Long id, String scooterCode, TicketReason reason, TicketStatus status, Long technicianId) {
+
+        static MaintenanceTicketResponse from(MaintenanceTicket ticket) {
+            return new MaintenanceTicketResponse(
+                    ticket.id(), ticket.scooterCode(), ticket.reason(), ticket.status(), ticket.technicianId());
+        }
+    }
+}

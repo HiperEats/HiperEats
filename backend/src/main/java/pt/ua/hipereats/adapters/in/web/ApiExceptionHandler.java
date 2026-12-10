@@ -18,12 +18,15 @@ import pt.ua.hipereats.application.EmailAlreadyUsedException;
 import pt.ua.hipereats.application.IdentityProviderUnavailableException;
 import pt.ua.hipereats.application.InvalidCredentialsException;
 import pt.ua.hipereats.application.NoActiveUseException;
+import pt.ua.hipereats.application.NotAnActiveTechnicianException;
 import pt.ua.hipereats.application.PasswordRejectedException;
 import pt.ua.hipereats.application.ReservationExpiredException;
 import pt.ua.hipereats.domain.account.InvalidAccountException;
 import pt.ua.hipereats.domain.booking.BookingNotFoundException;
 import pt.ua.hipereats.domain.booking.BookingRefusedException;
 import pt.ua.hipereats.domain.booking.ReservationNoLongerActiveException;
+import pt.ua.hipereats.domain.maintenance.MaintenanceTicketNotFoundException;
+import pt.ua.hipereats.domain.maintenance.TicketAlreadyResolvedException;
 import pt.ua.hipereats.domain.fleet.ScooterCodeAlreadyUsedException;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
 import pt.ua.hipereats.domain.fleet.ScooterStateChangeRefusedException;
@@ -189,6 +192,29 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
         problem.setTitle("Reservation no longer active");
         problem.setProperty("rule", "BR5");
+        return problem;
+    }
+
+    @ExceptionHandler(MaintenanceTicketNotFoundException.class)
+    ProblemDetail maintenanceTicketNotFound(MaintenanceTicketNotFoundException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+        problem.setTitle("Maintenance ticket not found");
+        return problem;
+    }
+
+    /** A resolved ticket cannot be assigned again (HE-202): a state conflict. */
+    @ExceptionHandler(TicketAlreadyResolvedException.class)
+    ProblemDetail ticketAlreadyResolved(TicketAlreadyResolvedException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problem.setTitle("Ticket already resolved");
+        return problem;
+    }
+
+    /** The account is not an active technician (HE-202): a business rule, so 422. */
+    @ExceptionHandler(NotAnActiveTechnicianException.class)
+    ProblemDetail notAnActiveTechnician(NotAnActiveTechnicianException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
+        problem.setTitle("Not an active technician");
         return problem;
     }
 
