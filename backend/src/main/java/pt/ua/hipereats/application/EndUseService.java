@@ -12,7 +12,9 @@ import org.springframework.transaction.support.TransactionOperations;
 import pt.ua.hipereats.application.port.in.ActiveBookingQuery;
 import pt.ua.hipereats.application.port.in.EndUseUseCase;
 import pt.ua.hipereats.application.port.out.BookingRepository;
+import pt.ua.hipereats.application.port.out.ChargeRepository;
 import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
+import pt.ua.hipereats.application.port.out.PaymentGateway;
 import pt.ua.hipereats.application.port.out.ScooterFaultRepository;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
 import pt.ua.hipereats.application.port.out.ShiftRepository;
@@ -25,6 +27,8 @@ import pt.ua.hipereats.domain.booking.Booking;
 import pt.ua.hipereats.domain.booking.BookingRefusedException;
 import pt.ua.hipereats.domain.booking.BookingStatus;
 import pt.ua.hipereats.domain.booking.OvertimeRule;
+import pt.ua.hipereats.domain.charge.Charge;
+import pt.ua.hipereats.domain.charge.PaymentFailedException;
 import pt.ua.hipereats.domain.fleet.GeoPosition;
 import pt.ua.hipereats.domain.fleet.LowBatteryRule;
 import pt.ua.hipereats.domain.fleet.ParkingAreaRule;
@@ -41,6 +45,8 @@ import pt.ua.hipereats.domain.telemetry.TelemetryReading;
  * the parking area of its own store (BR12), and not at another store (BR6). Then the overtime is
  * charged to the chain (BR7), and the scooter is available again, or in maintenance with an open
  * ticket when its battery is at or below the alert level or it reported a fault during the use (BR8).
+ * The charge is recorded with the end, and paid through the payment gateway once the end is stored (HE-204):
+ * a refused payment leaves the charge FAILED, and the use still ends.
  */
 @Service
 public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
@@ -61,6 +67,8 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
     private final LowBatteryRule lowBattery;
     private final Clock clock;
     private final TransactionOperations transaction;
+    private final ChargeRepository charges;
+    private final PaymentGateway payments;
 
     @SuppressWarnings("java:S107") // one port or rule per dependency
     public EndUseService(
@@ -76,7 +84,9 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
             OvertimeRule overtimeRule,
             LowBatteryRule lowBattery,
             Clock clock,
-            TransactionOperations transaction) {
+            TransactionOperations transaction,
+            ChargeRepository charges,
+            PaymentGateway payments) {
         this.accounts = accounts;
         this.bookings = bookings;
         this.scooters = scooters;
@@ -90,11 +100,15 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
         this.lowBattery = lowBattery;
         this.clock = clock;
         this.transaction = transaction;
+        this.charges = charges;
+        this.payments = payments;
     }
 
     @Override
     public Booking end(String courierEmail, long bookingId) {
-        return transaction.execute(status -> endInTransaction(courierEmail, bookingId));
+        Ending ending = transaction.execute(status -> endInTransaction(courierEmail, bookingId));
+        ending.pendingCharge().ifPresent(this::payOvertime);
+        return ending.booking();
     }
 
     @Override
@@ -104,7 +118,10 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
                 .flatMap(courier -> bookings.findActiveByCourier(courier.id()));
     }
 
-    private Booking endInTransaction(String courierEmail, long bookingId) {
+    /** The ended use, and its overtime charge still to pay, if the use had overtime after the grace (BR7). */
+    private record Ending(Booking booking, Optional<Charge> pendingCharge) {}
+
+    private Ending endInTransaction(String courierEmail, long bookingId) {
         Instant now = clock.instant();
         UserAccount courier = accounts.findByEmail(UserAccount.normalizeEmail(courierEmail))
                 .orElseThrow(() -> new NoActiveUseException(bookingId));
@@ -135,8 +152,12 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
         }
         checkParkedAtItsStore(scooter, new GeoPosition(reading.latitude(), reading.longitude()));
 
-        BigDecimal charge = overtimeRule.charge(overtimeRule.overtime(use.startedAt(), shiftEnd(use), now));
-        Booking ended = bookings.save(use.end(now, charge));
+        BigDecimal overtimeCharge = overtimeRule.charge(overtimeRule.overtime(use.startedAt(), shiftEnd(use), now));
+        Booking ended = bookings.save(use.end(now, overtimeCharge));
+        // Recorded in the same transaction as the end; paid once the end is stored (see end).
+        Optional<Charge> pendingCharge = overtimeCharge.signum() > 0
+                ? Optional.of(charges.save(Charge.overtime(bookingId, overtimeCharge, now)))
+                : Optional.empty();
 
         Optional<String> fault = faultDuring(use, reading);
         if (fault.isPresent() || lowBattery.isLow(reading.batteryPercent())) {
@@ -146,7 +167,22 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
         } else {
             scooters.update(scooter.endUse(), scooter.state());
         }
-        return ended;
+        return new Ending(ended, pendingCharge);
+    }
+
+    /**
+     * BR7: the charge is paid after the end is stored, outside the transaction, so that a slow payment does
+     * not hold the scooter. A refusal or no answer leaves the charge FAILED; it is not retried in the MVP.
+     */
+    private void payOvertime(Charge pending) {
+        String reference;
+        try {
+            reference = payments.charge(pending);
+        } catch (PaymentFailedException refusedOrSilent) {
+            charges.save(pending.failed());
+            return;
+        }
+        charges.save(pending.paid(reference));
     }
 
     /** BR12 and BR6: the scooter is locked within the parking area of its own store, not of another. */
