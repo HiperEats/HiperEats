@@ -30,6 +30,7 @@ import pt.ua.hipereats.domain.fleet.LowBatteryRule;
 import pt.ua.hipereats.domain.fleet.ParkingAreaRule;
 import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
+import pt.ua.hipereats.domain.maintenance.SlaRule;
 import pt.ua.hipereats.domain.shift.Shift;
 import pt.ua.hipereats.domain.telemetry.TelemetryReading;
 
@@ -59,6 +60,7 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
     private final ParkingAreaRule parkingArea;
     private final OvertimeRule overtimeRule;
     private final LowBatteryRule lowBattery;
+    private final SlaRule sla;
     private final Clock clock;
     private final TransactionOperations transaction;
 
@@ -75,6 +77,7 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
             ParkingAreaRule parkingArea,
             OvertimeRule overtimeRule,
             LowBatteryRule lowBattery,
+            SlaRule sla,
             Clock clock,
             TransactionOperations transaction) {
         this.accounts = accounts;
@@ -88,6 +91,7 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
         this.parkingArea = parkingArea;
         this.overtimeRule = overtimeRule;
         this.lowBattery = lowBattery;
+        this.sla = sla;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -141,8 +145,9 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
         Optional<String> fault = faultDuring(use, reading);
         if (fault.isPresent() || lowBattery.isLow(reading.batteryPercent())) {
             scooters.update(scooter.endUseInMaintenance(), scooter.state());
-            tickets.save(fault.map(code -> MaintenanceTicket.fault(scooter.code(), code, now, bookingId))
-                    .orElseGet(() -> MaintenanceTicket.lowBattery(scooter.code(), now, bookingId)));
+            // HE-200: stub, the deadline of BR9 is not used yet.
+            tickets.save(fault.map(code -> MaintenanceTicket.fault(scooter.code(), code, now, now, bookingId))
+                    .orElseGet(() -> MaintenanceTicket.lowBattery(scooter.code(), now, now, bookingId)));
         } else {
             scooters.update(scooter.endUse(), scooter.state());
         }
