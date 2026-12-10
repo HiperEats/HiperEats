@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { json, loggedInAs, renderAt, stubApi } from '../test/helpers'
 
@@ -100,6 +100,32 @@ describe('MyUsePage (HE-34)', () => {
     )
     expect(screen.getByTestId('use-scooter')).toHaveTextContent('AV-01')
     expect(screen.getByRole('button', { name: 'End use' })).toBeEnabled()
+  })
+
+  it('after the use ends, moves the focus to the result, so keyboard users keep their place', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]), [USE]: json(200, ended(0)) })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'End use' }))
+
+    await waitFor(() => expect(screen.getByTestId('use-ended')).toHaveFocus())
+  })
+
+  it('when the use is no longer in progress (an earlier answer was lost), loads the active booking again', async () => {
+    // The use was ended by a request whose answer never came: the platform has no use in progress.
+    let endedBefore = false
+    await openMyUse({
+      [ACTIVE]: () => json(200, endedBefore ? [] : [IN_USE]),
+      [USE]: () => {
+        endedBefore = true
+        return json(404, { title: 'No use in progress', detail: 'No use 7 in progress' })
+      },
+    })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'End use' }))
+
+    expect(await screen.findByTestId('no-use')).toHaveTextContent('You have no use in progress.')
+    expect(screen.queryByRole('button', { name: 'End use' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('when the end fails without a reason, says to try again', async () => {

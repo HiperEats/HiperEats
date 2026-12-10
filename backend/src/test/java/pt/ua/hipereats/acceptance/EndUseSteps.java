@@ -2,6 +2,8 @@ package pt.ua.hipereats.acceptance;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.cucumber.java.Before;
+import io.cucumber.java.Scenario;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -244,12 +246,30 @@ public class EndUseSteps {
         response.expectStatus().isOk().expectBody().jsonPath("$.status").isEqualTo("ENDED");
     }
 
+    /** The rule of the scenario (its tag @BR6 or @BR12), which the refusal must name. */
+    private String scenarioRule;
+
+    @Before
+    public void ruleOfTheScenario(Scenario scenario) {
+        scenarioRule = scenario.getSourceTagNames().stream()
+                .filter(tag -> tag.matches("@BR\\d+"))
+                .map(tag -> tag.substring(1))
+                .findFirst()
+                .orElse(null);
+    }
+
     @Then("the end of the use is refused")
     public void theEndIsRefused() {
+        if (scenarioRule == null) {
+            throw new IllegalStateException("A refused end is tagged with the rule that refuses it");
+        }
         response.expectStatus()
                 .isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
                 .expectHeader()
-                .contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+                .contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.rule")
+                .isEqualTo(scenarioRule);
     }
 
     @Then("scooter {string} is available")

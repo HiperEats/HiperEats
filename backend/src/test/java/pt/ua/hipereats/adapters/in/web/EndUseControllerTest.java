@@ -41,7 +41,6 @@ import pt.ua.hipereats.domain.booking.BookingStatus;
 /** PATCH /api/v1/bookings/{id}: a courier ends their use; GET ?active=true: their active booking (HE-34). */
 @WebMvcTest(EndUseController.class)
 @Import(SecurityConfiguration.class)
-@Requirement("HE-34")
 class EndUseControllerTest {
 
     private static final String RITA = "rita@example.test";
@@ -83,6 +82,7 @@ class EndUseControllerTest {
     }
 
     @Test
+    @Requirement("HE-34")
     @DisplayName("BR7: the ended use shows the overtime charged to the chain")
     void whenCourierEndsTheirUse_then200WithTheEndedUseAndItsOvertimeChargedToTheChain() {
         given(endUse.end(RITA, 7L)).willReturn(inUse().end(ENDED, new BigDecimal("2.00")));
@@ -98,6 +98,7 @@ class EndUseControllerTest {
     }
 
     @ParameterizedTest
+    @Requirement("HE-34")
     @ValueSource(strings = {"{}", "{\"status\": \"IN_USE\"}", "{\"status\": \"RESERVED\"}", "{\"status\": \"ended\"}"})
     void whenTheBodyDoesNotEndTheUse_then400(String body) {
         assertThat(patch(body, courier())).hasStatus(HttpStatus.BAD_REQUEST);
@@ -105,6 +106,7 @@ class EndUseControllerTest {
     }
 
     @Test
+    @Requirement("HE-34")
     @DisplayName("BR12: a scooter not locked within the parking area of its store refuses the end with 422")
     void whenABusinessRuleRefusesTheEnd_then422NamingTheRule() {
         given(endUse.end(RITA, 7L)).willThrow(new BookingRefusedException("BR12", "Scooter AV-01 is not locked"));
@@ -116,6 +118,7 @@ class EndUseControllerTest {
     }
 
     @Test
+    @Requirement("HE-34")
     void whenTheUseIsAnotherCouriers_then403() {
         given(endUse.end(RITA, 7L)).willThrow(new BookingOfAnotherCourierException(7L));
 
@@ -123,6 +126,7 @@ class EndUseControllerTest {
     }
 
     @Test
+    @Requirement("HE-34")
     void whenTheCourierHasNoSuchUseInProgress_then404() {
         given(endUse.end(RITA, 7L)).willThrow(new NoActiveUseException(7L));
 
@@ -130,6 +134,7 @@ class EndUseControllerTest {
     }
 
     @ParameterizedTest
+    @Requirement("HE-34")
     @ValueSource(strings = {"OPERATOR", "TECHNICIAN", "CHAIN_MANAGER", "ADMIN"})
     void whenUserIsNotACourier_then403(String role) {
         assertThat(patch(END, jwt().authorities(new SimpleGrantedAuthority("ROLE_" + role))))
@@ -138,6 +143,7 @@ class EndUseControllerTest {
     }
 
     @Test
+    @Requirement("HE-34")
     void whenNoToken_then401() {
         assertThat(mvc.patch()
                         .uri(USE)
@@ -148,6 +154,7 @@ class EndUseControllerTest {
     }
 
     @Test
+    @Requirement("HE-34")
     void whenTheCourierHasAUseInProgress_thenTheActiveBookingsListIt() {
         given(activeBookings.findActive(RITA)).willReturn(Optional.of(inUse()));
 
@@ -161,6 +168,7 @@ class EndUseControllerTest {
     }
 
     @Test
+    @Requirement("HE-34")
     void whenTheCourierHasNoActiveBooking_thenTheListIsEmpty() {
         given(activeBookings.findActive(RITA)).willReturn(Optional.empty());
 
@@ -172,6 +180,7 @@ class EndUseControllerTest {
     }
 
     @Test
+    @Requirement("HE-34")
     void whenAnOperatorAsksForTheActiveBookings_then403() {
         assertThat(mvc.get()
                         .uri("/api/v1/bookings?active=true")

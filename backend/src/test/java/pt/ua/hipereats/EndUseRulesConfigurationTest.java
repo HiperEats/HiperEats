@@ -15,7 +15,6 @@ import pt.ua.hipereats.domain.fleet.ParkingAreaRule;
 import pt.ua.hipereats.domain.fleet.Positions;
 
 /** The values of ending a use come from configuration (AGENTS.md, section 4), not from constants. */
-@Requirement("HE-34")
 class EndUseRulesConfigurationTest {
 
     private static final GeoPosition STORE = new GeoPosition(40.6405, -8.6538);
@@ -31,6 +30,7 @@ class EndUseRulesConfigurationTest {
                     "hipereats.rules.overtime.fee-per-period-eur=2.00");
 
     @Test
+    @Requirement("HE-34")
     @DisplayName("BR12: the radius of the parking area is read from hipereats.rules.parking-area.radius-m")
     void whenTheRadiusIsConfiguredAt80Metres_thenTheRuleUsesIt() {
         application
@@ -44,6 +44,7 @@ class EndUseRulesConfigurationTest {
     }
 
     @Test
+    @Requirement("HE-34")
     @DisplayName("BR7: the maximum use, grace, period and fee are read from configuration")
     void whenTheOvertimeValuesAreConfigured_thenTheRuleUsesThem() {
         application
@@ -62,6 +63,7 @@ class EndUseRulesConfigurationTest {
     }
 
     @Test
+    @Requirement("HE-34")
     void whenTheFeeIsNotConfigured_thenTheApplicationDoesNotStart() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(PropertyPlaceholderAutoConfiguration.class))

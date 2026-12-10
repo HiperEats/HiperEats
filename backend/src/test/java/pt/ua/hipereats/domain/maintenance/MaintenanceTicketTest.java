@@ -7,12 +7,12 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
-@Requirement("HE-34")
 class MaintenanceTicketTest {
 
     private static final Instant NOW = Instant.parse("2026-12-09T19:40:00Z");
 
     @Test
+    @Requirement("HE-34")
     void whenAUseEndsWithLowBattery_thenAnOpenTicketForLowBatteryIsOpened() {
         MaintenanceTicket ticket = MaintenanceTicket.lowBattery("AV-01", NOW, 7L);
 
@@ -24,6 +24,7 @@ class MaintenanceTicketTest {
     }
 
     @Test
+    @Requirement("HE-34")
     void whenAUseEndsAfterAFault_thenAnOpenTicketKeepsTheFault() {
         MaintenanceTicket ticket = MaintenanceTicket.fault("AV-01", "BRAKE", NOW, 7L);
 
@@ -32,6 +33,7 @@ class MaintenanceTicketTest {
     }
 
     @Test
+    @Requirement("HE-34")
     void whenAFaultTicketHasNoFaultCode_thenItIsRefused() {
         assertThatThrownBy(() ->
                         new MaintenanceTicket(null, "AV-01", TicketReason.FAULT, null, TicketStatus.OPEN, NOW, 7L))

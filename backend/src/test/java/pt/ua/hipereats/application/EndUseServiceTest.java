@@ -47,7 +47,6 @@ import pt.ua.hipereats.domain.shift.Shift;
 import pt.ua.hipereats.domain.telemetry.TelemetryReading;
 
 /** A courier ends their use of a scooter at its store (HE-34). The ports are in-memory fakes. */
-@Requirement("HE-34")
 class EndUseServiceTest {
 
     private static final ZoneId LISBON = ZoneId.of("Europe/Lisbon");
@@ -188,6 +187,7 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-34")
     void whenTheScooterIsLockedAtItsStore_thenTheUseEndsAndTheScooterIsAvailable() {
         Booking ended = endAsRita();
 
@@ -200,6 +200,7 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-34")
     @DisplayName("BR12: a scooter locked 50 m from its store ends the use")
     void whenTheScooterIsLockedAtTheEdgeOfTheParkingArea_thenTheUseEnds() {
         lockedAt(Positions.north(AVEIRO_POSITION, 50), 60);
@@ -209,6 +210,7 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-34")
     @DisplayName("BR12: a scooter locked 51 m from its store cannot end the use")
     void whenTheScooterIsLockedJustOutsideTheParkingArea_thenTheEndIsRefused() {
         lockedAt(Positions.north(AVEIRO_POSITION, 51), 60);
@@ -217,6 +219,7 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-34")
     @DisplayName("BR12: a use cannot end while the scooter is unlocked")
     void whenTheScooterReportsThatItIsUnlocked_thenTheEndIsRefused() {
         telemetry.put("AV-01", reading(now, Positions.north(AVEIRO_POSITION, 10), 60, false, null));
@@ -225,6 +228,25 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-34")
+    @DisplayName("BR12: a reading taken before the use started cannot end it")
+    void whenTheLatestReadingIsFromBeforeTheUseStarted_thenTheEndIsRefused() {
+        telemetry.put("AV-01", reading(at("18:59:59"), Positions.north(AVEIRO_POSITION, 10), 60, true, null));
+
+        assertRefusedBy("BR12");
+    }
+
+    @Test
+    @Requirement("HE-34")
+    @DisplayName("BR12: a reading taken when the use started cannot end it")
+    void whenTheLatestReadingIsFromTheMomentTheUseStarted_thenTheEndIsRefused() {
+        telemetry.put("AV-01", reading(at("19:00"), Positions.north(AVEIRO_POSITION, 10), 60, true, null));
+
+        assertRefusedBy("BR12");
+    }
+
+    @Test
+    @Requirement("HE-34")
     @DisplayName("BR12: a use cannot end before the scooter reports where it is")
     void whenTheScooterHasNotReportedYet_thenTheEndIsRefused() {
         telemetry.clear();
@@ -233,6 +255,7 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-34")
     @DisplayName("BR12: a use cannot end at a store without a position")
     void whenTheStoreOfTheScooterHasNoPosition_thenTheEndIsRefused() {
         stores.removeIf(store -> store.storeId() == AVEIRO);
@@ -241,6 +264,7 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-34")
     @DisplayName("BR6: a use cannot end at another store")
     void whenTheScooterIsLockedAtAnotherStore_thenTheEndIsRefusedByBR6() {
         lockedAt(Positions.north(ILHAVO_POSITION, 10), 60);
@@ -249,6 +273,7 @@ class EndUseServiceTest {
     }
 
     @ParameterizedTest(name = "{0} min of overtime: {1} EUR")
+    @Requirement("HE-34")
     @CsvSource({"15, 0.00", "16, 2.00", "30, 2.00", "31, 4.00"})
     @DisplayName("BR7: overtime after the grace period is charged to the chain")
     void whenTheUseLastsBeyondTheMaximum_thenTheOvertimeIsCharged(long minutes, String charge) {
@@ -259,6 +284,7 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-34")
     @DisplayName("BR7: overtime counts from the end of the shift when it comes before the maximum use")
     void whenTheUseLastsBeyondTheEndOfTheShift_thenTheOvertimeCountsFromIt() {
         bookings.put(USE_ID, useStartedAt(at("21:00")));
@@ -269,6 +295,7 @@ class EndUseServiceTest {
     }
 
     @ParameterizedTest(name = "battery {0} %: {1}")
+    @Requirement("HE-34")
     @CsvSource({"16, AVAILABLE", "15, MAINTENANCE"})
     @DisplayName("BR8: a scooter returned at or below the alert level goes to maintenance")
     void whenTheUseEndsWithThisBattery_thenTheScooterIsInThisState(int battery, ScooterState state) {
@@ -279,6 +306,7 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-34")
     @DisplayName("BR8: a use ended at the alert level opens a ticket for low battery")
     void whenTheUseEndsAtTheAlertLevel_thenAnOpenTicketForLowBatteryIsOpened() {
         lockedAt(Positions.north(AVEIRO_POSITION, 10), 15);
@@ -295,6 +323,7 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-34")
     @DisplayName("BR8: a fault reported during the use sends the scooter to maintenance when the use ends")
     void whenTheScooterReportedAFaultDuringTheUse_thenItGoesToMaintenanceWithATicketForTheFault() {
         faults.put("AV-01", reading(at("19:20"), AVEIRO_POSITION, 70, false, "BRAKE"));
@@ -309,6 +338,7 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-34")
     @DisplayName("BR8: a fault reported in the latest reading also sends the scooter to maintenance")
     void whenTheLockedReadingReportsAFault_thenTheScooterGoesToMaintenance() {
         TelemetryReading faulty = reading(now, Positions.north(AVEIRO_POSITION, 10), 60, true, "BRAKE");
@@ -325,6 +355,7 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-34")
     @DisplayName("BR8: a fault reported before the use started is not this use's")
     void whenTheFaultWasReportedBeforeTheUseStarted_thenTheScooterIsAvailable() {
         faults.put("AV-01", reading(at("18:50"), AVEIRO_POSITION, 70, true, "BRAKE"));
@@ -336,6 +367,7 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-34")
     @DisplayName("BR8: low battery and a fault open one ticket, for the fault")
     void whenTheUseEndsWithLowBatteryAfterAFault_thenOneTicketIsOpenedForTheFault() {
         lockedAt(Positions.north(AVEIRO_POSITION, 10), 10);
@@ -350,6 +382,7 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-34")
     void whenAnotherCourierEndsTheUse_thenItIsForbiddenAndTheScooterIsStillInUse() {
         assertThatThrownBy(() -> service().end(RUI, USE_ID)).isInstanceOf(BookingOfAnotherCourierException.class);
 
@@ -358,11 +391,13 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-34")
     void whenTheUseDoesNotExist_thenThereIsNoActiveUse() {
         assertThatThrownBy(() -> service().end(RITA, 404L)).isInstanceOf(NoActiveUseException.class);
     }
 
     @Test
+    @Requirement("HE-34")
     void whenTheUseHasAlreadyEnded_thenThereIsNoActiveUse() {
         endAsRita();
 
@@ -370,6 +405,7 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-34")
     void whenTheBookingIsAReservation_thenThereIsNoActiveUse() {
         bookings.put(
                 USE_ID,
@@ -388,11 +424,13 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-34")
     void whenTheCourierHasAUseInProgress_thenItIsTheirActiveBooking() {
         assertThat(service().findActive(RITA)).contains(bookings.get(USE_ID));
     }
 
     @Test
+    @Requirement("HE-34")
     void whenTheCourierHasNoBooking_thenTheyHaveNoActiveBooking() {
         assertThat(service().findActive(RUI)).isEmpty();
     }
