@@ -1,4 +1,4 @@
-@HE-34 @wip
+@HE-34
 Feature: End use
   As a courier, I want to end my use at the store, so that the scooter is available again.
 

@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import pt.ua.hipereats.application.AccountDeactivatedException;
 import pt.ua.hipereats.application.AccountNotFoundException;
+import pt.ua.hipereats.application.BookingOfAnotherCourierException;
 import pt.ua.hipereats.application.CannotDeactivateLastAdminException;
 import pt.ua.hipereats.application.CannotDeactivateOwnAccountException;
 import pt.ua.hipereats.application.DeliveryNotAllowedException;
@@ -16,6 +17,7 @@ import pt.ua.hipereats.application.DeliveryRequiredException;
 import pt.ua.hipereats.application.EmailAlreadyUsedException;
 import pt.ua.hipereats.application.IdentityProviderUnavailableException;
 import pt.ua.hipereats.application.InvalidCredentialsException;
+import pt.ua.hipereats.application.NoActiveUseException;
 import pt.ua.hipereats.application.PasswordRejectedException;
 import pt.ua.hipereats.application.ReservationExpiredException;
 import pt.ua.hipereats.domain.account.InvalidAccountException;
@@ -152,6 +154,21 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
         problem.setTitle("Reservation expired");
         problem.setProperty("rule", "BR5");
+        return problem;
+    }
+
+    /** Only the courier of a use can end it (HE-34). */
+    @ExceptionHandler(BookingOfAnotherCourierException.class)
+    ProblemDetail bookingOfAnotherCourier(BookingOfAnotherCourierException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
+        problem.setTitle("Another courier's use");
+        return problem;
+    }
+
+    @ExceptionHandler(NoActiveUseException.class)
+    ProblemDetail noActiveUse(NoActiveUseException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+        problem.setTitle("No use in progress");
         return problem;
     }
 

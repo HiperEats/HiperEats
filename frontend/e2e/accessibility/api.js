@@ -42,6 +42,18 @@ export const AVAILABLE_SCOOTERS = [
   { code: 'AV-03', type: 'STANDARD', batteryPercent: 12 },
 ]
 
+/** The courier's use in progress (HE-34). */
+export const USE_IN_PROGRESS = {
+  id: 7,
+  scooterCode: 'AV-01',
+  status: 'IN_USE',
+  deliveryAddress: 'Rua Direita 10, Aveiro',
+  deliveryDistanceKm: 1.5,
+  shiftId: 9,
+  reservedAt: null,
+  startedAt: '2026-12-09T19:00:00Z',
+}
+
 export function scooter(state) {
   return { code: 'AV-01', type: 'STANDARD', state, storeId: 1 }
 }
