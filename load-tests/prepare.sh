@@ -35,10 +35,13 @@ publish_battery() {
 }
 
 if [ "${1:-}" = clean ]; then
-  # The shifts and bookings of a courier go with the account.
+  # The shifts and bookings of a courier go with the account, but maintenance tickets stay on the scooter.
   sql <<SQL
 DELETE FROM user_accounts WHERE $COURIERS;
 CREATE TEMP TABLE load_stores AS SELECT DISTINCT store_id FROM scooters WHERE code = 'LT-01';
+DELETE FROM maintenance_tickets WHERE scooter_code IN (
+  SELECT code FROM scooters WHERE code ~ '^LT-[0-9]{2}$' AND store_id IN (SELECT store_id FROM load_stores)
+);
 DELETE FROM scooters WHERE code ~ '^LT-[0-9]{2}$' AND store_id IN (SELECT store_id FROM load_stores);
 DELETE FROM stores WHERE id IN (SELECT store_id FROM load_stores);
 SQL
