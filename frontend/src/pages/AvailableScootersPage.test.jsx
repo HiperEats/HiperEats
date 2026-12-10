@@ -359,4 +359,62 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
       })
     })
   })
+
+  describe('cancel the reservation (HE-38, BR5)', () => {
+    const RESERVATIONS = '/api/v1/bookings/reservations'
+    const CANCEL_43 = '/api/v1/bookings/reservations/43'
+
+    /** The courier reserves SC-002 for the delivery; the reservation is shown with its cancel button. */
+    async function reserveSc002(responses) {
+      await openPage({
+        [AVAILABLE_FOR_1_5_KM]: json(200, [SC001, SC002]),
+        [RESERVATIONS]: json(201, { id: 43, scooterCode: 'SC-002', status: 'RESERVED' }),
+        ...responses,
+      })
+      fireEvent.change(screen.getByLabelText('Delivery address'), { target: { value: 'Rua Direita 10' } })
+      searchFor('1.5')
+      await screen.findByRole('list', { name: 'Available scooters' })
+      fireEvent.click(screen.getByRole('button', { name: 'Reserve SC-002' }))
+      await screen.findByTestId('reservation-made')
+    }
+
+    it('when the courier cancels the reservation, sends the cancellation and says the scooter is available again', async () => {
+      await reserveSc002({ [CANCEL_43]: json(200, { id: 43, scooterCode: 'SC-002', status: 'CANCELLED' }) })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel reservation of SC-002' }))
+
+      expect(await screen.findByTestId('reservation-cancelled')).toHaveTextContent(
+        'Reservation of SC-002 cancelled: the scooter is available again.',
+      )
+      expect(screen.queryByTestId('reservation-made')).not.toBeInTheDocument()
+      const [, request] = fetch.mock.calls.find(([url]) => url === CANCEL_43)
+      expect(request.method).toBe('DELETE')
+    })
+
+    it('when the reservation is no longer valid, says so and no longer shows it as reserved', async () => {
+      await reserveSc002({
+        [CANCEL_43]: json(409, {
+          status: 409,
+          title: 'Reservation no longer active',
+          detail: 'Reservation 43 is no longer active',
+          rule: 'BR5',
+        }),
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel reservation of SC-002' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Reservation 43 is no longer active')
+      expect(screen.queryByTestId('reservation-made')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('reservation-cancelled')).not.toBeInTheDocument()
+    })
+
+    it('when the answer has no reason, says the reservation could not be cancelled and keeps it shown', async () => {
+      await reserveSc002({ [CANCEL_43]: json(500, null) })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel reservation of SC-002' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('The reservation could not be cancelled. Try again.')
+      expect(screen.getByTestId('reservation-made')).toBeInTheDocument()
+    })
+  })
 })
