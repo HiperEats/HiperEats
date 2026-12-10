@@ -43,6 +43,13 @@ class JpaBookingRepository implements BookingRepository {
                 .toList();
     }
 
+    /** The use in progress of the scooter (HE-198, BR10). */
+    @Override
+    public Optional<Booking> findInUseByScooter(String scooterCode) {
+        return bookings.findFirstByScooterCodeAndStatus(scooterCode, BookingStatus.IN_USE)
+                .map(BookingEntity::toDomain);
+    }
+
     @Override
     public Optional<Booking> findById(long id) {
         return bookings.findById(id).map(BookingEntity::toDomain);
