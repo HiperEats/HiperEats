@@ -10,6 +10,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -110,6 +111,27 @@ class MaintenanceTicketControllerTest {
                 """, """
                 {"scooterCode": "AV-01"}
                 """, body(""), body("   "), body("x".repeat(501)));
+    }
+
+    /** Characters that show nothing: no-break space, zero-width space and byte order mark. */
+    @ParameterizedTest
+    @Requirement("HE-200")
+    @ValueSource(strings = {"\\u00A0", "\\u200B", "\\uFEFF", " \\u00A0\\u200B "})
+    void whenTheReasonHasNoVisibleCharacter_then400AndNothingIsSent(String reason) {
+        MvcTestResult result = post(body(reason), "OPERATOR");
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        then(sendToMaintenance).should(never()).send(any(), any());
+    }
+
+    @Test
+    @Requirement("HE-200")
+    @DisplayName("A reason with the character NUL, which PostgreSQL cannot store, is refused")
+    void whenTheReasonHasTheCharacterNul_then400AndNothingIsSent() {
+        MvcTestResult result = post(body("Brake\\u0000lever"), "OPERATOR");
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        then(sendToMaintenance).should(never()).send(any(), any());
     }
 
     @ParameterizedTest

@@ -757,6 +757,30 @@ describe('Scooters page', () => {
       await vi.waitFor(() => expect(message).toHaveFocus())
     })
 
+    it('when the API refuses it (409) but the scooter is still available, keeps the form open with its reason', async () => {
+      const { reason } = await openForm(() =>
+        json(409, { status: 409, detail: 'Another change of the same resource is in progress; try again' }),
+      )
+
+      submit(reason, 'Brake lever is loose')
+
+      const message = await screen.findByTestId('scooter-message')
+      expect(message).toHaveTextContent('Another change of the same resource is in progress; try again')
+      await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled())
+      expect(screen.getByLabelText('Reason')).toHaveValue('Brake lever is loose')
+    })
+
+    it('when the form is cancelled after a failure, the message of the failure goes away', async () => {
+      const { reason } = await openForm()
+      submit(reason, 'Brake lever is loose')
+      await screen.findByTestId('scooter-message')
+      await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled())
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      expect(screen.queryByTestId('scooter-message')).not.toBeInTheDocument()
+    })
+
     it('when the API refuses it (409) and the scooter cannot be read again, says its state is unknown', async () => {
       const { reason } = await openForm(
         refused,

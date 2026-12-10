@@ -41,8 +41,8 @@ import pt.ua.hipereats.domain.telemetry.TelemetryReading;
 
 /**
  * An operator sends a scooter to maintenance (HE-200), on the whole application and a real PostgreSQL:
- * what is stored, and who wins when the same scooter is booked or sent at the same moment. Only the row
- * lock of the database orders two changes of a scooter, so a test with in-memory ports cannot show it.
+ * what is stored, and who wins when the same scooter is booked or sent at the same moment. The
+ * database orders two changes of a scooter, so a test with in-memory ports cannot show it.
  */
 @IntegrationTest
 class MaintenanceTicketIT {
