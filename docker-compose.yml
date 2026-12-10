@@ -84,10 +84,11 @@ services:
     ports:
       - "127.0.0.1:8081:8080"
     volumes:
-      # The whole data folder, so the volume keeps the owner the image gives it; the realm file is
-      # mounted inside it, read-only.
+      # The whole data folder, so the volume keeps the owner the image gives it. The realm file of
+      # this stack is mounted inside it, read-only. The staging realm is not mounted here: only
+      # production imports it (docker-compose.prod.yml), so a local stack does not get its users.
       - keycloak-data:/opt/keycloak/data
-      - ./infra/keycloak:/opt/keycloak/data/import:ro
+      - ./infra/keycloak/hipereats-realm.json:/opt/keycloak/data/import/hipereats-realm.json:ro
     healthcheck:
       # The image has no curl: ask the management port with bash.
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/9000 && printf \"GET /health/ready HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]

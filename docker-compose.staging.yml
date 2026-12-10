@@ -1,0 +1,51 @@
+# Staging (HE-493), used only by the staging CD on the VM, on top of docker-compose.yml:
+#   docker compose -p hipereats-staging -f docker-compose.yml -f docker-compose.staging.yml \
+#     up --detach --wait db mosquitto simulator backend frontend
+# It has its own database, broker, backend, simulator and web UI, on other ports than production.
+# It does not run Keycloak: it uses the one of production (project "hipereats", network
+# hipereats-shared, see docker-compose.prod.yml) with its own realm "hipereats-staging", so the
+# staging users are separate from the production users.
+# Like production, its services start again after a reboot of the VM, unless someone stopped them.
+services:
+  db:
+    ports: !override
+      - "127.0.0.1:5433:5432"
+    restart: unless-stopped
+
+  mosquitto:
+    ports: !override []
+    restart: unless-stopped
+
+  keycloak:
+    # Never started by staging (its port 8081 belongs to production). A profile nobody enables keeps
+    # it out of a plain "up" in this project.
+    profiles: [not-used-by-staging]
+
+  simulator:
+    restart: unless-stopped
+
+  backend:
+    environment:
+      # Realm of the staging users in the shared Keycloak (infra/keycloak/hipereats-staging-realm.json).
+      HIPEREATS_KEYCLOAK_REALM: hipereats-staging
+    networks:
+      - default
+      - shared
+    ports: !override
+      - "8082:8080"
+    depends_on: !override
+      db:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    restart: unless-stopped
+
+  frontend:
+    ports: !override
+      - "3001:80"
+    restart: unless-stopped
+
+networks:
+  shared:
+    external: true
+    name: hipereats-shared

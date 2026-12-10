@@ -77,7 +77,7 @@ pt.ua.hipereats/
 
 ## 5. REST API conventions
 
-- Resources, not actions, all under `/api/v1`: `/stores`, `/scooters`, `/bookings`, `/maintenance-tickets`, `/charges`, `/rules`, `/reports/usage`, `/reports/performance`, `/users`. Ending a use is an update of the booking, not a separate action endpoint.
+- Resources, not actions, all under `/api/v1`: `/stores`, `/scooters`, `/bookings`, `/maintenance-tickets`, `/charges`, `/rules`, `/reports/usage`, `/reports/performance`, `/users`. Ending a use is an update of the booking, not a separate action endpoint. A reservation (HE-33) is a booking with status `RESERVED`, created at the sub-resource `POST /bookings/reservations`; starting a use, also from a reservation, is `POST /bookings`.
 - Plural nouns, `camelCase` JSON fields, ISO-8601 timestamps with offset.
 - Status codes **(proposal)**: `201` with `Location` on creation, `400` invalid input, `401` not authenticated, `403` wrong role, `404` not found, `409` state conflict (scooter already taken), `422` business rule violated. Error bodies use Spring's `ProblemDetail`, naming the rule when one applies (for example `BR1`).
 - Role checks happen in the backend on every endpoint, not only in the UI.
