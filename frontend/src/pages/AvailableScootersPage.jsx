@@ -12,6 +12,8 @@ function hasAtMostTwoDecimals(value) {
 }
 const ADDRESS_REQUIRED = 'Enter the delivery address before starting a use.'
 const START_FAILED = 'The use could not be started. Try again.'
+const RESERVE_ADDRESS_REQUIRED = 'Enter the delivery address before reserving a scooter.'
+const RESERVE_FAILED = 'The scooter could not be reserved. Try again.'
 
 const TYPE_NAMES = { STANDARD: 'Standard', LONG_RANGE: 'Long range' }
 
@@ -23,7 +25,7 @@ function batteryLevel(percent) {
   return percent < 60 ? 'medium' : 'high'
 }
 
-function ScooterCard({ scooter, onStart, starting }) {
+function ScooterCard({ scooter, onStart, onReserve, starting }) {
   return (
     <li className="scooter-card">
       <div className="scooter-main">
@@ -41,15 +43,26 @@ function ScooterCard({ scooter, onStart, starting }) {
         </span>
         <span className="battery-percent">{`${scooter.batteryPercent}%`}</span>
       </div>
-      <button
-        type="button"
-        className="start-use"
-        disabled={starting}
-        aria-label={`Start use of ${scooter.code}`}
-        onClick={() => onStart(scooter.code)}
-      >
-        Start use
-      </button>
+      <div className="scooter-actions">
+        <button
+          type="button"
+          className="reserve-scooter"
+          disabled={starting}
+          aria-label={`Reserve ${scooter.code}`}
+          onClick={() => onReserve(scooter.code)}
+        >
+          Reserve
+        </button>
+        <button
+          type="button"
+          className="start-use"
+          disabled={starting}
+          aria-label={`Start use of ${scooter.code}`}
+          onClick={() => onStart(scooter.code)}
+        >
+          Start use
+        </button>
+      </div>
     </li>
   )
 }
@@ -59,7 +72,9 @@ function ScooterCard({ scooter, onStart, starting }) {
  * distance of the delivery, the API answers with the available scooters of the courier's own store
  * that have the range for it (BR1) and are of a type that serves that distance (BR14). The courier
  * can then narrow the list by type, on the page, and start a use of one of them for the delivery
- * (HE-32): the platform unlocks it (BR12), or says which rule refuses it.
+ * (HE-32): the platform unlocks it (BR12), or says which rule refuses it. The courier can also
+ * reserve one of them for the delivery (HE-33), held for its validity (BR5), and start the use of the
+ * reservation (BR5).
  */
 export default function AvailableScootersPage({ title }) {
   const [distance, setDistance] = useState('')
@@ -68,10 +83,12 @@ export default function AvailableScootersPage({ title }) {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const [address, setAddress] = useState('')
-  /** The distance of the list shown, sent when a use starts. */
+  /** The distance of the list shown, sent when a use starts or a scooter is reserved. */
   const [searchedKm, setSearchedKm] = useState(null)
   const [starting, setStarting] = useState(false)
   const [started, setStarted] = useState(null)
+  /** The reservation made for the delivery (HE-33), shown until the next search. */
+  const [reserved, setReserved] = useState(null)
   /** The number of the last search, so that an older answer never replaces a newer one. */
   const lastSearch = useRef(0)
 
@@ -99,6 +116,7 @@ export default function AvailableScootersPage({ title }) {
     lastSearch.current = searchNumber
     setError(null)
     setStarted(null)
+    setReserved(null)
     setBusy(true)
     try {
       const response = await apiFetch(`/api/v1/scooters?available=true&deliveryDistanceKm=${encodeURIComponent(km)}`)
@@ -139,34 +157,91 @@ export default function AvailableScootersPage({ title }) {
     }
   }
 
-  async function startUse(code) {
-    if (address.trim() === '') {
-      setError(ADDRESS_REQUIRED)
-      return
-    }
+  /**
+   * Posts a booking request. Resolves to the answer, or to null when nothing was made and the
+   * courier has been told why.
+   */
+  async function postBooking(path, body, failed, onRefused = () => {}) {
     setError(null)
     setStarting(true)
     try {
-      const response = await sendJson('/api/v1/bookings', 'POST', {
-        scooterCode: code,
-        deliveryAddress: address.trim(),
-        deliveryDistanceKm: searchedKm,
-      })
+      const response = await sendJson(path, 'POST', body)
       if (response.status === 401) {
-        return
+        return null
       }
       if (!response.ok) {
-        setError(await problemMessage(response, START_FAILED))
-        return
+        onRefused(response.status)
+        setError(await problemMessage(response, failed))
+        return null
       }
-      const use = await response.json()
-      setStarted(use)
-      setAddress('')
-      setScooters(null)
+      return await response.json()
     } catch {
-      setError(START_FAILED)
+      setError(failed)
+      return null
     } finally {
       setStarting(false)
+    }
+  }
+
+  /**
+   * Sends the courier's request for one scooter of the list (HE-32 starts a use, HE-33 makes a
+   * reservation), for the address and the distance of the search.
+   */
+  async function sendBooking(code, { path, addressRequired, failed }) {
+    if (address.trim() === '') {
+      setError(addressRequired)
+      return null
+    }
+    return postBooking(
+      path,
+      { scooterCode: code, deliveryAddress: address.trim(), deliveryDistanceKm: searchedKm },
+      failed,
+    )
+  }
+
+  /**
+   * The courier starts the use of the scooter reserved for the delivery (HE-33, BR5). The reservation
+   * keeps the delivery it was checked for, so only the scooter is sent and no address is asked. A 409
+   * means the reservation is no longer valid, so it is no longer shown.
+   */
+  async function startReservedUse(code) {
+    const use = await postBooking('/api/v1/bookings', { scooterCode: code }, START_FAILED, (status) => {
+      if (status === 409) {
+        setReserved(null)
+      }
+    })
+    if (use) {
+      setStarted(use)
+      setReserved(null)
+      setScooters(null)
+    }
+  }
+
+  async function startUse(code) {
+    const use = await sendBooking(code, {
+      path: '/api/v1/bookings',
+      addressRequired: ADDRESS_REQUIRED,
+      failed: START_FAILED,
+    })
+    if (use) {
+      setStarted(use)
+      setReserved(null)
+      setAddress('')
+      setScooters(null)
+    }
+  }
+
+  async function reserveScooter(code) {
+    const reservation = await sendBooking(code, {
+      path: '/api/v1/bookings/reservations',
+      addressRequired: RESERVE_ADDRESS_REQUIRED,
+      failed: RESERVE_FAILED,
+    })
+    if (reservation) {
+      setReserved(reservation)
+      setStarted(null)
+      setAddress('')
+      setScooters(null)
     }
   }
 
@@ -220,6 +295,22 @@ export default function AvailableScootersPage({ title }) {
           {`Use of ${started.scooterCode} started: the scooter is unlocked.`}
         </p>
       )}
+      {reserved && (
+        <div className="reservation-made-row">
+          <p role="status" className="reservation-made" data-testid="reservation-made">
+            {`Reservation of ${reserved.scooterCode} made: the scooter is held for you.`}
+          </p>
+          <button
+            type="button"
+            className="start-reserved-use"
+            disabled={starting}
+            aria-label={`Start use of ${reserved.scooterCode}`}
+            onClick={() => startReservedUse(reserved.scooterCode)}
+          >
+            Start use
+          </button>
+        </div>
+      )}
       {scooters !== null && scooters.length === 0 && (
         <p className="scooters-empty">No scooter is available for this delivery.</p>
       )}
@@ -229,7 +320,13 @@ export default function AvailableScootersPage({ title }) {
       {shown.length > 0 && (
         <ul aria-label="Available scooters" className="scooter-list">
           {shown.map((scooter) => (
-            <ScooterCard key={scooter.code} scooter={scooter} onStart={startUse} starting={starting} />
+            <ScooterCard
+              key={scooter.code}
+              scooter={scooter}
+              onStart={startUse}
+              onReserve={reserveScooter}
+              starting={starting}
+            />
           ))}
         </ul>
       )}

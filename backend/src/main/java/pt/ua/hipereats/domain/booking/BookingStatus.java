@@ -5,7 +5,9 @@ public enum BookingStatus {
     /** The scooter waits for the courier (HE-33). */
     RESERVED,
     /** The courier is using the scooter (HE-32). */
-    IN_USE;
+    IN_USE,
+    /** The reservation was not used within its validity; the scooter is available again (HE-33, BR5). */
+    EXPIRED;
 
     /** Whether the booking holds its scooter and counts for BR4 (one active booking per courier). */
     public boolean isActive() {

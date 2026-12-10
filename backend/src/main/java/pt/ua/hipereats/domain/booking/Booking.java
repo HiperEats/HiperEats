@@ -32,6 +32,26 @@ public record Booking(
         Objects.requireNonNull(deliveryDistanceKm, "deliveryDistanceKm");
     }
 
+    /** A reservation of a scooter for a delivery, made in the shift {@code shiftId} (HE-33, BR5). */
+    public static Booking reservation(
+            long courierId,
+            String scooterCode,
+            String deliveryAddress,
+            BigDecimal deliveryDistanceKm,
+            long shiftId,
+            Instant at) {
+        return new Booking(
+                null,
+                courierId,
+                scooterCode,
+                BookingStatus.RESERVED,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                at,
+                null);
+    }
+
     /** A use started right away, without a reservation (HE-32). */
     public static Booking startUse(
             long courierId,
@@ -72,6 +92,27 @@ public record Booking(
                 currentShiftId,
                 reservedAt,
                 at);
+    }
+
+    /**
+     * The reservation expires: it no longer holds the scooter (HE-33, BR5).
+     *
+     * @throws IllegalStateException if the booking is not a reservation
+     */
+    public Booking expire() {
+        if (status != BookingStatus.RESERVED) {
+            throw new IllegalStateException("Booking " + id + " is " + status + ", not a reservation");
+        }
+        return new Booking(
+                id,
+                courierId,
+                scooterCode,
+                BookingStatus.EXPIRED,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt);
     }
 
     /** Whether the booking still holds its scooter (BR4). */
