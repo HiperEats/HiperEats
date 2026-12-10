@@ -41,7 +41,8 @@ import pt.ua.hipereats.domain.telemetry.TelemetryReading;
  * exists and is in progress, it is this courier's, the scooter reports that it is locked (BR12) within
  * the parking area of its own store (BR12), and not at another store (BR6). Then the overtime is
  * charged to the chain (BR7), and the scooter is available again, or in maintenance with an open
- * ticket when its battery is at or below the alert level or it reported a fault during the use (BR8).
+ * ticket when its battery is at or below the alert level or it reported a fault during the use (BR8);
+ * the ticket is due by the SLA (BR9).
  */
 @Service
 public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
@@ -145,9 +146,9 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
         Optional<String> fault = faultDuring(use, reading);
         if (fault.isPresent() || lowBattery.isLow(reading.batteryPercent())) {
             scooters.update(scooter.endUseInMaintenance(), scooter.state());
-            // HE-200: stub, the deadline of BR9 is not used yet.
-            tickets.save(fault.map(code -> MaintenanceTicket.fault(scooter.code(), code, now, now, bookingId))
-                    .orElseGet(() -> MaintenanceTicket.lowBattery(scooter.code(), now, now, bookingId)));
+            Instant dueAt = sla.deadlineFor(now);
+            tickets.save(fault.map(code -> MaintenanceTicket.fault(scooter.code(), code, now, dueAt, bookingId))
+                    .orElseGet(() -> MaintenanceTicket.lowBattery(scooter.code(), now, dueAt, bookingId)));
         } else {
             scooters.update(scooter.endUse(), scooter.state());
         }

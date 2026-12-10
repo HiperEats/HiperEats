@@ -27,27 +27,26 @@ public record MaintenanceTicket(
         Objects.requireNonNull(reason, "reason");
         Objects.requireNonNull(status, "status");
         Objects.requireNonNull(openedAt, "openedAt");
+        Objects.requireNonNull(dueAt, "dueAt");
         if ((reason == TicketReason.FAULT) != (faultCode != null)) {
             throw new IllegalArgumentException("A fault code is given only for a fault: " + reason + ", " + faultCode);
         }
     }
 
-    // HE-200: stubs, the deadline is neither checked nor kept yet.
-
     /** An open ticket for a scooter whose use ended at or below the alert level. */
     public static MaintenanceTicket lowBattery(String scooterCode, Instant at, Instant dueAt, long bookingId) {
         return new MaintenanceTicket(
-                null, scooterCode, TicketReason.LOW_BATTERY, null, TicketStatus.OPEN, at, at, bookingId);
+                null, scooterCode, TicketReason.LOW_BATTERY, null, TicketStatus.OPEN, at, dueAt, bookingId);
     }
 
     /** An open ticket for a scooter that reported a fault during its use. */
     public static MaintenanceTicket fault(
             String scooterCode, String faultCode, Instant at, Instant dueAt, long bookingId) {
         return new MaintenanceTicket(
-                null, scooterCode, TicketReason.FAULT, faultCode, TicketStatus.OPEN, at, at, bookingId);
+                null, scooterCode, TicketReason.FAULT, faultCode, TicketStatus.OPEN, at, dueAt, bookingId);
     }
 
     public MaintenanceTicket withId(long newId) {
-        return new MaintenanceTicket(newId, scooterCode, reason, faultCode, status, openedAt, openedAt, bookingId);
+        return new MaintenanceTicket(newId, scooterCode, reason, faultCode, status, openedAt, dueAt, bookingId);
     }
 }

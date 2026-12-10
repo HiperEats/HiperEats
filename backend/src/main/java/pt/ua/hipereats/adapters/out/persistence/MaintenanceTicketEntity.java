@@ -39,6 +39,9 @@ class MaintenanceTicketEntity {
     @Column(name = "opened_at", nullable = false)
     private Instant openedAt;
 
+    @Column(name = "due_at", nullable = false)
+    private Instant dueAt;
+
     @Column(name = "booking_id")
     private Long bookingId;
 
@@ -54,12 +57,12 @@ class MaintenanceTicketEntity {
         entity.faultCode = ticket.faultCode();
         entity.status = ticket.status();
         entity.openedAt = ticket.openedAt();
+        entity.dueAt = ticket.dueAt();
         entity.bookingId = ticket.bookingId();
         return entity;
     }
 
     MaintenanceTicket toDomain() {
-        // HE-200: stub, due_at is not mapped yet.
-        return new MaintenanceTicket(id, scooterCode, reason, faultCode, status, openedAt, openedAt, bookingId);
+        return new MaintenanceTicket(id, scooterCode, reason, faultCode, status, openedAt, dueAt, bookingId);
     }
 }
