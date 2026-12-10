@@ -22,8 +22,8 @@ import pt.ua.hipereats.domain.fleet.ScooterState;
  * A courier cancels their own reservation (HE-38, BR5). The reservation is cancelled only while it is
  * still valid and has not become a use; then its scooter is available again at once.
  *
- * <p>The scooter row is locked before the booking is read again, so a use that starts at the same time
- * is seen: of the two, one wins.
+ * <p>Only the scooter code is read before the scooter row is locked. The booking is loaded under the lock,
+ * so a cancel that waited for a concurrent cancel or use sees its result: of the two, one wins.
  */
 @Service
 public class CancelReservationService implements CancelReservationUseCase {
@@ -59,13 +59,16 @@ public class CancelReservationService implements CancelReservationUseCase {
         Instant now = clock.instant();
         UserAccount courier = accounts.findByEmail(UserAccount.normalizeEmail(courierEmail))
                 .orElseThrow(() -> new BookingNotOwnedException(bookingId));
-        Booking listed = bookings.findById(bookingId).orElseThrow(() -> new BookingNotFoundException(bookingId));
-        if (listed.courierId() != courier.id()) {
+        // Only the scooter code before the lock: the booking itself is loaded under the lock, so that
+        // of two requests that cancel the same reservation at once, the second sees it cancelled.
+        String scooterCode =
+                bookings.findScooterCode(bookingId).orElseThrow(() -> new BookingNotFoundException(bookingId));
+        Scooter scooter = scooters.findAndLock(scooterCode)
+                .orElseThrow(() -> new IllegalStateException("Reserved scooter not found: " + scooterCode));
+        Booking current = bookings.findById(bookingId).orElseThrow(() -> new BookingNotFoundException(bookingId));
+        if (current.courierId() != courier.id()) {
             throw new BookingNotOwnedException(bookingId);
         }
-        Scooter scooter = scooters.findAndLock(listed.scooterCode())
-                .orElseThrow(() -> new IllegalStateException("Reserved scooter not found: " + listed.scooterCode()));
-        Booking current = bookings.findById(bookingId).orElseThrow(() -> new BookingNotFoundException(bookingId));
         if (current.status() != BookingStatus.RESERVED || !reservationRule.isValidAt(current.reservedAt(), now)) {
             throw new ReservationNoLongerActiveException(bookingId);
         }
