@@ -9,6 +9,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
+import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,15 +26,21 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.hipereats.application.port.in.AssignTicketUseCase;
+import pt.ua.hipereats.application.port.in.OpenTicket;
+import pt.ua.hipereats.application.port.in.OpenTicketsQuery;
 import pt.ua.hipereats.application.port.in.SendToMaintenanceUseCase;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
 import pt.ua.hipereats.domain.fleet.ScooterState;
 import pt.ua.hipereats.domain.fleet.ScooterStateChangeRefusedException;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
+import pt.ua.hipereats.domain.maintenance.SlaStatus;
 import pt.ua.hipereats.domain.maintenance.TicketReason;
 import pt.ua.hipereats.domain.maintenance.TicketStatus;
 
-/** POST /api/v1/maintenance-tickets: an operator sends a scooter to maintenance (HE-200). */
+/**
+ * /api/v1/maintenance-tickets: POST, an operator sends a scooter to maintenance (HE-200); GET, the open
+ * tickets by SLA deadline (HE-62).
+ */
 @WebMvcTest(MaintenanceTicketController.class)
 @Import(SecurityConfiguration.class)
 class MaintenanceTicketControllerTest {
@@ -50,6 +57,9 @@ class MaintenanceTicketControllerTest {
 
     @MockitoBean
     private AssignTicketUseCase assignTicket;
+
+    @MockitoBean
+    private OpenTicketsQuery openTickets;
 
     private static String body(String reason) {
         return """
@@ -197,5 +207,58 @@ class MaintenanceTicketControllerTest {
                 .bodyJson()
                 .extractingPath("$.detail")
                 .isEqualTo("Scooter AV-01 cannot go from IN_USE to MAINTENANCE");
+    }
+
+    private MvcTestResult list(String role) {
+        return mvc.get()
+                .uri(TICKETS)
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_" + role)))
+                .exchange();
+    }
+
+    @ParameterizedTest
+    @Requirement("HE-62")
+    @ValueSource(strings = {"OPERATOR", "TECHNICIAN"})
+    void whenAnOperatorOrTechnicianListsTheTickets_then200WithEachTicketInTheOrderOfTheQuery(String role) {
+        MaintenanceTicket fault = MaintenanceTicket.fault(
+                        "AV-02",
+                        "BRAKE",
+                        Instant.parse("2026-12-10T12:00:00Z"),
+                        Instant.parse("2026-12-10T14:00:00Z"),
+                        7L)
+                .withId(43L)
+                .assignTo(8L);
+        given(openTickets.openTickets())
+                .willReturn(List.of(
+                        new OpenTicket(fault, "Aveiro", "Tiago", SlaStatus.AT_RISK),
+                        new OpenTicket(ticket(REASON), "Ílhavo", null, SlaStatus.ON_TIME)));
+
+        MvcTestResult result = list(role);
+
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().isStrictlyEqualTo("""
+                [{"id": 43, "scooterCode": "AV-02", "storeName": "Aveiro", "reason": "FAULT", "faultCode": "BRAKE",
+                  "description": null, "status": "ASSIGNED", "openedAt": "2026-12-10T12:00:00Z",
+                  "dueAt": "2026-12-10T14:00:00Z", "slaStatus": "AT_RISK",
+                  "technicianId": 8, "technicianName": "Tiago"},
+                 {"id": 42, "scooterCode": "AV-01", "storeName": "Ílhavo", "reason": "OPERATOR_REPORT",
+                  "faultCode": null, "description": "Brake lever is loose", "status": "OPEN",
+                  "openedAt": "2026-12-10T11:29:00Z", "dueAt": "2026-12-10T13:30:00Z", "slaStatus": "ON_TIME",
+                  "technicianId": null, "technicianName": null}]
+                """);
+    }
+
+    @ParameterizedTest
+    @Requirement("HE-62")
+    @ValueSource(strings = {"COURIER", "CHAIN_MANAGER", "ADMIN"})
+    void whenAnotherRoleListsTheTickets_then403(String role) {
+        assertThat(list(role)).hasStatus(HttpStatus.FORBIDDEN);
+        then(openTickets).should(never()).openTickets();
+    }
+
+    @Test
+    @Requirement("HE-62")
+    void whenTheTicketsAreListedWithoutAToken_then401() {
+        assertThat(mvc.get().uri(TICKETS).exchange()).hasStatus(HttpStatus.UNAUTHORIZED);
     }
 }

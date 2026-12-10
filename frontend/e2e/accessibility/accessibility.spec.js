@@ -5,6 +5,7 @@ import {
   AVAILABLE_SCOOTERS,
   FLEET_STATE,
   logInAs,
+  OPEN_TICKETS,
   reply,
   scooter,
   shiftToday,
@@ -188,14 +189,25 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expectNoSeriousViolations(page, testInfo, 'shift not loaded')
   })
 
-  /** The technician's home page (tickets, not built yet) with the menu of the role. */
-  test('whenTheTechnicianLogsIn_thenTheHomePageAndMenuHaveNoSeriousViolations', async ({ page }, testInfo) => {
-    await stubApi(page)
+  /** The technician's home page: the open tickets (HE-62), with the menu of the role. */
+  test('whenTheTechnicianLogsIn_thenTheTicketsAndMenuHaveNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/maintenance-tickets': OPEN_TICKETS })
     await logInAs(page, 'TECHNICIAN')
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'Tickets' })).toBeVisible()
+    await expect(page.getByTestId('ticket-mark')).toHaveCount(2)
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'technician home')
+  })
+
+  test('whenTheTicketsCannotBeLoaded_thenTheErrorHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, {
+      '/api/v1/maintenance-tickets': reply(500, { title: 'Internal Server Error', status: 500 }),
+    })
+    await logInAs(page, 'TECHNICIAN')
+    await page.goto('/tickets')
+    await expect(page.getByTestId('tickets-error')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'tickets not loaded')
   })
 
   /** The chain manager's home page (reports, not built yet) with the menu of the role. */
