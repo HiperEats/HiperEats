@@ -134,7 +134,11 @@ We follow GitHub flow with an integration branch, `dev`. Every change reaches `d
 
 3. Write the tests first, see them fail and commit them; then write the code and commit it separately. This is mandatory at least for the business rules (see [Tests](#tests)).
 4. Start every commit message with the story key: `HE-12 add booking endpoint`.
-5. Run the tests and push: `git push -u origin HE-12-booking-endpoint`.
+5. Before you push, run the checks that CI runs for the parts you changed. `./mvnw verify` does not check the formatting, so run both:
+   - backend and simulator: `./mvnw spotless:check`, then `./mvnw verify`;
+   - frontend: `npm run format:check`, `npm run lint` and `npm run coverage`.
+
+   Then push: `git push -u origin HE-12-booking-endpoint`.
 6. Open a pull request to `dev` whose title starts with the story key (`HE-12 Add booking endpoint`), fill in the template and move the story to **In Review**. One story per pull request. The CI check `Pull request title (story key)` fails when the title does not start with `HE-<n>`; edit the title and it runs again. Pull requests from Dependabot and the pull request from `dev` to `main` are not checked.
 7. Answer the review. CI runs the build and the tests, and Claude reviews the pull request. Record in the template which of its findings you accepted or rejected, and why.
 8. At least one other member approves and CI passes. The author merges. The story moves to **Done** once it meets the [definition of done](#definition-of-done) and the Product Owner accepts it.
@@ -193,6 +197,18 @@ The base images of the Dockerfiles and of `docker-compose.yml` are not scanned. 
 - External systems (telemetry simulator, payment gateway) are reached only through a port interface and its adapter.
 - No secrets in the repository. Configuration comes from environment variables or GitHub Secrets.
 - **Frontend (React):** [Prettier](https://prettier.io) (HE-189) formats the code, with the settings of `frontend/.prettierrc.json`: two-space indentation, single quotes, no semicolons and lines of up to 120 characters. `npm run format` formats it; CI runs `npm run format:check` and fails when a file is not formatted. The code also passes `npm run lint` (oxlint). Prettier is pinned to one exact version, because a new version can format the same code differently.
+
+### REST API documentation (Swagger)
+
+Every endpoint that a story adds or changes is documented in the same pull request, so the Swagger UI (`/swagger-ui.html`) is complete when the story is done. From HE-495 on, the test `OpenApiIT` checks it, and CI fails when something is missing. Document:
+
+- `@Operation(summary, description)`: the summary is required; the description says what the endpoint does and why it exists, names its story (`HE-<n>`) and the business rules it applies (`BR<n>`).
+- One `@ApiResponse` per status code the endpoint can answer, with its cause in the description. A generic description such as `OK` or `Bad Request` does not count.
+- `@Parameter(description)` on every path and query parameter.
+- `@Schema(description)` on every field of a request body, with its allowed values when they are a fixed set.
+- `@SecurityRequirements` on an endpoint that is open without a token. The `401` of the other endpoints is added by `OpenApiConfiguration`, so you do not list it.
+
+The full rules and an example are in [AGENTS.md, section 5](AGENTS.md#5-rest-api-conventions). If an endpoint of a story is still undocumented when the story is reviewed, the review asks for it, and the story is not done.
 
 ## Tests
 
@@ -257,6 +273,7 @@ A story is done when:
 - its acceptance criteria are met and automated;
 - at least for the business rules (BR), the tests were written first (TDD): the failing tests were committed before the code, in a separate commit;
 - the required unit and integration tests are written and pass;
+- every endpoint the story adds or changes is documented for Swagger (see [REST API documentation](#rest-api-documentation-swagger));
 - if it has a user-facing flow, its page in the web UI (`frontend/`) works against the real API, for the roles the story names, and has component tests (Vitest and React Testing Library) that pass. The frontend and the backend of a story come in the same pull request;
 - CI is green and the SonarCloud quality gate (HE-40) passes on new code;
 - the pull request was approved by another member;
@@ -276,6 +293,7 @@ Every conversation must be resolved before the merge, so the author answers the 
 - [ ] The pull request title and branch carry the story key.
 - [ ] The change does what the story's acceptance criteria ask, and nothing unrelated.
 - [ ] Business rules are tested, including boundary values.
+- [ ] Every new or changed endpoint is documented for Swagger: summary, description with the story, status codes with their causes, parameters and body fields.
 - [ ] A story with a user-facing flow brings its page in this pull request, working against the API, with component tests.
 - [ ] No business logic in controllers or adapters.
 - [ ] No secrets, credentials or personal data.
