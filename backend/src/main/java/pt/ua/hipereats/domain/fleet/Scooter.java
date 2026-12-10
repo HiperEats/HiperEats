@@ -74,7 +74,7 @@ public record Scooter(String code, ScooterType type, ScooterState state, long st
      * that it is not booked (HE-200, BR8).
      */
     public Scooter sendToMaintenance() {
-        return this; // HE-200: stub
+        return changeState(ScooterState.MAINTENANCE, EnumSet.of(ScooterState.AVAILABLE));
     }
 
     /** A reservation expires, or is cancelled: the reserved scooter is available again (HE-33, BR5). */

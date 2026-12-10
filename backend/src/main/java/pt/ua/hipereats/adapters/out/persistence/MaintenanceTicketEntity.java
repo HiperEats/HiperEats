@@ -32,6 +32,8 @@ class MaintenanceTicketEntity {
     @Column(name = "fault_code")
     private String faultCode;
 
+    private String description;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private TicketStatus status;
@@ -55,6 +57,7 @@ class MaintenanceTicketEntity {
         entity.scooterCode = ticket.scooterCode();
         entity.reason = ticket.reason();
         entity.faultCode = ticket.faultCode();
+        entity.description = ticket.description();
         entity.status = ticket.status();
         entity.openedAt = ticket.openedAt();
         entity.dueAt = ticket.dueAt();
@@ -63,7 +66,7 @@ class MaintenanceTicketEntity {
     }
 
     MaintenanceTicket toDomain() {
-        // HE-200: stub
-        return new MaintenanceTicket(id, scooterCode, reason, faultCode, null, status, openedAt, dueAt, bookingId);
+        return new MaintenanceTicket(
+                id, scooterCode, reason, faultCode, description, status, openedAt, dueAt, bookingId);
     }
 }

@@ -1,6 +1,7 @@
 package pt.ua.hipereats.adapters.in.web;
 
 import java.time.Instant;
+import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 import pt.ua.hipereats.domain.maintenance.TicketStatus;
 
 /**
@@ -10,4 +11,15 @@ import pt.ua.hipereats.domain.maintenance.TicketStatus;
  * @param dueAt  the SLA deadline (BR9)
  */
 public record MaintenanceTicketResponse(
-        long id, String scooterCode, String reason, TicketStatus status, Instant openedAt, Instant dueAt) {}
+        long id, String scooterCode, String reason, TicketStatus status, Instant openedAt, Instant dueAt) {
+
+    static MaintenanceTicketResponse from(MaintenanceTicket ticket) {
+        return new MaintenanceTicketResponse(
+                ticket.id(),
+                ticket.scooterCode(),
+                ticket.description(),
+                ticket.status(),
+                ticket.openedAt(),
+                ticket.dueAt());
+    }
+}
