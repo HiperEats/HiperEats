@@ -1,6 +1,8 @@
 package pt.ua.hipereats.adapters.in.web;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
@@ -38,10 +40,20 @@ public class EndUseController {
      */
     @GetMapping(params = "active=true")
     @PreAuthorize("hasRole('COURIER')")
-    @Operation(summary = "The logged-in courier's active booking, a reservation or a use (courier)")
+    @Operation(
+            summary = "The logged-in courier's active booking, a reservation or a use (courier)",
+            description = "HE-34: the courier's active booking, so that the My use page shows the use in progress"
+                    + " and lets the courier end it. A list with at most one booking, because a courier has at"
+                    + " most one active booking (BR4); empty when there is none.")
     @ApiResponse(responseCode = "200", description = "A list with the active booking, or empty")
     @ApiResponse(responseCode = "403", description = "Not a courier")
-    public List<BookingResponse> active(@RequestParam boolean active, Authentication courier) {
+    public List<BookingResponse> active(
+            @Parameter(
+                            description = "Must be true: this filter is what selects the active booking",
+                            schema = @Schema(type = "boolean", allowableValues = "true"))
+                    @RequestParam
+                    boolean active,
+            Authentication courier) {
         return activeBookings.findActive(courier.getName()).map(BookingResponse::from).stream()
                 .toList();
     }
@@ -54,7 +66,13 @@ public class EndUseController {
      */
     @PatchMapping("/{id}")
     @PreAuthorize("hasRole('COURIER')")
-    @Operation(summary = "End the courier's use at the store of the scooter (courier)")
+    @Operation(
+            summary = "End the courier's use at the store of the scooter (courier)",
+            description = "HE-34: the courier ends the use by setting the booking to ENDED. The scooter must be"
+                    + " locked within the parking area of its own store, from a reading taken after the use"
+                    + " started (BR6, BR12). The overtime beyond the maximum use or the end of the shift, past"
+                    + " the grace period, is charged to the chain (BR7). A scooter with low battery or a fault"
+                    + " goes to maintenance with a ticket (BR8); otherwise it is available again.")
     @ApiResponse(responseCode = "200", description = "Use ended, with the overtime charged to the chain (BR7)")
     @ApiResponse(responseCode = "400", description = "Invalid body: the only change is status ENDED")
     @ApiResponse(responseCode = "403", description = "Not a courier, or the use is another courier's")
@@ -64,7 +82,11 @@ public class EndUseController {
             responseCode = "422",
             description = "The scooter is not locked within the parking area of its own store, named in rule"
                     + " (BR6, BR12)")
-    public EndedUseResponse end(@PathVariable long id, @RequestBody EndUseRequest request, Authentication courier) {
+    public EndedUseResponse end(
+            @Parameter(description = "The id of the use, as listed by GET /api/v1/bookings?active=true") @PathVariable
+                    long id,
+            @RequestBody EndUseRequest request,
+            Authentication courier) {
         if (request == null || !request.endsTheUse()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "The only change of a booking is \"status\": \"ENDED\"");
