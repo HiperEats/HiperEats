@@ -1,0 +1,15 @@
+# Prometheus of the deployment VM (HE-478, docker-compose.prod.yml): reads the metrics of the backend
+# and checks the alerts on the SLOs.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/slo-alerts.yml
+
+scrape_configs:
+  # The alerts and the dashboard use this job name.
+  - job_name: hipereats-backend
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["backend:8080"]
