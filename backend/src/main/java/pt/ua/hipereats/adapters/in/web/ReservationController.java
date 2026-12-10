@@ -37,7 +37,13 @@ public class ReservationController {
      */
     @PostMapping
     @PreAuthorize("hasRole('COURIER')")
-    @Operation(summary = "Reserve a scooter of the courier's store for a delivery (courier)")
+    @Operation(
+            summary = "Reserve a scooter of the courier's store for a delivery (courier)",
+            description = "HE-33: the courier reserves a scooter for a delivery, so that it waits for them at the"
+                    + " store. The same rules as starting a use apply (BR1 to BR4, BR6, BR14). The scooter stays"
+                    + " RESERVED for the validity of the reservation (BR5), and the reservation keeps its delivery:"
+                    + " the courier then starts the use with POST /api/v1/bookings and only the scooter code. If it"
+                    + " is not used in time, it expires and the scooter is available again.")
     @ApiResponse(responseCode = "201", description = "Reservation made; Location has its address")
     @ApiResponse(responseCode = "400", description = "Invalid body: no scooter code, a missing or invalid delivery")
     @ApiResponse(responseCode = "403", description = "Not a courier")
