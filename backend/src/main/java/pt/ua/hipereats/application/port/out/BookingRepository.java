@@ -12,6 +12,16 @@ public interface BookingRepository {
 
     Optional<Booking> findById(long id);
 
+    /**
+     * The booking as it is stored now, even if this transaction has already read it (HE-33). A use case
+     * that loaded the booking before it locked the scooter reads it again with this, under the lock, to
+     * see the changes of a concurrent request: {@link #findById} may return it as it was first read.
+     * Called inside a transaction.
+     */
+    default Optional<Booking> findByIdAgain(long id) {
+        return findById(id);
+    }
+
     /** The bookings that are reservations (not yet a use nor expired). */
     List<Booking> findReservations();
 
