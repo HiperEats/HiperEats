@@ -8,6 +8,8 @@ The VM is only reachable from the University of Aveiro network (on campus or thr
 |---|---|
 | Web UI | http://deti-tqs-19.ua.pt:3000 |
 | Backend health | http://deti-tqs-19.ua.pt:8080/actuator/health |
+| Observability dashboard (Grafana) | http://deti-tqs-19.ua.pt:3002/d/hipereats-slos |
+| Prometheus | only on the VM, `localhost:9090`: `ssh -L 9090:localhost:9090 <user>@deti-tqs-19.ua.pt` |
 | Keycloak admin console | only on the VM, `localhost:8081`: `ssh -L 8081:localhost:8081 <user>@deti-tqs-19.ua.pt` |
 | Deployments | the [CD workflow](../.github/workflows/cd.yml) runs and the `production` environment on GitHub |
 
@@ -27,8 +29,8 @@ Every change that reaches `main` is deployed once CI has passed on it:
    [`docker-compose.prod.yml`](../docker-compose.prod.yml) to the usual file, so that every
    container starts again after a crash or a reboot of the VM. The database and Keycloak keep their data: they are
    named volumes of the Compose project `hipereats`.
-5. A smoke test checks the backend health and the web UI. When either does not answer, the job
-   fails and GitHub notifies the author.
+5. A smoke test checks the backend health, the web UI and the observability dashboard. When one does
+   not answer, the job fails and GitHub notifies the author.
 
 To redeploy without a new commit (for example after changing the `.env`), run the CD workflow by
 hand from `main` (Actions → CD → Run workflow).
@@ -101,6 +103,48 @@ accounts (HE-477, [demo-data.md](demo-data.md)): add it to that file, or they ca
 `KEYCLOAK_CLIENT_SECRET` is read by Keycloak only when it first imports the realm. Changing it later
 requires erasing the Keycloak volume (`docker volume rm hipereats_keycloak-data`, with the stack
 stopped), which also erases the users' passwords.
+
+## Observability (HE-478)
+
+[`docker-compose.prod.yml`](../docker-compose.prod.yml) adds two containers:
+
+- **Prometheus** reads the metrics of the backend (`/actuator/prometheus`, on port 8090, which is not
+  published: only the containers reach it) every 15 seconds, keeps
+  them for 15 days (at most 2 GB, volume `prometheus-data`) and checks the alerts on the SLOs
+  ([`slo-alerts.yml`](../infra/prometheus/slo-alerts.yml)). It has no log-in, so only the VM can reach it.
+- **Grafana** shows the dashboard *HiperEats - SLOs*: p95 latency and error rate of the critical
+  flows, p95 telemetry lag, availability and the alerts pending or firing. Everyone on the UA network can see it
+  and nobody can log in or change it.
+
+Nothing is configured by hand: the files are in [`infra/prometheus`](../infra/prometheus) and
+[`infra/grafana`](../infra/grafana), and a deployment applies their changes. The exception is the data
+source of Grafana, read only when it starts (`docker compose restart grafana`).
+
+| Alert | SLO | Fires when |
+|---|---|---|
+| `ReserveSlow` | SLO1 | p95 of reserving a scooter > 500 ms |
+| `StartUseSlow` | SLO1 | p95 of starting a use > 500 ms |
+| `EndUseSlow` | SLO1 | p95 of ending a use > 500 ms |
+| `TelemetryLagHigh` | SLO2 | p95 of the telemetry lag > 5 s |
+| `OperatorDashboardSlow` | SLO4 | p95 of the operator dashboard > 1 s |
+| `FlowServerErrors` | SLO5 to SLO7 | more than 1 % of the requests of one flow fail with 5xx (at least 2) |
+| `ApiServerErrors` | SLO5 | the same for the whole API |
+| `LoginSlow` | SLO6 | p95 of logging in > 1 s |
+| `CourierQuerySlow` | SLO7 | p95 of the available scooters or of the shift > 500 ms |
+| `BackendDown` | SLO8 | the backend has not answered for 2 minutes |
+| `BackendAvailabilityLow` | SLO8 | less than 98 % available in the last 7 days |
+
+Latency, errors and lag are measured over the last 5 minutes. The alerts are only shown on the
+dashboard and in Prometheus: no email or message is sent. SLO3 (no double booking) is checked by tests.
+The first days after the installation have little history, so a short stop can already fire
+`BackendAvailabilityLow`. An outage of the whole VM leaves no data and does not count.
+
+To see it on your machine, add the production file to the usual one, then open
+<http://localhost:3002>:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build
+```
 
 ## How the VM was set up
 

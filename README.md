@@ -31,7 +31,7 @@ Every member is also a developer.
 | Test progress dashboard (Xray) | [HiperEats – Test progress](https://hipereats.atlassian.net/jira/dashboards/10001): story coverage, test execution results and open test issues per iteration |
 | API documentation (Swagger UI) | http://deti-tqs-19.ua.pt:8080/swagger-ui.html (UA network or VPN); locally <http://localhost:8080/swagger-ui.html>. OpenAPI description at `/v3/api-docs` |
 | Static analysis dashboard (SonarCloud) | [HiperEats on SonarCloud](https://sonarcloud.io/summary/new_code?id=HiperEats_HiperEats) |
-| Observability dashboard | _TBD_ |
+| Observability dashboard (Grafana) | [HiperEats - SLOs](http://deti-tqs-19.ua.pt:3002/d/hipereats-slos) (UA network or VPN): API latency, error rate, telemetry lag and availability against the SLOs; see [docs/deployment.md](docs/deployment.md#observability-he-478) |
 | Deployed application | http://deti-tqs-19.ua.pt:3000 (UA network or VPN), deployed from `main` by the [CD workflow](.github/workflows/cd.yml); see [docs/deployment.md](docs/deployment.md) |
 
 ## Architecture
