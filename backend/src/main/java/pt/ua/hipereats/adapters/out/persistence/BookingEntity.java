@@ -47,6 +47,12 @@ class BookingEntity {
     @Column(name = "started_at")
     private Instant startedAt;
 
+    @Column(name = "ended_at")
+    private Instant endedAt;
+
+    @Column(name = "overtime_charge", precision = 8, scale = 2)
+    private BigDecimal overtimeCharge;
+
     protected BookingEntity() {
         // for JPA
     }
@@ -62,6 +68,8 @@ class BookingEntity {
         entity.shiftId = booking.shiftId();
         entity.reservedAt = booking.reservedAt();
         entity.startedAt = booking.startedAt();
+        entity.endedAt = booking.endedAt();
+        entity.overtimeCharge = booking.overtimeCharge();
         return entity;
     }
 
@@ -75,6 +83,8 @@ class BookingEntity {
                 deliveryDistanceKm,
                 shiftId,
                 reservedAt,
-                startedAt);
+                startedAt,
+                endedAt,
+                overtimeCharge);
     }
 }

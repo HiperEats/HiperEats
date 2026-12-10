@@ -1,0 +1,207 @@
+package pt.ua.hipereats.application;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
+import pt.ua.hipereats.application.port.in.ActiveBookingQuery;
+import pt.ua.hipereats.application.port.in.EndUseUseCase;
+import pt.ua.hipereats.application.port.out.BookingRepository;
+import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
+import pt.ua.hipereats.application.port.out.ScooterFaultRepository;
+import pt.ua.hipereats.application.port.out.ScooterRepository;
+import pt.ua.hipereats.application.port.out.ShiftRepository;
+import pt.ua.hipereats.application.port.out.StoreLocation;
+import pt.ua.hipereats.application.port.out.StoreLocationRepository;
+import pt.ua.hipereats.application.port.out.TelemetryRepository;
+import pt.ua.hipereats.application.port.out.UserAccountRepository;
+import pt.ua.hipereats.domain.account.UserAccount;
+import pt.ua.hipereats.domain.booking.Booking;
+import pt.ua.hipereats.domain.booking.BookingRefusedException;
+import pt.ua.hipereats.domain.booking.BookingStatus;
+import pt.ua.hipereats.domain.booking.OvertimeRule;
+import pt.ua.hipereats.domain.fleet.GeoPosition;
+import pt.ua.hipereats.domain.fleet.LowBatteryRule;
+import pt.ua.hipereats.domain.fleet.ParkingAreaRule;
+import pt.ua.hipereats.domain.fleet.Scooter;
+import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
+import pt.ua.hipereats.domain.shift.Shift;
+import pt.ua.hipereats.domain.telemetry.TelemetryReading;
+
+/**
+ * A courier ends their use of a scooter at its store (HE-34).
+ *
+ * <p>The scooter row stays locked while the end is checked and stored. Checked in this order: the use
+ * exists and is in progress, it is this courier's, the scooter reports that it is locked (BR12) within
+ * the parking area of its own store (BR12), and not at another store (BR6). Then the overtime is
+ * charged to the chain (BR7), and the scooter is available again, or in maintenance with an open
+ * ticket when its battery is at or below the alert level or it reported a fault during the use (BR8).
+ */
+@Service
+public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
+
+    /** Shifts of the platform last a few hours; the one a use started in began less than a day before. */
+    private static final Duration LONGEST_SHIFT = Duration.ofDays(1);
+
+    private final UserAccountRepository accounts;
+    private final BookingRepository bookings;
+    private final ScooterRepository scooters;
+    private final ShiftRepository shifts;
+    private final StoreLocationRepository stores;
+    private final TelemetryRepository telemetry;
+    private final ScooterFaultRepository faults;
+    private final MaintenanceTicketRepository tickets;
+    private final ParkingAreaRule parkingArea;
+    private final OvertimeRule overtimeRule;
+    private final LowBatteryRule lowBattery;
+    private final Clock clock;
+    private final TransactionOperations transaction;
+
+    @SuppressWarnings("java:S107") // one port or rule per dependency
+    public EndUseService(
+            UserAccountRepository accounts,
+            BookingRepository bookings,
+            ScooterRepository scooters,
+            ShiftRepository shifts,
+            StoreLocationRepository stores,
+            TelemetryRepository telemetry,
+            ScooterFaultRepository faults,
+            MaintenanceTicketRepository tickets,
+            ParkingAreaRule parkingArea,
+            OvertimeRule overtimeRule,
+            LowBatteryRule lowBattery,
+            Clock clock,
+            TransactionOperations transaction) {
+        this.accounts = accounts;
+        this.bookings = bookings;
+        this.scooters = scooters;
+        this.shifts = shifts;
+        this.stores = stores;
+        this.telemetry = telemetry;
+        this.faults = faults;
+        this.tickets = tickets;
+        this.parkingArea = parkingArea;
+        this.overtimeRule = overtimeRule;
+        this.lowBattery = lowBattery;
+        this.clock = clock;
+        this.transaction = transaction;
+    }
+
+    @Override
+    public Booking end(String courierEmail, long bookingId) {
+        return transaction.execute(status -> endInTransaction(courierEmail, bookingId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Booking> findActive(String courierEmail) {
+        return accounts.findByEmail(UserAccount.normalizeEmail(courierEmail))
+                .flatMap(courier -> bookings.findActiveByCourier(courier.id()));
+    }
+
+    private Booking endInTransaction(String courierEmail, long bookingId) {
+        Instant now = clock.instant();
+        UserAccount courier = accounts.findByEmail(UserAccount.normalizeEmail(courierEmail))
+                .orElseThrow(() -> new NoActiveUseException(bookingId));
+        // Only the scooter code before the lock: the booking itself is loaded under the lock, so that
+        // of two requests that end the same use at once, the second sees it ended.
+        String scooterCode = bookings.findScooterCode(bookingId).orElseThrow(() -> new NoActiveUseException(bookingId));
+        Scooter scooter = scooters.findAndLock(scooterCode)
+                .orElseThrow(() -> new IllegalStateException("Scooter of use " + bookingId + " not found"));
+        Booking booking = bookings.findById(bookingId).orElseThrow(() -> new NoActiveUseException(bookingId));
+        if (booking.courierId() != courier.id()) {
+            throw new BookingOfAnotherCourierException(bookingId);
+        }
+        if (booking.status() != BookingStatus.IN_USE) {
+            throw new NoActiveUseException(bookingId);
+        }
+        Booking use = booking;
+
+        // BR12: only a reading taken after the use started tells where the scooter was returned; the
+        // last reading before it is the one of the scooter parked before the ride.
+        TelemetryReading reading = telemetry
+                .findLatest(scooter.code())
+                .filter(latest -> latest.timestamp().toInstant().isAfter(use.startedAt()))
+                .orElseThrow(() -> new BookingRefusedException(
+                        "BR12", "Scooter " + scooter.code() + " has not reported where it is since the use started"));
+        if (!reading.locked()) {
+            throw new BookingRefusedException(
+                    "BR12", "Scooter " + scooter.code() + " is not locked: lock it at the store first");
+        }
+        checkParkedAtItsStore(scooter, new GeoPosition(reading.latitude(), reading.longitude()));
+
+        BigDecimal charge = overtimeRule.charge(overtimeRule.overtime(use.startedAt(), shiftEnd(use), now));
+        Booking ended = bookings.save(use.end(now, charge));
+
+        Optional<String> fault = faultDuring(use, reading);
+        if (fault.isPresent() || lowBattery.isLow(reading.batteryPercent())) {
+            scooters.update(scooter.endUseInMaintenance(), scooter.state());
+            tickets.save(fault.map(code -> MaintenanceTicket.fault(scooter.code(), code, now, bookingId))
+                    .orElseGet(() -> MaintenanceTicket.lowBattery(scooter.code(), now, bookingId)));
+        } else {
+            scooters.update(scooter.endUse(), scooter.state());
+        }
+        return ended;
+    }
+
+    /** BR12 and BR6: the scooter is locked within the parking area of its own store, not of another. */
+    private void checkParkedAtItsStore(Scooter scooter, GeoPosition position) {
+        List<StoreLocation> located = stores.findLocated();
+        GeoPosition own = located.stream()
+                .filter(store -> store.storeId() == scooter.storeId())
+                .map(StoreLocation::position)
+                .findFirst()
+                .orElseThrow(() -> new BookingRefusedException(
+                        "BR12", "The store of scooter " + scooter.code() + " has no position on the platform"));
+        if (parkingArea.contains(own, position)) {
+            return;
+        }
+        Optional<StoreLocation> other = located.stream()
+                .filter(store -> store.storeId() != scooter.storeId())
+                .filter(store -> parkingArea.contains(store.position(), position))
+                .findFirst();
+        if (other.isPresent()) {
+            throw new BookingRefusedException(
+                    "BR6",
+                    "Scooter " + scooter.code() + " is at store " + other.get().name()
+                            + ": a use ends only at the scooter's own store");
+        }
+        throw new BookingRefusedException(
+                "BR12",
+                "Scooter " + scooter.code() + " is " + parkingArea.metresBetween(own, position)
+                        + " m from its store, outside the parking area of " + parkingArea.radiusMeters() + " m");
+    }
+
+    /**
+     * The end of the shift the use started in (BR7). A use always keeps its shift (HE-32), so a missing
+     * shift is a broken invariant.
+     */
+    private Instant shiftEnd(Booking use) {
+        return shifts
+                .findStartingBetween(
+                        use.courierId(),
+                        use.startedAt().minus(LONGEST_SHIFT),
+                        use.startedAt().plusSeconds(1))
+                .stream()
+                .filter(shift -> shift.id() != null && shift.id() == use.shiftId())
+                .map(Shift::endsAt)
+                .findFirst()
+                .orElseThrow(() ->
+                        new IllegalStateException("Shift " + use.shiftId() + " of use " + use.id() + " not found"));
+    }
+
+    /** The fault the scooter reported during the use (BR8), if any: in its latest reading or before it. */
+    private Optional<String> faultDuring(Booking use, TelemetryReading latest) {
+        if (latest.fault() != null) {
+            return Optional.of(latest.fault());
+        }
+        return faults.findLatestFault(use.scooterCode())
+                .filter(reading -> !reading.timestamp().toInstant().isBefore(use.startedAt()))
+                .map(TelemetryReading::fault);
+    }
+}
