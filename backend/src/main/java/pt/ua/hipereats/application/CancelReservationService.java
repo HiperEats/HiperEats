@@ -1,32 +1,75 @@
 package pt.ua.hipereats.application;
 
 import java.time.Clock;
+import java.time.Instant;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 import pt.ua.hipereats.application.port.in.CancelReservationUseCase;
 import pt.ua.hipereats.application.port.out.BookingRepository;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
 import pt.ua.hipereats.application.port.out.UserAccountRepository;
+import pt.ua.hipereats.domain.account.UserAccount;
+import pt.ua.hipereats.domain.booking.Booking;
+import pt.ua.hipereats.domain.booking.BookingNotFoundException;
+import pt.ua.hipereats.domain.booking.BookingNotOwnedException;
+import pt.ua.hipereats.domain.booking.BookingStatus;
+import pt.ua.hipereats.domain.booking.ReservationNoLongerActiveException;
 import pt.ua.hipereats.domain.booking.ReservationRule;
+import pt.ua.hipereats.domain.fleet.Scooter;
+import pt.ua.hipereats.domain.fleet.ScooterState;
 
 /**
- * A courier cancels their own reservation (HE-38, BR5).
+ * A courier cancels their own reservation (HE-38, BR5). The reservation is cancelled only while it is
+ * still valid and has not become a use; then its scooter is available again at once.
  *
- * <p>Red step of HE-38: this stub does nothing yet, so the tests of {@code CancelReservationServiceTest}
- * fail on their assertions. The implementation comes in the next commit.
+ * <p>The scooter row is locked before the booking is read again, so a use that starts at the same time
+ * is seen: of the two, one wins.
  */
+@Service
 public class CancelReservationService implements CancelReservationUseCase {
 
-    @SuppressWarnings("java:S107") // one port or rule per dependency, as in ReserveScooterService
+    private final UserAccountRepository accounts;
+    private final ScooterRepository scooters;
+    private final BookingRepository bookings;
+    private final ReservationRule reservationRule;
+    private final Clock clock;
+    private final TransactionOperations transaction;
+
     public CancelReservationService(
             UserAccountRepository accounts,
             ScooterRepository scooters,
             BookingRepository bookings,
             ReservationRule reservationRule,
             Clock clock,
-            TransactionOperations transaction) {}
+            TransactionOperations transaction) {
+        this.accounts = accounts;
+        this.scooters = scooters;
+        this.bookings = bookings;
+        this.reservationRule = reservationRule;
+        this.clock = clock;
+        this.transaction = transaction;
+    }
 
     @Override
     public void cancel(String courierEmail, long bookingId) {
-        // Not implemented yet (red step of HE-38).
+        transaction.executeWithoutResult(status -> cancelInTransaction(courierEmail, bookingId));
+    }
+
+    private void cancelInTransaction(String courierEmail, long bookingId) {
+        Instant now = clock.instant();
+        UserAccount courier = accounts.findByEmail(UserAccount.normalizeEmail(courierEmail))
+                .orElseThrow(() -> new BookingNotOwnedException(bookingId));
+        Booking listed = bookings.findById(bookingId).orElseThrow(() -> new BookingNotFoundException(bookingId));
+        if (listed.courierId() != courier.id()) {
+            throw new BookingNotOwnedException(bookingId);
+        }
+        Scooter scooter = scooters.findAndLock(listed.scooterCode())
+                .orElseThrow(() -> new IllegalStateException("Reserved scooter not found: " + listed.scooterCode()));
+        Booking current = bookings.findById(bookingId).orElseThrow(() -> new BookingNotFoundException(bookingId));
+        if (current.status() != BookingStatus.RESERVED || !reservationRule.isValidAt(current.reservedAt(), now)) {
+            throw new ReservationNoLongerActiveException(bookingId);
+        }
+        scooters.update(scooter.release(), ScooterState.RESERVED);
+        bookings.save(current.cancel());
     }
 }
