@@ -59,4 +59,12 @@ class ChargeTest {
         assertThat(stored.id()).isEqualTo(5L);
         assertThat(stored.amount()).isEqualByComparingTo("2.00");
     }
+
+    @Test
+    @Requirement("HE-204")
+    void whenAChargeHasFailed_thenItCannotBePaidAfterwards() {
+        Charge failed = Charge.overtime(7L, new BigDecimal("4.00"), AT).failed();
+
+        assertThatThrownBy(() -> failed.paid("pi_test_123")).isInstanceOf(IllegalStateException.class);
+    }
 }
