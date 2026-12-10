@@ -9,13 +9,21 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import pt.ua.hipereats.application.AccountDeactivatedException;
 import pt.ua.hipereats.application.AccountNotFoundException;
+import pt.ua.hipereats.application.BookingOfAnotherCourierException;
 import pt.ua.hipereats.application.CannotDeactivateLastAdminException;
 import pt.ua.hipereats.application.CannotDeactivateOwnAccountException;
+import pt.ua.hipereats.application.DeliveryNotAllowedException;
+import pt.ua.hipereats.application.DeliveryRequiredException;
 import pt.ua.hipereats.application.EmailAlreadyUsedException;
 import pt.ua.hipereats.application.IdentityProviderUnavailableException;
 import pt.ua.hipereats.application.InvalidCredentialsException;
+import pt.ua.hipereats.application.NoActiveUseException;
 import pt.ua.hipereats.application.PasswordRejectedException;
+import pt.ua.hipereats.application.ReservationExpiredException;
 import pt.ua.hipereats.domain.account.InvalidAccountException;
+import pt.ua.hipereats.domain.booking.BookingNotFoundException;
+import pt.ua.hipereats.domain.booking.BookingRefusedException;
+import pt.ua.hipereats.domain.booking.ReservationNoLongerActiveException;
 import pt.ua.hipereats.domain.fleet.ScooterCodeAlreadyUsedException;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
 import pt.ua.hipereats.domain.fleet.ScooterStateChangeRefusedException;
@@ -45,13 +53,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
      * client can try again in a few seconds.
      */
     @ExceptionHandler(IdentityProviderUnavailableException.class)
-    ProblemDetail identityProviderUnavailable(IdentityProviderUnavailableException exception,
-                                              HttpServletRequest request) {
+    ProblemDetail identityProviderUnavailable(
+            IdentityProviderUnavailableException exception, HttpServletRequest request) {
         logger.error("Identity provider unavailable", exception);
         String what = request.getRequestURI().startsWith("/api/v1/users")
-                ? "Accounts cannot be created" : "Logging in is not available";
-        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
-                what + " right now. Try again in a few seconds.");
+                ? "Accounts cannot be created"
+                : "Logging in is not available";
+        return ProblemDetail.forStatusAndDetail(
+                HttpStatus.SERVICE_UNAVAILABLE, what + " right now. Try again in a few seconds.");
     }
 
     /** The email is the login name, so two accounts cannot share it (HE-35). */
@@ -69,8 +78,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     /** Invalid input, like any other field (HE-35); the detail says what the password needs. */
     @ExceptionHandler(PasswordRejectedException.class)
     ProblemDetail passwordRejected(PasswordRejectedException exception) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
-                "The password must have at least 8 characters and must not be the email.");
+        return ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST, "The password must have at least 8 characters and must not be the email.");
     }
 
     @ExceptionHandler(AccountNotFoundException.class)
@@ -92,8 +101,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(StoreAtCapacityException.class)
     ProblemDetail storeAtCapacity(StoreAtCapacityException e) {
-        ProblemDetail problem =
-                ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
         problem.setTitle("Store at capacity");
         problem.setProperty("rule", "BR13");
         return problem;
@@ -127,14 +135,71 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    /** A business rule refuses the booking (HE-32): 422, naming the rule. */
+    @ExceptionHandler(BookingRefusedException.class)
+    ProblemDetail bookingRefused(BookingRefusedException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
+        problem.setTitle("Booking refused");
+        problem.setProperty("rule", e.rule());
+        return problem;
+    }
+
+    @ExceptionHandler({DeliveryRequiredException.class, DeliveryNotAllowedException.class})
+    ProblemDetail invalidDelivery(RuntimeException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    /** The courier's own reservation has expired (BR5): a state conflict, with its own message. */
+    @ExceptionHandler(ReservationExpiredException.class)
+    ProblemDetail reservationExpired(ReservationExpiredException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problem.setTitle("Reservation expired");
+        problem.setProperty("rule", "BR5");
+        return problem;
+    }
+
+    /**
+     * The booking belongs to another courier: 403, for a use (HE-34) and a reservation (HE-38). Unlike GET of
+     * a booking, this says it exists.
+     */
+    @ExceptionHandler(BookingOfAnotherCourierException.class)
+    ProblemDetail bookingOfAnotherCourier(BookingOfAnotherCourierException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
+        problem.setTitle("Booking belongs to another courier");
+        return problem;
+    }
+
+    @ExceptionHandler(NoActiveUseException.class)
+    ProblemDetail noActiveUse(NoActiveUseException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+        problem.setTitle("No use in progress");
+        return problem;
+    }
+
+    @ExceptionHandler(BookingNotFoundException.class)
+    ProblemDetail bookingNotFound(BookingNotFoundException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+        problem.setTitle("Booking not found");
+        return problem;
+    }
+
+    /** The reservation expired or became a use before it was cancelled (BR5): a state conflict. */
+    @ExceptionHandler(ReservationNoLongerActiveException.class)
+    ProblemDetail reservationNoLongerActive(ReservationNoLongerActiveException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problem.setTitle("Reservation no longer active");
+        problem.setProperty("rule", "BR5");
+        return problem;
+    }
+
     /**
      * Another change of the same scooter holds its lock for longer than the lock timeout, or changed
      * it first. Nothing was changed, and the client can try again.
      */
     @ExceptionHandler(ConcurrencyFailureException.class)
     ProblemDetail concurrentChange(ConcurrencyFailureException e) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
-                "Another change of the same resource is in progress; try again");
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT, "Another change of the same resource is in progress; try again");
         problem.setTitle("Concurrent change");
         return problem;
     }

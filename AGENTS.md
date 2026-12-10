@@ -26,7 +26,8 @@ The meeting minutes in `docs/Minutes/` record why and when the team decided some
 - `backend/`: Spring Boot, Java 21, Maven, with PostgreSQL 18 as the database (being added in HE-45)
 - `frontend/`: web UI in React
 - `simulator/`: fleet telemetry simulator and order generator, own container (fleet simulator in HE-50; the order generator is not done yet); talks to the backend only through the telemetry integration interface (MQTT)
-- `infra/`: configuration of the other containers: the Mosquitto broker and the Keycloak realm (`infra/keycloak/hipereats-realm.json`, HE-195)
+- `infra/`: configuration of the other containers: the Mosquitto broker, the Keycloak realm (`infra/keycloak/hipereats-realm.json`, HE-195), and Prometheus with the alerts on the SLOs and the Grafana dashboard (`infra/prometheus`, `infra/grafana`, HE-478)
+- `load-tests/`: k6 load test of the critical flows and its data (`load-tests/README.md`)
 - `docs/`: reports in PDF (Product Specification, QA Manual), architecture diagrams and the meeting minutes (`docs/Minutes/`)
 - `.github/`: CI workflows, pull request template, Dependabot
 
@@ -77,11 +78,11 @@ pt.ua.hipereats/
 
 ## 5. REST API conventions
 
-- Resources, not actions, all under `/api/v1`: `/stores`, `/scooters`, `/bookings`, `/maintenance-tickets`, `/charges`, `/rules`, `/reports/usage`, `/reports/performance`, `/users`. Ending a use is an update of the booking, not a separate action endpoint.
+- Resources, not actions, all under `/api/v1`: `/stores`, `/scooters`, `/bookings`, `/maintenance-tickets`, `/charges`, `/rules`, `/reports/usage`, `/reports/performance`, `/users`. Ending a use is an update of the booking, not a separate action endpoint. A reservation (HE-33) is a booking with status `RESERVED`, created at the sub-resource `POST /bookings/reservations`; starting a use, also from a reservation, is `POST /bookings`.
 - Plural nouns, `camelCase` JSON fields, ISO-8601 timestamps with offset.
 - Status codes **(proposal)**: `201` with `Location` on creation, `400` invalid input, `401` not authenticated, `403` wrong role, `404` not found, `409` state conflict (scooter already taken), `422` business rule violated. Error bodies use Spring's `ProblemDetail`, naming the rule when one applies (for example `BR1`).
 - Role checks happen in the backend on every endpoint, not only in the UI.
-- Document every endpoint for OpenAPI and Swagger UI.
+- Document every endpoint for OpenAPI and Swagger UI (springdoc, HE-381): `@Operation(summary = ...)` and one `@ApiResponse` per status code it can answer, next to the endpoint. `OpenApiConfiguration` adds the `401` of protected endpoints and the `ProblemDetail` body of errors. An endpoint open without a token also has `@SecurityRequirements`. `OpenApiIT` fails when an endpoint of `/api/v1` is missing or has no summary. Swagger UI is at `/swagger-ui.html`.
 
 ## 6. Telemetry contract (proposal)
 
@@ -102,7 +103,7 @@ pt.ua.hipereats/
 - **Integration tests** cover persistence, the adapters (telemetry, payments) and the REST API. They use Testcontainers for the database (PostgreSQL 18, the same engine as production), the MQTT broker (Mosquitto) and Keycloak (the same image and realm as Docker Compose). Tests never call the real Stripe API in CI; use a simulated Stripe.
 - **Acceptance tests:** Gherkin features with Cucumber, tagged with the rule they cover (`@BR1`) and the story key (`@HE-12`).
 - **Traceability:** link JUnit tests to their Jira story with `@Requirement("HE-12")` from `xray-junit-extensions`; Gherkin scenarios are linked by the story tag of their feature (`@HE-12`). The key must be an existing Story or Epic, never a task. CI imports the results of `dev` into Xray.
-- **End-to-end tests** (Playwright) do not run on every build. Load tests (k6) check the SLO thresholds.
+- **End-to-end tests** (Playwright) do not run on every build. Load tests (k6, `load-tests/`, HE-475) check the SLO thresholds of `docs/slos.md` against a running stack, by hand.
 - Test names follow `whenX_thenY`: `whenBatteryBelowRequiredRange_thenBookingIsRefused`. They state the situation and the observable result, not the method called.
 - Tests of a business rule also have a `@DisplayName` that starts with the rule ID: `@DisplayName("BR1: booking refused below the required range")`.
 - Each test follows Arrange, Act, Assert and checks one behaviour. Use AssertJ for assertions; mock only ports, not domain classes.
@@ -110,10 +111,10 @@ pt.ua.hipereats/
 
 ## 8. Frontend
 
-- React with Vite (JavaScript, JSX). Lint with oxlint (`.oxlintrc.json`); unit tests with Vitest and React Testing Library, next to the component (`App.test.jsx`).
+- React with Vite (JavaScript, JSX). Format with Prettier (`.prettierrc.json`) and lint with oxlint (`.oxlintrc.json`); unit tests with Vitest and React Testing Library, next to the component (`App.test.jsx`).
 - In development, Vite forwards `/api` to the backend on `localhost:8080`; in Docker, nginx does the same. Always call the API with relative paths (`/api/v1/...`).
 - One web UI with views per role; the backend is the source of truth for permissions.
-- Use semantic HTML and labelled form fields (accessibility checks are a valued practice). Add `data-testid` attributes where Playwright needs stable selectors.
+- Use semantic HTML and labelled form fields (accessibility checks are a valued practice). Add `data-testid` attributes where Playwright needs stable selectors. Every page of a role is checked by axe in `e2e/accessibility/accessibility.spec.js` (HE-479): a new page gets its test there, with the API answered by `e2e/accessibility/api.js`.
 
 ## 9. Security and data
 
@@ -140,18 +141,22 @@ Backend (in `backend/`, Java 21):
 - `./mvnw test`: unit tests (`*Test`, Surefire)
 - `./mvnw clean verify`: unit and integration tests (`*IT`, Failsafe), packaging and the JaCoCo coverage report of all the tests (`target/site/jacoco/`)
 - `./mvnw spring-boot:run`: run on `localhost:8080`
+- `./mvnw spotless:apply`: format the Java code (Palantir Java Format); CI runs `./mvnw spotless:check`
 
 Simulator (in `simulator/`, Java 21):
 
 - `./mvnw test`: unit tests (`*Test`, Surefire)
 - `./mvnw clean verify`: unit and integration tests (`*IT`, Failsafe, needs Docker), packaging and the JaCoCo coverage report of all the tests (`target/site/jacoco/`)
+- `./mvnw spotless:apply`: format the Java code; CI runs `./mvnw spotless:check`
 
 Frontend (in `frontend/`, Node 22):
 
 - `npm ci`: install dependencies
 - `npm test`: unit tests (Vitest)
 - `npm run coverage`: unit tests with coverage (`coverage/lcov.info`, read by SonarCloud; CI runs this instead of `npm test`)
+- `npm run format`: format the code (Prettier); CI runs `npm run format:check`
 - `npm run lint`: lint (oxlint)
+- `npm run test:a11y`: accessibility checks with Playwright and axe (`e2e/accessibility/`, WCAG 2.1 AA, fails on serious or critical violations; first time: `npx playwright install chromium`)
 - `npm run dev`: development server on `localhost:5173`
 - `npm run build`: production build into `dist/`
 
@@ -163,4 +168,42 @@ Whole stack (repository root):
 
 Backend alone with `./mvnw spring-boot:run` needs a database and Keycloak: start them with `docker compose up -d db keycloak` and pass the values of `.env` as `DB_URL`, `DB_USER`, `DB_PASSWORD` and `KEYCLOAK_CLIENT_SECRET` (the command is in `CONTRIBUTING.md`). The password is stored in the `db-data` volume the first time the database starts: after changing `POSTGRES_PASSWORD` (or `POSTGRES_USER`, `POSTGRES_DB`), run `docker compose down -v`, which erases the local data. Integration tests (`./mvnw verify`) need Docker running, because Testcontainers starts PostgreSQL and Keycloak.
 
-Run the tests of every part you changed before opening a pull request.
+Format the code and run the tests of every part you changed before opening a pull request. CI fails on code that is not formatted.
+
+## TDD workflow
+
+Test first (TDD) is mandatory at least for the business rules (BR), as `CONTRIBUTING.md` says; use it for the rest of the code whenever you can. Work in Red → Green → Refactor cycles. Each agent has one role per task; do not take on another role unless explicitly told to.
+
+### Roles
+
+**Test Writer (Red)**
+- Input: the spec / user story only. Do not read or rely on existing implementation code for the feature under test.
+- Write the smallest set of tests that captures ONE behaviour.
+- Run the tests and confirm they fail for the right reason (assertion failure, not compile/import errors).
+- Commit the failing tests on their own, before any code, with the story key: `HE-<n> Add failing tests for <behaviour>`.
+
+**Implementer (Green)**
+- Input: the failing tests.
+- NEVER modify, delete, skip or weaken tests (no `@Disabled`, `skip`, changed assertions). If a test seems wrong, stop and report it instead of changing it.
+- Write the minimum code needed to make the tests pass.
+- Run the full test suite; all tests must pass before finishing.
+- Commit the code in a separate commit after the tests: `HE-<n> <description>`. Only the last commit of the pull request has to pass CI.
+
+**Refactor**
+- Improve structure without changing behaviour. Tests must stay green and untouched.
+- Commit with the story key: `HE-<n> <description>`.
+
+**Reviewer**
+- Review with fresh eyes; do not assume previous agents were correct.
+- Check two things:
+  1. Code quality: readability, design, edge cases, error handling.
+  2. Test quality: do the tests actually cover the spec? Missing cases? Tests that pass trivially?
+- Report findings as a list; do not fix code yourself unless asked.
+
+### Rules for all agents
+- Work in small cycles: one behaviour at a time, never a whole feature at once.
+- Always run tests yourself and base conclusions on the real output. Never claim "should pass".
+- Test command: `./mvnw test` in `backend/` or `simulator/` (`./mvnw verify` for integration tests, needs Docker); `npm test` in `frontend/`.
+- Mutation testing: `./mvnw org.pitest:pitest-maven:mutationCoverage` in `backend/` (report in `backend/target/pit-reports/`) — run before review when available. The simulator has no PIT yet.
+- Tests live in `backend/src/test/java` and `simulator/src/test/java`, implementation in `backend/src/main/java` and `simulator/src/main/java`; frontend tests sit next to the code as `*.test.js(x)` in `frontend/src/`.
+- If requirements are ambiguous, ask instead of guessing.

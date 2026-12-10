@@ -20,8 +20,8 @@ import java.util.regex.Pattern;
  * @param deactivatedAt when the account was last deactivated, kept after it is activated again;
  *                      null if it never was
  */
-public record UserAccount(Long id, String email, String name, Role role, Long storeId, boolean active,
-                          Instant deactivatedAt) {
+public record UserAccount(
+        Long id, String email, String name, Role role, Long storeId, boolean active, Instant deactivatedAt) {
 
     /** Something before and after one "@"; the real check is that the person receives mail there. */
     /** The longest email address (RFC 5321), as the column {@code user_accounts.email}. */
@@ -99,7 +99,8 @@ public record UserAccount(Long id, String email, String name, Role role, Long st
         if (deactivatedAt == null) {
             return true;
         }
-        Instant firstAcceptedSecond = deactivatedAt.truncatedTo(ChronoUnit.SECONDS).plusSeconds(1);
+        Instant firstAcceptedSecond =
+                deactivatedAt.truncatedTo(ChronoUnit.SECONDS).plusSeconds(1);
         return issuedAt != null && !issuedAt.isBefore(firstAcceptedSecond);
     }
 

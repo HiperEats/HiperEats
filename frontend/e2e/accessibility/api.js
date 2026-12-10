@@ -1,0 +1,114 @@
+// Synthetic answers of the API for the accessibility checks (HE-479), with the shapes the backend
+// gives (the same as the component tests). Every /api call is answered here, in the browser: an
+// unexpected one answers 404, so a page never waits for a backend that is not there.
+
+export const STORES = [
+  { id: 1, name: 'Aveiro' },
+  { id: 2, name: 'Ílhavo' },
+]
+
+export const ACCOUNTS = [
+  { id: 1, email: 'admin@example.test', name: 'Sofia', role: 'ADMIN', storeId: null, active: true },
+  { id: 7, email: 'rita@example.test', name: 'Rita Silva', role: 'COURIER', storeId: 1, active: true },
+  { id: 8, email: 'tiago@example.test', name: null, role: 'TECHNICIAN', storeId: 1, active: false },
+]
+
+export const FLEET_STATE = [
+  {
+    storeId: 1,
+    storeName: 'Aveiro',
+    scootersByState: { INACTIVE: 1, AVAILABLE: 3, RESERVED: 0, IN_USE: 2, MAINTENANCE: 2 },
+    inMaintenance: [
+      { code: 'AV-04', type: 'STANDARD', state: 'MAINTENANCE', batteryPercent: null },
+      { code: 'AV-05', type: 'STANDARD', state: 'MAINTENANCE', batteryPercent: 40 },
+    ],
+    lowBattery: [
+      { code: 'AV-02', type: 'LONG_RANGE', state: 'AVAILABLE', batteryPercent: 12 },
+      { code: 'AV-06', type: 'STANDARD', state: 'IN_USE', batteryPercent: 15 },
+    ],
+  },
+  {
+    storeId: 2,
+    storeName: 'Ílhavo',
+    scootersByState: { INACTIVE: 0, AVAILABLE: 0, RESERVED: 0, IN_USE: 0, MAINTENANCE: 0 },
+    inMaintenance: [],
+    lowBattery: [],
+  },
+]
+
+export const AVAILABLE_SCOOTERS = [
+  { code: 'AV-01', type: 'STANDARD', batteryPercent: 80 },
+  { code: 'AV-08', type: 'LONG_RANGE', batteryPercent: 35 },
+  { code: 'AV-03', type: 'STANDARD', batteryPercent: 12 },
+]
+
+/** The courier's use in progress (HE-34). */
+export const USE_IN_PROGRESS = {
+  id: 7,
+  scooterCode: 'AV-01',
+  status: 'IN_USE',
+  deliveryAddress: 'Rua Direita 10, Aveiro',
+  deliveryDistanceKm: 1.5,
+  shiftId: 9,
+  reservedAt: null,
+  startedAt: '2026-12-09T19:00:00Z',
+}
+
+export function scooter(state) {
+  return { code: 'AV-01', type: 'STANDARD', state, storeId: 1 }
+}
+
+/** Today in Lisbon (not in UTC: from 23:00 UTC in summer it is already the next day there), with two shifts, the first one now. */
+export function shiftToday() {
+  const now = Date.now()
+  const iso = (ms) => new Date(ms).toISOString()
+  return {
+    date: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(now),
+    onShift: true,
+    shifts: [
+      { startsAt: iso(now - 3_600_000), endsAt: iso(now + 3_600_000), status: 'CURRENT' },
+      { startsAt: iso(now + 5 * 3_600_000), endsAt: iso(now + 9 * 3_600_000), status: 'UPCOMING' },
+    ],
+  }
+}
+
+const REPLY = Symbol('reply')
+
+/** An answer with its own status, for example an error: reply(500, { title: 'Internal Server Error' }). */
+export function reply(status, body) {
+  return { [REPLY]: true, status, body }
+}
+
+/**
+ * Answers the API calls of the page: `answers` maps a path (with its query) to the body of a 200
+ * answer, or to reply(status, body). A body is never read as a status, even with a field "status"
+ * (a ticket { id: 3, status: 'OPEN' } is a body). /api/status answers UP.
+ */
+export async function stubApi(page, answers = {}) {
+  await page.route('**/api/**', (route) => {
+    const url = new URL(route.request().url())
+    const path = url.pathname + url.search
+    if (path === '/api/status') {
+      return route.fulfill({ json: { status: 'UP' } })
+    }
+    if (Object.hasOwn(answers, path)) {
+      const answer = answers[path]
+      const { status, body } = answer?.[REPLY] ? answer : { status: 200, body: answer }
+      return route.fulfill({ status, json: body })
+    }
+    return route.fulfill({ status: 404, json: { title: 'Not Found', status: 404 } })
+  })
+}
+
+/** Opens the app logged in with this role: the session the log-in page keeps (HE-184). */
+export async function logInAs(page, role) {
+  const session = {
+    accessToken: `token-of-${role}`,
+    expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+    email: 'user@example.test',
+    role,
+  }
+  await page.addInitScript((value) => {
+    sessionStorage.setItem('hipereats.session', value)
+  }, JSON.stringify(session))
+}

@@ -42,6 +42,19 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
+		<!-- Metrics in the format of Prometheus at /actuator/prometheus (HE-478). -->
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
+			<scope>runtime</scope>
+		</dependency>
+		<!-- OpenAPI description at /v3/api-docs and Swagger UI at /swagger-ui.html (HE-381).
+		     The 3.x line is the one built for Spring Boot 4. -->
+		<dependency>
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+			<version>3.2.1</version>
+		</dependency>
 		<!-- MQTT client of the telemetry adapter (HE-51). -->
 		<dependency>
 			<groupId>org.eclipse.paho</groupId>
@@ -155,6 +168,22 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
+			<!-- Code style (HE-189): Palantir Java Format, a variant of google-java-format with four-space
+			     indentation and 120-character lines. "mvn spotless:apply" formats the code;
+			     "mvn spotless:check" fails when a file is not formatted (CI runs it). -->
+			<plugin>
+				<groupId>com.diffplug.spotless</groupId>
+				<artifactId>spotless-maven-plugin</artifactId>
+				<version>3.12.0</version>
+				<configuration>
+					<java>
+						<palantirJavaFormat>
+							<version>2.103.0</version>
+						</palantirJavaFormat>
+						<removeUnusedImports/>
+					</java>
+				</configuration>
+			</plugin>
 			<!-- Sets the property org.mockito:mockito-core:jar to the path of the Mockito jar,
 			     so that the test plugins can load Mockito as a Java agent (JDK 21+). -->
 			<plugin>
@@ -213,6 +242,35 @@
 						</goals>
 					</execution>
 				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.pitest</groupId>
+				<artifactId>pitest-maven</artifactId>
+				<version>1.17.4</version>
+				<dependencies>
+					<dependency>
+						<groupId>org.pitest</groupId>
+						<artifactId>pitest-junit5-plugin</artifactId>
+						<version>1.2.1</version>
+					</dependency>
+				</dependencies>
+				<configuration>
+					<targetClasses>
+						<param>pt.ua.hipereats.*</param>
+					</targetClasses>
+					<targetTests>
+						<param>pt.ua.hipereats.*</param>
+					</targetTests>
+					<excludedTestClasses>
+						<param>**.*IT</param>
+					</excludedTestClasses>
+					<outputFormats>
+						<param>HTML</param>
+						<param>XML</param>
+					</outputFormats>
+					<timestampedReports>false</timestampedReports>
+					<parseSurefireArgLine>false</parseSurefireArgLine>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>

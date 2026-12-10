@@ -57,7 +57,10 @@ class TelemetryServiceTest {
         Result result = service.record(reading("AV-01", 5, 76));
 
         assertThat(result).isEqualTo(Result.RECORDED);
-        assertThat(service.latestFor("AV-01")).get().extracting(TelemetryReading::batteryPercent).isEqualTo(76);
+        assertThat(service.latestFor("AV-01"))
+                .get()
+                .extracting(TelemetryReading::batteryPercent)
+                .isEqualTo(76);
     }
 
     @Test
@@ -67,7 +70,10 @@ class TelemetryServiceTest {
         Result result = service.record(reading("AV-01", 0, 80));
 
         assertThat(result).isEqualTo(Result.IGNORED_STALE);
-        assertThat(service.latestFor("AV-01")).get().extracting(TelemetryReading::batteryPercent).isEqualTo(76);
+        assertThat(service.latestFor("AV-01"))
+                .get()
+                .extracting(TelemetryReading::batteryPercent)
+                .isEqualTo(76);
     }
 
     @Test
@@ -86,8 +92,14 @@ class TelemetryServiceTest {
         Result result = service.record(reading("AV-02", 0, 40));
 
         assertThat(result).isEqualTo(Result.RECORDED);
-        assertThat(service.latestFor("AV-01")).get().extracting(TelemetryReading::batteryPercent).isEqualTo(76);
-        assertThat(service.latestFor("AV-02")).get().extracting(TelemetryReading::batteryPercent).isEqualTo(40);
+        assertThat(service.latestFor("AV-01"))
+                .get()
+                .extracting(TelemetryReading::batteryPercent)
+                .isEqualTo(76);
+        assertThat(service.latestFor("AV-02"))
+                .get()
+                .extracting(TelemetryReading::batteryPercent)
+                .isEqualTo(40);
     }
 
     @Test
@@ -112,7 +124,10 @@ class TelemetryServiceTest {
         Result result = service.record(reading("AV-01", 0, 10));
 
         assertThat(result).isEqualTo(Result.RECORDED);
-        assertThat(service.latestFor("AV-01")).get().extracting(TelemetryReading::batteryPercent).isEqualTo(10);
+        assertThat(service.latestFor("AV-01"))
+                .get()
+                .extracting(TelemetryReading::batteryPercent)
+                .isEqualTo(10);
     }
 
     @Test

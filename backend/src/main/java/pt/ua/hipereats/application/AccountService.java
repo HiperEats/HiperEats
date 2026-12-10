@@ -34,8 +34,14 @@ import pt.ua.hipereats.domain.fleet.StoreNotFoundException;
  * decided here, from the platform's own accounts: their role, and whether they are still active.
  */
 @Service
-public class AccountService implements LogInUseCase, ListAccountsQuery, ChangeAccountStatusUseCase,
-        AccountStatusQuery, AccountRoleQuery, CreateAccountUseCase, FirstAdminUseCase {
+public class AccountService
+        implements LogInUseCase,
+                ListAccountsQuery,
+                ChangeAccountStatusUseCase,
+                AccountStatusQuery,
+                AccountRoleQuery,
+                CreateAccountUseCase,
+                FirstAdminUseCase {
 
     private static final Logger LOG = LoggerFactory.getLogger(AccountService.class);
     private static final String FIRST_ADMIN_NAME = "Administrator";
@@ -45,8 +51,8 @@ public class AccountService implements LogInUseCase, ListAccountsQuery, ChangeAc
     private final StoreRepository stores;
     private final Clock clock;
 
-    public AccountService(UserAccountRepository accounts, IdentityProvider identityProvider, StoreRepository stores,
-                          Clock clock) {
+    public AccountService(
+            UserAccountRepository accounts, IdentityProvider identityProvider, StoreRepository stores, Clock clock) {
         this.accounts = accounts;
         this.identityProvider = identityProvider;
         this.stores = stores;
@@ -127,7 +133,8 @@ public class AccountService implements LogInUseCase, ListAccountsQuery, ChangeAc
         if (request.password() == null || request.password().isBlank()) {
             throw new InvalidAccountException("The initial password is required");
         }
-        UserAccount account = UserAccount.newAccount(request.email(), request.name(), request.role(), request.storeId());
+        UserAccount account =
+                UserAccount.newAccount(request.email(), request.name(), request.role(), request.storeId());
         if (account.storeId() != null && !stores.exists(account.storeId())) {
             throw new StoreNotFoundException(account.storeId());
         }

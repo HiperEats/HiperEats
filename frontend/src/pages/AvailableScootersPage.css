@@ -127,3 +127,54 @@
   color: #59636e;
   text-align: center;
 }
+
+/* Start a use (HE-32). */
+
+.scooter-search input.delivery-address {
+  width: 16rem;
+}
+
+.start-use {
+  border: 1px solid #1a7f37;
+  border-radius: 0.5rem;
+  background: #ffffff;
+  color: #1a7f37;
+  font-weight: 600;
+  padding: 0.4rem 0.75rem;
+}
+
+.start-use:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.use-started {
+  color: #1a7f37;
+  font-weight: 600;
+}
+
+/* Reserve a scooter (HE-33). */
+
+.scooter-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.reserve-scooter {
+  border: 1px solid #0a3069;
+  border-radius: 0.5rem;
+  background: #ffffff;
+  color: #0a3069;
+  font-weight: 600;
+  padding: 0.4rem 0.75rem;
+}
+
+.reserve-scooter:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.reservation-made {
+  color: #0a3069;
+  font-weight: 600;
+}

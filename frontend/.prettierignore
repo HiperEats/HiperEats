@@ -1,0 +1,6 @@
+# Generated files: build output, coverage report and the lock file npm writes.
+dist/
+coverage/
+package-lock.json
+playwright-report/
+test-results/

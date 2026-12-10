@@ -22,20 +22,20 @@ class StoryTagMetadataReaderTest {
 
     /** A test as the JUnit Platform reports it, with the given tags (Cucumber passes the Gherkin tags). */
     private static TestIdentifier testWith(TestSource source, String... tags) {
-        Set<TestTag> testTags = Arrays.stream(tags).map(TestTag::create)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
-        AbstractTestDescriptor descriptor = new AbstractTestDescriptor(
-                UniqueId.forEngine("test").append("test", "one"), "one", source) {
-            @Override
-            public Type getType() {
-                return Type.TEST;
-            }
+        Set<TestTag> testTags =
+                Arrays.stream(tags).map(TestTag::create).collect(Collectors.toCollection(LinkedHashSet::new));
+        AbstractTestDescriptor descriptor =
+                new AbstractTestDescriptor(UniqueId.forEngine("test").append("test", "one"), "one", source) {
+                    @Override
+                    public Type getType() {
+                        return Type.TEST;
+                    }
 
-            @Override
-            public Set<TestTag> getTags() {
-                return testTags;
-            }
-        };
+                    @Override
+                    public Set<TestTag> getTags() {
+                        return testTags;
+                    }
+                };
         return TestIdentifier.from(descriptor);
     }
 

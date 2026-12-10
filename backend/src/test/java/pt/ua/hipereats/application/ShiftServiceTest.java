@@ -96,7 +96,10 @@ class ShiftServiceTest {
     }
 
     private static Instant lisbon(String date, String time) {
-        return LocalDate.parse(date).atTime(LocalTime.parse(time)).atZone(LISBON).toInstant();
+        return LocalDate.parse(date)
+                .atTime(LocalTime.parse(time))
+                .atZone(LISBON)
+                .toInstant();
     }
 
     private void shift(long courierId, String date, String from, String to) {
@@ -117,11 +120,16 @@ class ShiftServiceTest {
         TodayShifts today = serviceAt("2026-12-03", "09:00").todayFor(RITA);
 
         assertThat(today.onShift()).isFalse();
-        assertThat(today.shifts()).containsExactly(
-                new CourierShift(OffsetDateTime.parse("2026-12-03T11:00:00Z"), OffsetDateTime.parse("2026-12-03T15:00:00Z"),
-                        ShiftStatus.UPCOMING),
-                new CourierShift(OffsetDateTime.parse("2026-12-03T18:00:00Z"), OffsetDateTime.parse("2026-12-03T22:00:00Z"),
-                        ShiftStatus.UPCOMING));
+        assertThat(today.shifts())
+                .containsExactly(
+                        new CourierShift(
+                                OffsetDateTime.parse("2026-12-03T11:00:00Z"),
+                                OffsetDateTime.parse("2026-12-03T15:00:00Z"),
+                                ShiftStatus.UPCOMING),
+                        new CourierShift(
+                                OffsetDateTime.parse("2026-12-03T18:00:00Z"),
+                                OffsetDateTime.parse("2026-12-03T22:00:00Z"),
+                                ShiftStatus.UPCOMING));
     }
 
     @Test
@@ -133,7 +141,8 @@ class ShiftServiceTest {
 
         TodayShifts today = serviceAt("2026-12-03", "16:00").todayFor(RITA);
 
-        assertThat(today.shifts()).extracting(CourierShift::status)
+        assertThat(today.shifts())
+                .extracting(CourierShift::status)
                 .containsExactly(ShiftStatus.PAST, ShiftStatus.UPCOMING);
     }
 
@@ -146,7 +155,8 @@ class ShiftServiceTest {
 
         TodayShifts today = serviceAt("2026-12-03", "19:00").todayFor(RITA);
 
-        assertThat(today.shifts()).extracting(CourierShift::status)
+        assertThat(today.shifts())
+                .extracting(CourierShift::status)
                 .containsExactly(ShiftStatus.PAST, ShiftStatus.CURRENT);
     }
 
@@ -195,9 +205,11 @@ class ShiftServiceTest {
 
         TodayShifts today = serviceAt("2026-07-15", "12:00").todayFor(RITA);
 
-        assertThat(today.shifts()).containsExactly(new CourierShift(
-                OffsetDateTime.parse("2026-07-15T00:30:00+01:00"), OffsetDateTime.parse("2026-07-15T04:00:00+01:00"),
-                ShiftStatus.PAST));
+        assertThat(today.shifts())
+                .containsExactly(new CourierShift(
+                        OffsetDateTime.parse("2026-07-15T00:30:00+01:00"),
+                        OffsetDateTime.parse("2026-07-15T04:00:00+01:00"),
+                        ShiftStatus.PAST));
     }
 
     @Test
@@ -243,7 +255,8 @@ class ShiftServiceTest {
 
         TodayShifts today = serviceAt("2026-03-29", "12:00").todayFor(RITA);
 
-        assertThat(today.shifts()).extracting(CourierShift::startsAt)
+        assertThat(today.shifts())
+                .extracting(CourierShift::startsAt)
                 .containsExactly(OffsetDateTime.parse("2026-03-29T23:00:00+01:00"));
     }
 

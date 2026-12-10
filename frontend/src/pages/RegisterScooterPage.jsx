@@ -33,15 +33,15 @@ function validate({ code, type, storeId }) {
 
 /** The attributes that tie a field to its error message, when it has one. */
 function errorProps(name, errors) {
-  return errors[name]
-    ? { 'aria-invalid': true, 'aria-describedby': `register-${name}-error` }
-    : {}
+  return errors[name] ? { 'aria-invalid': true, 'aria-describedby': `register-${name}-error` } : {}
 }
 
 function FieldError({ name, errors }) {
-  return errors[name]
-    ? <p id={`register-${name}-error`} className="error" data-testid={`register-${name}-error`}>{errors[name]}</p>
-    : null
+  return errors[name] ? (
+    <p id={`register-${name}-error`} className="error" data-testid={`register-${name}-error`}>
+      {errors[name]}
+    </p>
+  ) : null
 }
 
 export default function RegisterScooterPage({ title }) {
@@ -98,42 +98,85 @@ export default function RegisterScooterPage({ title }) {
       <h2>{title}</h2>
       <form className="stacked-form" onSubmit={submit} noValidate>
         <label htmlFor="register-code">Code</label>
-        <input id="register-code" name="code" required autoComplete="off" value={values.code} onChange={change}
-               data-testid="register-code" {...errorProps('code', errors)} />
+        <input
+          id="register-code"
+          name="code"
+          required
+          autoComplete="off"
+          value={values.code}
+          onChange={change}
+          data-testid="register-code"
+          {...errorProps('code', errors)}
+        />
         <FieldError name="code" errors={errors} />
 
         <label htmlFor="register-type">Type</label>
-        <select id="register-type" name="type" required value={values.type} onChange={change}
-                data-testid="register-type" {...errorProps('type', errors)}>
+        <select
+          id="register-type"
+          name="type"
+          required
+          value={values.type}
+          onChange={change}
+          data-testid="register-type"
+          {...errorProps('type', errors)}
+        >
           <option value="">Choose a type</option>
-          {SCOOTER_TYPES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          {SCOOTER_TYPES.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
         </select>
         <FieldError name="type" errors={errors} />
 
         <label htmlFor="register-storeId">Store</label>
-        <select id="register-storeId" name="storeId" required value={values.storeId} onChange={change}
-                data-testid="register-store" {...errorProps('storeId', errors)}>
+        <select
+          id="register-storeId"
+          name="storeId"
+          required
+          value={values.storeId}
+          onChange={change}
+          data-testid="register-store"
+          {...errorProps('storeId', errors)}
+        >
           <option value="">Choose a store</option>
-          {(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
+          {(stores ?? []).map((store) => (
+            <option key={store.id} value={store.id}>
+              {store.name}
+            </option>
+          ))}
         </select>
         <FieldError name="storeId" errors={errors} />
         {storesError && (
           <div className="inline-failure">
-            <p role="alert" className="error" data-testid="register-stores-failure">{storesError}</p>
-            <button type="button" onClick={reloadStores} data-testid="register-stores-retry">Try again</button>
+            <p role="alert" className="error" data-testid="register-stores-failure">
+              {storesError}
+            </p>
+            <button type="button" onClick={reloadStores} data-testid="register-stores-retry">
+              Try again
+            </button>
           </div>
         )}
         {stores?.length === 0 && <p data-testid="register-no-stores">{NO_STORES}</p>}
 
-        {failure && <p role="alert" className="error" data-testid="register-failure">{failure}</p>}
-        <button type="submit" disabled={busy} data-testid="register-submit">Register</button>
+        {failure && (
+          <p role="alert" className="error" data-testid="register-failure">
+            {failure}
+          </p>
+        )}
+        <button type="submit" disabled={busy} data-testid="register-submit">
+          Register
+        </button>
       </form>
 
       {registered && (
         <section aria-labelledby="registered-heading">
           <h3 id="registered-heading">Scooter registered</h3>
-          <ScooterDetails scooter={registered} testId="registered-scooter"
-                          storeName={stores?.find((store) => store.id === registered.storeId)?.name} />
+          <ScooterDetails
+            scooter={registered}
+            testId="registered-scooter"
+            storeName={stores?.find((store) => store.id === registered.storeId)?.name}
+          />
         </section>
       )}
     </section>

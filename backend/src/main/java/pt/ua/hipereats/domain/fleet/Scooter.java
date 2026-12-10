@@ -24,8 +24,7 @@ public record Scooter(String code, ScooterType type, ScooterState state, long st
      * inactive, so a scooter in use, or reserved for a courier, is refused (HE-30).
      */
     public Scooter deactivate() {
-        return changeState(ScooterState.INACTIVE,
-                EnumSet.of(ScooterState.AVAILABLE, ScooterState.MAINTENANCE));
+        return changeState(ScooterState.INACTIVE, EnumSet.of(ScooterState.AVAILABLE, ScooterState.MAINTENANCE));
     }
 
     /**
@@ -34,6 +33,45 @@ public record Scooter(String code, ScooterType type, ScooterState state, long st
      */
     public Scooter retire() {
         return changeState(ScooterState.RETIRED, EnumSet.of(ScooterState.INACTIVE));
+    }
+
+    /**
+     * A courier starts a use right away: only an available scooter goes into use, and the platform
+     * then unlocks it (HE-32, BR12).
+     */
+    public Scooter startUse() {
+        return changeState(ScooterState.IN_USE, EnumSet.of(ScooterState.AVAILABLE));
+    }
+
+    /**
+     * A courier reserves the scooter for a delivery: only an available scooter is reserved, so the
+     * other couriers no longer see it (HE-33).
+     */
+    public Scooter reserve() {
+        return changeState(ScooterState.RESERVED, EnumSet.of(ScooterState.AVAILABLE));
+    }
+
+    /**
+     * The courier who holds the reservation starts its use: the reserved scooter goes into use (HE-32,
+     * BR5). Whether the reservation is this courier's and still valid is checked by the use case.
+     */
+    public Scooter startReservedUse() {
+        return changeState(ScooterState.IN_USE, EnumSet.of(ScooterState.RESERVED));
+    }
+
+    /** The use ends with the scooter locked at its store: it is available again (HE-34, BR12). */
+    public Scooter endUse() {
+        return changeState(ScooterState.AVAILABLE, EnumSet.of(ScooterState.IN_USE));
+    }
+
+    /** The use ends with low battery or after a fault: the scooter goes to maintenance (HE-34, BR8). */
+    public Scooter endUseInMaintenance() {
+        return changeState(ScooterState.MAINTENANCE, EnumSet.of(ScooterState.IN_USE));
+    }
+
+    /** A reservation expires, or is cancelled: the reserved scooter is available again (HE-33, BR5). */
+    public Scooter release() {
+        return changeState(ScooterState.AVAILABLE, EnumSet.of(ScooterState.RESERVED));
     }
 
     private Scooter changeState(ScooterState target, Set<ScooterState> allowedFrom) {

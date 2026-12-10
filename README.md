@@ -1,7 +1,7 @@
 # HiperEats
 
 [![CI](https://github.com/HiperEats/HiperEats/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/HiperEats/HiperEats/actions/workflows/ci.yml)
-<!-- SonarCloud badge goes here once the quality gate is in place -->
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=HiperEats_HiperEats&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=HiperEats_HiperEats)
 
 ## Project abstract
 
@@ -28,9 +28,10 @@ Every member is also a developer.
 | Resource | Link |
 |---|---|
 | Jira backlog | [HiperEats backlog](https://hipereats.atlassian.net/jira/software/projects/HE/boards/2/backlog) |
-| API documentation (Swagger UI) | _TBD_ |
-| Static analysis dashboard | _TBD_ |
-| Observability dashboard | _TBD_ |
+| Test progress dashboard (Xray) | [HiperEats – Test progress](https://hipereats.atlassian.net/jira/dashboards/10001): story coverage, test execution results and open test issues per iteration |
+| API documentation (Swagger UI) | http://deti-tqs-19.ua.pt:8080/swagger-ui.html (UA network or VPN); locally <http://localhost:8080/swagger-ui.html>. OpenAPI description at `/v3/api-docs` |
+| Static analysis dashboard (SonarCloud) | [HiperEats on SonarCloud](https://sonarcloud.io/summary/new_code?id=HiperEats_HiperEats) |
+| Observability dashboard (Grafana) | [HiperEats - SLOs](http://deti-tqs-19.ua.pt:3002/d/hipereats-slos) (UA network or VPN): API latency, error rate, telemetry lag and availability against the SLOs; see [docs/deployment.md](docs/deployment.md#observability-he-478) |
 | Deployed application | http://deti-tqs-19.ua.pt:3000 (UA network or VPN), deployed from `main` by the [CD workflow](.github/workflows/cd.yml); see [docs/deployment.md](docs/deployment.md) |
 
 ## Architecture

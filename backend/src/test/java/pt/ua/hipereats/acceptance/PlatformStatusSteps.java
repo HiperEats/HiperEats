@@ -25,9 +25,12 @@ public class PlatformStatusSteps {
 
     @Then("the backend reports that it is up")
     public void theBackendReportsThatItIsUp() {
-        response.expectStatus().isOk()
+        response.expectStatus()
+                .isOk()
                 .expectBody()
-                .jsonPath("$.service").isEqualTo("hipereats-backend")
-                .jsonPath("$.status").isEqualTo("UP");
+                .jsonPath("$.service")
+                .isEqualTo("hipereats-backend")
+                .jsonPath("$.status")
+                .isEqualTo("UP");
     }
 }

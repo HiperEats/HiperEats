@@ -1,0 +1,47 @@
+/* "My use" (HE-34). The colours are those of App.css and the other courier pages. */
+
+.my-use h2 {
+  margin: 0 0 1.5rem;
+}
+
+.use-card,
+.use-ended {
+  max-width: 32rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid #d1d9e0;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.use-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1rem;
+  margin: 0 0 1rem;
+}
+
+.use-details dt {
+  color: #59636e;
+}
+
+.use-details dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.use-hint {
+  margin: 0 0 1rem;
+  color: #59636e;
+}
+
+.use-ended {
+  border-color: #1a7f37;
+}
+
+.use-ended p {
+  margin: 0.25rem 0;
+}
+
+.use-ended-title {
+  font-weight: 600;
+}

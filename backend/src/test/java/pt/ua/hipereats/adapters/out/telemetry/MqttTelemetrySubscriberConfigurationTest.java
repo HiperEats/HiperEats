@@ -44,13 +44,15 @@ class MqttTelemetrySubscriberConfigurationTest {
 
     @Test
     void whenTelemetryIsDisabled_thenThereIsNoSubscriber() {
-        application.withPropertyValues("hipereats.telemetry.enabled=false")
+        application
+                .withPropertyValues("hipereats.telemetry.enabled=false")
                 .run(context -> assertThat(context).doesNotHaveBean(MqttTelemetrySubscriber.class));
     }
 
     @Test
     void whenBrokerUrlIsInvalid_thenApplicationDoesNotStart() {
-        application.withPropertyValues("hipereats.telemetry.broker-url=mqtt://mosquitto:1883")
+        application
+                .withPropertyValues("hipereats.telemetry.broker-url=mqtt://mosquitto:1883")
                 .run(context -> assertThat(context).hasFailed());
     }
 }

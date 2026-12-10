@@ -35,6 +35,11 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
+      # Code style (HE-189): fails when a Java file is not formatted with Palantir Java Format.
+      # Fix it with ./mvnw spotless:apply.
+      - name: Check formatting
+        run: ./mvnw -B -ntp spotless:check
+
       # Unit tests (*Test, Surefire), integration tests (*IT, Failsafe) and packaging. A failing
       # test does not stop Maven here, so that every test runs and every report exists (Xray gets
       # all the results, HE-41); the step "Fail when a test failed" fails the job afterwards.
@@ -101,6 +106,11 @@ jobs:
           cache: maven
           cache-dependency-path: simulator/pom.xml
 
+      # Code style (HE-189): fails when a Java file is not formatted with Palantir Java Format.
+      # Fix it with ./mvnw spotless:apply.
+      - name: Check formatting
+        run: ./mvnw -B -ntp spotless:check
+
       # Unit tests (*Test, Surefire) and integration tests with Mosquitto in Testcontainers (*IT, Failsafe).
       - name: Build and test
         run: ./mvnw -B -ntp verify
@@ -130,6 +140,25 @@ jobs:
             simulator/target/failsafe-reports/
           if-no-files-found: ignore
 
+  # Observability (HE-478): the configuration of Prometheus and the tests of the alerts on the SLOs.
+  # The image is the one of docker-compose.prod.yml, so the rules are tested with the same version.
+  monitoring:
+    name: Monitoring (alert rules)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the configuration and test the alerts
+        run: |
+          image=$(grep -o 'prom/prometheus:[^ ]*' docker-compose.prod.yml)
+          promtool() {
+            docker run --rm --volume "$PWD/infra/prometheus:/etc/prometheus:ro" --workdir /etc/prometheus \
+              --entrypoint promtool "$image" "$@"
+          }
+          promtool check config prometheus.yml
+          promtool test rules slo-alerts.test.yml
+
   frontend:
     name: Frontend (lint, tests and build)
     runs-on: ubuntu-latest
@@ -149,6 +178,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Code style (HE-189): fails when a file is not formatted with Prettier. Fix it with npm run format.
+      - name: Check formatting
+        run: npm run format:check
+
       - name: Lint
         run: npm run lint
 
@@ -167,6 +200,23 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # Accessibility (HE-479): axe checks every page in Chromium against WCAG 2.1 AA, with the API
+      # answered in the browser, and fails on a serious or critical violation. The HTML report, with
+      # the axe results of each page, is kept as evidence.
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Accessibility checks (axe)
+        run: npm run test:a11y
+
+      - name: Upload the accessibility report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: accessibility-report
+          path: frontend/playwright-report/
+          retention-days: 30
 
   # The ruleset of dev and main requires "Quality gate (SonarCloud)". Only pull request runs have
   # that name: the push run of a merge to dev or main must never report a result under the required

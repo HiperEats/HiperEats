@@ -18,8 +18,7 @@ class ScooterRetirementTest {
     void whenInactiveScooterIsRetired_thenItIsRetired() {
         Scooter retired = scooterIn(ScooterState.INACTIVE).retire();
 
-        assertThat(retired)
-                .isEqualTo(new Scooter("AV-01", ScooterType.STANDARD, ScooterState.RETIRED, 1L));
+        assertThat(retired).isEqualTo(new Scooter("AV-01", ScooterType.STANDARD, ScooterState.RETIRED, 1L));
     }
 
     /** Includes RETIRED: a retired scooter is not retired again, its state never changes. */

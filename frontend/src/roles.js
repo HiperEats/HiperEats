@@ -2,6 +2,7 @@ import AccountsPage from './pages/AccountsPage'
 import AvailableScootersPage from './pages/AvailableScootersPage'
 import FleetStatePage from './pages/FleetStatePage'
 import MyShiftPage from './pages/MyShiftPage'
+import MyUsePage from './pages/MyUsePage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import RegisterScooterPage from './pages/RegisterScooterPage'
 import ScootersPage from './pages/ScootersPage'
@@ -16,16 +17,27 @@ export const PAGES = [
   { id: 'accounts', path: '/accounts', title: 'Accounts', roles: ['ADMIN'], component: AccountsPage },
   { id: 'scooters', path: '/scooters', title: 'Scooters', roles: ['OPERATOR'], component: ScootersPage },
   {
-    id: 'register-scooter', path: '/scooters/new', title: 'Register scooter', roles: ['OPERATOR'],
+    id: 'register-scooter',
+    path: '/scooters/new',
+    title: 'Register scooter',
+    roles: ['OPERATOR'],
     component: RegisterScooterPage,
   },
   {
-    id: 'available-scooters', path: '/available-scooters', title: 'Available scooters', roles: ['COURIER'],
+    id: 'available-scooters',
+    path: '/available-scooters',
+    title: 'Available scooters',
+    roles: ['COURIER'],
     component: AvailableScootersPage,
   },
   {
-    id: 'fleet', path: '/fleet', title: 'Fleet state', roles: ['OPERATOR', 'TECHNICIAN'], component: FleetStatePage,
+    id: 'fleet',
+    path: '/fleet',
+    title: 'Fleet state',
+    roles: ['OPERATOR', 'TECHNICIAN'],
+    component: FleetStatePage,
   },
+  { id: 'my-use', path: '/my-use', title: 'My use', roles: ['COURIER'], component: MyUsePage },
   { id: 'my-shift', path: '/my-shift', title: 'My shift', roles: ['COURIER'], component: MyShiftPage },
   { id: 'tickets', path: '/tickets', title: 'Tickets', roles: ['TECHNICIAN'], component: PlaceholderPage },
   { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER'], component: PlaceholderPage },

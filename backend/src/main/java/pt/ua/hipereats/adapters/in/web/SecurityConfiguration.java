@@ -1,5 +1,9 @@
 package pt.ua.hipereats.adapters.in.web;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,16 +29,12 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.filter.OncePerRequestFilter;
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import pt.ua.hipereats.adapters.out.identity.KeycloakHttp;
 import pt.ua.hipereats.adapters.out.identity.KeycloakProperties;
 import tools.jackson.databind.json.JsonMapper;
@@ -43,8 +43,10 @@ import tools.jackson.databind.json.JsonMapper;
  * Who can call what (HE-28).
  *
  * <ul>
- *   <li>Open to everyone: logging in ({@code POST /api/v1/sessions}), {@code /api/status} and
- *       {@code /actuator/health}.</li>
+ *   <li>Open to everyone: logging in ({@code POST /api/v1/sessions}), {@code /api/status},
+ *       {@code /actuator/health}, the metrics that Prometheus reads ({@code /actuator/prometheus},
+ *       HE-478: only on the management port, which Docker Compose does not publish) and the API documentation
+ *       ({@code /v3/api-docs} and Swagger UI, HE-381).</li>
  *   <li>Everything else needs a valid access token of the Keycloak realm (HE-195):
  *       {@code Authorization: Bearer <token>}. Without one, or with a forged or expired one, one of
  *       another realm or client, or one whose email has no active account, the answer is 401.</li>
@@ -62,31 +64,36 @@ import tools.jackson.databind.json.JsonMapper;
 public class SecurityConfiguration {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper json,
-                                            ObjectProvider<AccountRolesConverter> accountRoles) throws Exception {
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http, JsonMapper json, ObjectProvider<AccountRolesConverter> accountRoles) throws Exception {
         AuthenticationEntryPoint notAuthenticated = (request, response, exception) -> {
             response.setHeader("WWW-Authenticate", "Bearer");
-            writeProblem(response, json, HttpStatus.UNAUTHORIZED,
+            writeProblem(
+                    response,
+                    json,
+                    HttpStatus.UNAUTHORIZED,
                     "Log in first and send the access token (Authorization: Bearer <token>).");
         };
         AccessDeniedHandler wrongRole = (request, response, exception) ->
                 writeProblem(response, json, HttpStatus.FORBIDDEN, "Your role cannot do this.");
 
-        return http
-                .csrf(csrf -> csrf.disable())
+        return http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(requests -> requests
-                        .requestMatchers(HttpMethod.POST, "/api/v1/sessions").permitAll()
-                        .requestMatchers("/api/status", "/actuator/health", "/actuator/health/**", "/error")
+                .authorizeHttpRequests(requests -> requests.requestMatchers(HttpMethod.POST, "/api/v1/sessions")
                         .permitAll()
-                        .anyRequest().authenticated())
-                .oauth2ResourceServer(server -> server
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(rolesOf(accountRoles)))
+                        .requestMatchers("/api/status", "/actuator/health", "/actuator/health/**", "/healthz", "/error")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/prometheus")
+                        .permitAll()
+                        .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**")
+                        .permitAll()
+                        .anyRequest()
+                        .authenticated())
+                .oauth2ResourceServer(server -> server.jwt(jwt -> jwt.jwtAuthenticationConverter(rolesOf(accountRoles)))
                         .authenticationEntryPoint(notAuthenticated)
                         .accessDeniedHandler(wrongRole))
-                .exceptionHandling(errors -> errors
-                        .authenticationEntryPoint(notAuthenticated)
-                        .accessDeniedHandler(wrongRole))
+                .exceptionHandling(errors ->
+                        errors.authenticationEntryPoint(notAuthenticated).accessDeniedHandler(wrongRole))
                 .addFilterBefore(tokenCheckUnavailable(json), BearerTokenAuthenticationFilter.class)
                 .build();
     }
@@ -107,8 +114,8 @@ public class SecurityConfiguration {
     private static OncePerRequestFilter tokenCheckUnavailable(JsonMapper json) {
         return new OncePerRequestFilter() {
             @Override
-            protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
-                                            FilterChain chain) throws ServletException, IOException {
+            protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+                    throws ServletException, IOException {
                 try {
                     chain.doFilter(request, response);
                 } catch (AccountCheckUnavailableException e) {
@@ -165,8 +172,8 @@ public class SecurityConfiguration {
      * the email is how the platform finds the account; then every other validator bean runs, such as
      * {@link ActiveAccountTokenValidator} (none in a web slice test).
      */
-    static OAuth2TokenValidator<Jwt> tokenValidator(KeycloakProperties keycloak,
-                                                    List<OAuth2TokenValidator<Jwt>> extraValidators) {
+    static OAuth2TokenValidator<Jwt> tokenValidator(
+            KeycloakProperties keycloak, List<OAuth2TokenValidator<Jwt>> extraValidators) {
         List<OAuth2TokenValidator<Jwt>> validators = new ArrayList<>();
         validators.add(JwtValidators.createDefaultWithIssuer(keycloak.issuer()));
         validators.add(new JwtClaimValidator<String>(TokenClaims.AUTHORIZED_PARTY, keycloak.clientId()::equals));

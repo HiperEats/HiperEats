@@ -55,15 +55,23 @@ class AccountServiceTest {
                 accounts.replaceAll(a -> a.id().equals(account.id()) ? account : a);
                 return account;
             }
-            UserAccount saved = new UserAccount((long) accounts.size() + 1, account.email(), account.name(),
-                    account.role(), account.storeId(), account.active(), account.deactivatedAt());
+            UserAccount saved = new UserAccount(
+                    (long) accounts.size() + 1,
+                    account.email(),
+                    account.name(),
+                    account.role(),
+                    account.storeId(),
+                    account.active(),
+                    account.deactivatedAt());
             accounts.add(saved);
             return saved;
         }
 
         @Override
         public List<UserAccount> lockActiveAdmins() {
-            return accounts.stream().filter(a -> a.role() == Role.ADMIN && a.active()).toList();
+            return accounts.stream()
+                    .filter(a -> a.role() == Role.ADMIN && a.active())
+                    .toList();
         }
 
         @Override
@@ -245,7 +253,10 @@ class AccountServiceTest {
         UserAccount result = service.setActive(rita.id(), false, "sofia@example.test");
 
         assertThat(result.active()).isFalse();
-        assertThat(accounts.findByEmail("rita@example.test")).get().extracting(UserAccount::active).isEqualTo(false);
+        assertThat(accounts.findByEmail("rita@example.test"))
+                .get()
+                .extracting(UserAccount::active)
+                .isEqualTo(false);
     }
 
     @Test
@@ -287,7 +298,10 @@ class AccountServiceTest {
 
         assertThatThrownBy(() -> service.setActive(sofia.id(), false, "sofia@example.test"))
                 .isInstanceOf(CannotDeactivateOwnAccountException.class);
-        assertThat(accounts.findByEmail("sofia@example.test")).get().extracting(UserAccount::active).isEqualTo(true);
+        assertThat(accounts.findByEmail("sofia@example.test"))
+                .get()
+                .extracting(UserAccount::active)
+                .isEqualTo(true);
     }
 
     @Test
@@ -328,8 +342,10 @@ class AccountServiceTest {
 
         service.setActive(rita.id(), true, "sofia@example.test");
 
-        assertThat(service.acceptsToken("rita@example.test", NOW.minusSeconds(60))).isFalse();
-        assertThat(service.acceptsToken("rita@example.test", NOW.plusSeconds(60))).isTrue();
+        assertThat(service.acceptsToken("rita@example.test", NOW.minusSeconds(60)))
+                .isFalse();
+        assertThat(service.acceptsToken("rita@example.test", NOW.plusSeconds(60)))
+                .isTrue();
     }
 
     @Test
@@ -338,7 +354,8 @@ class AccountServiceTest {
         givenAccount("sofia@example.test", "Secret-456", Role.ADMIN);
         UserAccount ana = givenAccount("ana@example.test", "Secret-789", Role.ADMIN);
 
-        assertThat(service.setActive(ana.id(), false, "sofia@example.test").active()).isFalse();
+        assertThat(service.setActive(ana.id(), false, "sofia@example.test").active())
+                .isFalse();
     }
 
     @Test
@@ -350,7 +367,10 @@ class AccountServiceTest {
 
         assertThatThrownBy(() -> service.setActive(sofia.id(), false, "ana@example.test"))
                 .isInstanceOf(CannotDeactivateLastAdminException.class);
-        assertThat(accounts.findByEmail("sofia@example.test")).get().extracting(UserAccount::active).isEqualTo(true);
+        assertThat(accounts.findByEmail("sofia@example.test"))
+                .get()
+                .extracting(UserAccount::active)
+                .isEqualTo(true);
     }
 
     @Test
@@ -358,7 +378,8 @@ class AccountServiceTest {
         givenAccount("rita@example.test", "Secret-123", Role.COURIER);
         givenAccount("sofia@example.test", "Secret-456", Role.ADMIN);
 
-        assertThat(service.listAccounts()).extracting(UserAccount::email)
+        assertThat(service.listAccounts())
+                .extracting(UserAccount::email)
                 .containsExactly("rita@example.test", "sofia@example.test");
     }
 
@@ -377,7 +398,8 @@ class AccountServiceTest {
     @Test
     @Requirement("HE-35")
     void whenTheStoreDoesNotExist_thenTheAccountIsRefusedAndNothingIsCreated() {
-        assertThatThrownBy(() -> service.createAccount(newAccount("rita@example.test", Role.COURIER, 99L, "Secret-123")))
+        assertThatThrownBy(
+                        () -> service.createAccount(newAccount("rita@example.test", Role.COURIER, 99L, "Secret-123")))
                 .isInstanceOf(StoreNotFoundException.class);
         assertThat(accounts.accounts).isEmpty();
         assertThat(identities.passwords).isEmpty();
@@ -388,7 +410,8 @@ class AccountServiceTest {
     void whenTheEmailIsAlreadyUsedOnThePlatform_thenTheAccountIsRefused() {
         givenAccount("rita@example.test", "Secret-123", Role.COURIER);
 
-        assertThatThrownBy(() -> service.createAccount(newAccount("RITA@example.test", Role.COURIER, AVEIRO, "Other-456")))
+        assertThatThrownBy(
+                        () -> service.createAccount(newAccount("RITA@example.test", Role.COURIER, AVEIRO, "Other-456")))
                 .isInstanceOf(EmailAlreadyUsedException.class);
         assertThat(accounts.accounts).hasSize(1);
     }
@@ -398,7 +421,8 @@ class AccountServiceTest {
     void whenTheEmailIsAlreadyUsedInTheIdentityProvider_thenTheAccountIsRefused() {
         identities.passwords.put("rita@example.test", "Secret-123");
 
-        assertThatThrownBy(() -> service.createAccount(newAccount("rita@example.test", Role.COURIER, AVEIRO, "Other-456")))
+        assertThatThrownBy(
+                        () -> service.createAccount(newAccount("rita@example.test", Role.COURIER, AVEIRO, "Other-456")))
                 .isInstanceOf(EmailAlreadyUsedException.class);
     }
 
@@ -407,7 +431,8 @@ class AccountServiceTest {
     void whenTheIdentityProviderIsDown_thenTheAccountCreationFailsAsUnavailable() {
         identities.down = true;
 
-        assertThatThrownBy(() -> service.createAccount(newAccount("rita@example.test", Role.COURIER, AVEIRO, "Secret-123")))
+        assertThatThrownBy(() ->
+                        service.createAccount(newAccount("rita@example.test", Role.COURIER, AVEIRO, "Secret-123")))
                 .isInstanceOf(IdentityProviderUnavailableException.class);
     }
 
@@ -449,7 +474,8 @@ class AccountServiceTest {
         boolean created = service.createFirstAdminIfNone("admin@example.test", "First-admin-1");
 
         assertThat(created).isTrue();
-        assertThat(service.logIn("admin@example.test", "Older-password-1").role()).isEqualTo(Role.ADMIN);
+        assertThat(service.logIn("admin@example.test", "Older-password-1").role())
+                .isEqualTo(Role.ADMIN);
     }
 
     @Test
@@ -457,14 +483,16 @@ class AccountServiceTest {
     void whenTheIdentityIsCreatedButTheAnswerIsLost_thenItIsRemovedAndTheEmailCanBeCreatedAgain() {
         identities.answerLost = true;
 
-        assertThatThrownBy(() -> service.createAccount(newAccount("rita@example.test", Role.COURIER, AVEIRO, "Secret-123")))
+        assertThatThrownBy(() ->
+                        service.createAccount(newAccount("rita@example.test", Role.COURIER, AVEIRO, "Secret-123")))
                 .isInstanceOf(IdentityProviderUnavailableException.class);
         assertThat(identities.passwords).isEmpty();
 
         // The transaction rolls the account back (AccountCreationIT); this fake repository does not.
         accounts.accounts.clear();
         identities.answerLost = false;
-        assertThat(service.createAccount(newAccount("rita@example.test", Role.COURIER, AVEIRO, "Secret-123")).id())
+        assertThat(service.createAccount(newAccount("rita@example.test", Role.COURIER, AVEIRO, "Secret-123"))
+                        .id())
                 .isNotNull();
     }
 }

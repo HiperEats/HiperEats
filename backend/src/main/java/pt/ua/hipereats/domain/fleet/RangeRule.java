@@ -13,8 +13,7 @@ import java.math.BigDecimal;
  * @param longRangeFullRangeKm range of a long-range scooter at full battery (50 km)
  * @param margin               factor over the round trip (1.2, a 20 % margin)
  */
-public record RangeRule(BigDecimal standardFullRangeKm, BigDecimal longRangeFullRangeKm,
-                        BigDecimal margin) {
+public record RangeRule(BigDecimal standardFullRangeKm, BigDecimal longRangeFullRangeKm, BigDecimal margin) {
 
     private static final BigDecimal TWO = BigDecimal.valueOf(2);
 
@@ -34,7 +33,6 @@ public record RangeRule(BigDecimal standardFullRangeKm, BigDecimal longRangeFull
 
     /** True if a scooter of this type and battery level can serve a delivery at this distance. */
     public boolean covers(ScooterType type, int batteryPercent, BigDecimal deliveryDistanceKm) {
-        return estimatedRangeKm(type, batteryPercent)
-                .compareTo(requiredRangeKm(deliveryDistanceKm)) >= 0;
+        return estimatedRangeKm(type, batteryPercent).compareTo(requiredRangeKm(deliveryDistanceKm)) >= 0;
     }
 }

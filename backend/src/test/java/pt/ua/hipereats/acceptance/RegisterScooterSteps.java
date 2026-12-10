@@ -25,12 +25,13 @@ public class RegisterScooterSteps {
     private final ScenarioScooterSteps scooter;
     /** Who is logged in: the steps send that user's token. */
     private final AccountSteps accounts;
+
     private long storeId;
     private String scooterCode;
     private ResponseSpec registration;
 
-    public RegisterScooterSteps(RestTestClient client, DataSource dataSource,
-            ScenarioScooterSteps scooter, AccountSteps accounts) {
+    public RegisterScooterSteps(
+            RestTestClient client, DataSource dataSource, ScenarioScooterSteps scooter, AccountSteps accounts) {
         this.client = client;
         this.data = new FleetTestData(dataSource);
         this.scooter = scooter;
@@ -51,7 +52,8 @@ public class RegisterScooterSteps {
     public void theOperatorRegistersAStandardScooterAtThatStore() {
         scooterCode = FleetTestData.uniqueCode();
         scooter.use(scooterCode);
-        registration = client.post().uri("/api/v1/scooters")
+        registration = client.post()
+                .uri("/api/v1/scooters")
                 .header("Authorization", bearer())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("""
@@ -64,16 +66,20 @@ public class RegisterScooterSteps {
     public void theScooterIsRegisteredAtThatStore() {
         registration.expectStatus().isCreated();
         URI location = registration.returnResult().getResponseHeaders().getLocation();
-        assertThat(location).as("Location of the registered scooter")
-                .hasToString("/api/v1/scooters/" + scooterCode);
-        client.get().uri(location.toString())
+        assertThat(location).as("Location of the registered scooter").hasToString("/api/v1/scooters/" + scooterCode);
+        client.get()
+                .uri(location.toString())
                 .header("Authorization", bearer())
                 .exchange()
-                .expectStatus().isOk()
+                .expectStatus()
+                .isOk()
                 .expectBody()
-                .jsonPath("$.code").isEqualTo(scooterCode)
-                .jsonPath("$.type").isEqualTo("STANDARD")
-                .jsonPath("$.storeId").isEqualTo(storeId);
+                .jsonPath("$.code")
+                .isEqualTo(scooterCode)
+                .jsonPath("$.type")
+                .isEqualTo("STANDARD")
+                .jsonPath("$.storeId")
+                .isEqualTo(storeId);
     }
 
     @Then("the store has {int} scooters")
@@ -83,7 +89,11 @@ public class RegisterScooterSteps {
 
     @Then("the registration is refused because the store is at capacity")
     public void theRegistrationIsRefusedBecauseTheStoreIsAtCapacity() {
-        registration.expectStatus().isEqualTo(422)
-                .expectBody().jsonPath("$.rule").isEqualTo("BR13");
+        registration
+                .expectStatus()
+                .isEqualTo(422)
+                .expectBody()
+                .jsonPath("$.rule")
+                .isEqualTo("BR13");
     }
 }

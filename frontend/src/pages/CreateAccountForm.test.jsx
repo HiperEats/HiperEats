@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { json, loggedInAs, renderAt, stubApi } from '../test/helpers'
 
 const SOFIA = { id: 1, email: 'sofia@example.test', name: 'Sofia', role: 'ADMIN', storeId: null, active: true }
-const STORES = [{ id: 1, name: 'Aveiro' }, { id: 2, name: 'Ílhavo' }]
+const STORES = [
+  { id: 1, name: 'Aveiro' },
+  { id: 2, name: 'Ílhavo' },
+]
 
 /** The POST requests sent to create accounts, with their bodies. */
 function creations() {
@@ -93,9 +96,15 @@ describe('Create account form (HE-267)', () => {
     submit(form)
 
     expect(await screen.findByRole('row', { name: /rita@example.test/ })).toBeInTheDocument()
-    expect(creations()).toEqual([{
-      email: 'rita@example.test', name: 'Rita Silva', role: 'COURIER', storeId: 2, password: 'Secret-123',
-    }])
+    expect(creations()).toEqual([
+      {
+        email: 'rita@example.test',
+        name: 'Rita Silva',
+        role: 'COURIER',
+        storeId: 2,
+        password: 'Secret-123',
+      },
+    ])
     expect(within(form).getByLabelText('Email')).toHaveValue('')
     expect(within(form).getByLabelText('Initial password')).toHaveValue('')
   })

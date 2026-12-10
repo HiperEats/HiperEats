@@ -9,6 +9,7 @@ Guidelines for every contributor, human or agent: how to run the project, how a 
 | Product concept, team and project links | [README.md](README.md) |
 | User stories, sprint and their state | [Jira backlog](https://hipereats.atlassian.net/jira/software/projects/HE/boards/2/backlog) |
 | User stories, business rules (`BR<n>`), lifecycles, SLOs and API | [Product Specification](docs/HiperEats%20-%20Product%20Specification%20report.pdf) |
+| SLOs of the critical flows: the targets of the specification, those it does not have yet, and how they are measured | [docs/slos.md](docs/slos.md) |
 | Team decisions, by meeting | [Meeting minutes](docs/Minutes); a later decision replaces an earlier one |
 | Package layout, domain, REST, telemetry and testing rules | [AGENTS.md](AGENTS.md); they apply to humans too |
 | Gherkin scenarios | [backend/src/test/resources/features](backend/src/test/resources/features) |
@@ -29,9 +30,11 @@ docker compose up --build
 
 `.env` holds the database credentials, the Keycloak admin password, the secret of the backend's Keycloak client and the first admin (`FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD`, HE-35), and is never committed. Every `docker compose` command needs it. On a new installation the backend creates that admin at start-up, when the platform has no admin yet: log in with it and create the other accounts.
 
-Open <http://localhost:3000>: the page shows the status of the backend. The backend answers on <http://localhost:8080/api/status>, PostgreSQL listens on `localhost:5432` (this machine only), the Keycloak admin console on <http://localhost:8081> (this machine only; user `admin`, password `KEYCLOAK_ADMIN_PASSWORD`) and the MQTT broker on port 1883. Stop everything with `docker compose down`; the data stays in the `db-data` and `keycloak-data` volumes, and `docker compose down -v` erases it.
+Open <http://localhost:3000>: the page shows the status of the backend. The backend answers on <http://localhost:8080/api/status> and documents its API in Swagger UI at <http://localhost:8080/swagger-ui.html>, PostgreSQL listens on `localhost:5432` (this machine only), the Keycloak admin console on <http://localhost:8081> (this machine only; user `admin`, password `KEYCLOAK_ADMIN_PASSWORD`) and the MQTT broker on port 1883. Stop everything with `docker compose down`; the data stays in the `db-data` and `keycloak-data` volumes, and `docker compose down -v` erases it.
 
 **Demo shifts (HE-214).** With Docker Compose (here and on the deployment server), Flyway also runs `backend/src/main/resources/db/demo` at every start of the backend: every courier account gets two shifts a day, 11:00–15:00 and 18:00–22:00 (Europe/Lisbon), for the next 60 days, without touching the shifts it already has. A courier created while the backend runs gets them at the next start (`docker compose restart backend`). The tests never load them.
+
+**Demo fleet and accounts (HE-477).** `db/demo` also creates the three stores of the fleet simulator (Aveiro, Ílhavo, Águeda) with their 10 scooters each, and demo accounts of every role but admin, ending in `@demo.hipereats.test`. They log in with `DEMO_PASSWORD` from `.env`. It only adds what is missing, so the changes made in the demo stay after a restart. The list is in [docs/demo-data.md](docs/demo-data.md).
 
 Keycloak (HE-195) checks who the user is: it keeps the passwords and signs the access tokens. The backend still decides what each user can do, from the role and status of the account in its own database. A user needs both: an identity in Keycloak and an account in the backend with the same email.
 
@@ -60,19 +63,23 @@ To work on one part without rebuilding the containers, run the backend and the f
 
 ## Run the tests
 
-Run the tests of every part you changed before opening a pull request. CI runs `./mvnw verify` (backend and simulator) and all the frontend commands, with `npm run coverage` in place of `npm test`.
+Format the code and run the tests of every part you changed before opening a pull request. CI runs `./mvnw spotless:check` and `./mvnw verify` (backend and simulator) and all the frontend commands, with `npm run format:check` in place of `npm run format` and `npm run coverage` in place of `npm test`.
 
 | Directory | Command | What it runs |
 |---|---|---|
 | `backend/` | `./mvnw test` | unit tests (`*Test`) |
 | `backend/` | `./mvnw clean verify` | unit, integration (`*IT`) and Cucumber acceptance tests, and the coverage report of all of them |
 | `backend/` | `./mvnw test -Dtest=StatusControllerTest` | one unit test class |
+| `backend/` | `./mvnw spotless:apply` | formats the Java code (`spotless:check` only checks it, as CI does) |
 | `simulator/` | `./mvnw test` | unit tests (`*Test`) |
 | `simulator/` | `./mvnw clean verify` | unit and integration (`*IT`) tests, with Mosquitto in Docker, and the coverage report of all of them |
+| `simulator/` | `./mvnw spotless:apply` | formats the Java code (`spotless:check` only checks it, as CI does) |
 | `frontend/` | `npm ci` | installs the dependencies, needed before the commands below |
 | `frontend/` | `npm run lint` | lint (oxlint) |
+| `frontend/` | `npm run format` | formats the code with Prettier (`npm run format:check` only checks it, as CI does) |
 | `frontend/` | `npm test` | unit tests (Vitest) |
 | `frontend/` | `npm run coverage` | unit tests with coverage, the report SonarCloud reads (`coverage/lcov.info`) |
+| `frontend/` | `npm run test:a11y` | accessibility checks: axe on every page in Chromium, WCAG 2.1 AA, fails on serious violations (HE-479; once: `npx playwright install chromium`) |
 | `frontend/` | `npm run build` | production build |
 
 If you changed only documentation (Markdown files or images), you do not need to set up the project or run the tests: check the links and how the page looks on GitHub. The branch, the pull request and the approval are the same, and CI still runs.
@@ -181,12 +188,12 @@ The base images of the Dockerfiles and of `docker-compose.yml` are not scanned. 
 
 ## Code style
 
-- **Java:** [Google Java Style Guide](https://google.github.io/styleguide/javaguide.html). Four-space indentation is accepted to match IDE defaults.
+- **Java:** [Palantir Java Format](https://github.com/palantir/palantir-java-format) (HE-189): the [Google Java Style Guide](https://google.github.io/styleguide/javaguide.html) with four-space indentation and lines of up to 120 characters. Spotless applies it in the backend and the simulator: `./mvnw spotless:apply` formats the code and removes unused imports. CI runs `./mvnw spotless:check` and fails when a file is not formatted. IntelliJ IDEA can format the same way with the *palantir-java-format* plugin.
 - Everything in the repository is in English: code, comments, commits, pull requests and documents. Classes are nouns, methods are verbs, tests follow `whenX_thenY` (`whenBatteryBelowRequiredRange_thenBookingIsRefused`).
 - Business rules live in the domain/service layer, never in controllers or adapters. The package layout is in [AGENTS.md, section 3](AGENTS.md#3-architecture-rules-backend).
 - External systems (telemetry simulator, payment gateway) are reached only through a port interface and its adapter.
 - No secrets in the repository. Configuration comes from environment variables or GitHub Secrets.
-- **Frontend (React):** the code passes `npm run lint` (oxlint). _Style guide to define._
+- **Frontend (React):** [Prettier](https://prettier.io) (HE-189) formats the code, with the settings of `frontend/.prettierrc.json`: two-space indentation, single quotes, no semicolons and lines of up to 120 characters. `npm run format` formats it; CI runs `npm run format:check` and fails when a file is not formatted. The code also passes `npm run lint` (oxlint). Prettier is pinned to one exact version, because a new version can format the same code differently.
 
 ## Tests
 
@@ -209,6 +216,12 @@ The base images of the Dockerfiles and of `docker-compose.yml` are not scanned. 
   On every push to `dev`, CI imports the results of the tests linked to a story into Xray (job *Xray test results*) as a Test Execution of the current iteration's Test Plan, set in the repository variable `XRAY_TEST_PLAN_KEY`. Tests linked to no story (adapters, configuration) and scenarios tagged `@wip` are not imported. The listener of `xray-junit-extensions` writes the reports to `backend/target/xray/`.
 
   Xray creates a Test the first time it sees one and links it to its story; it recognises it later by its name (class and method in JUnit, feature and scenario in Gherkin). So keep scenario names unique within a feature, and when you rename a linked test, scenario, test class or feature, delete the old Test in Xray: otherwise it stays linked to the story with its last result. The rows of a Scenario Outline are named by their position (`Example #1.2`), so adding or reordering rows renames them too. The runs of a parameterized JUnit test share one name, so Xray does not tell them apart: name the case in the assertion message so a failure says which one.
+- The alerts on the SLOs (`infra/prometheus/slo-alerts.yml`, HE-478) have their own tests, with a case on each limit and one just above it. CI runs them in the job *Monitoring (alert rules)*; to run them, in the repository root:
+
+  ```bash
+  docker run --rm -v "$PWD/infra/prometheus:/etc/prometheus:ro" -w /etc/prometheus --entrypoint promtool prom/prometheus:v3.16.0 test rules slo-alerts.test.yml
+  ```
+
 - Never weaken, skip or delete a test to make a build pass.
 
 ## AI use
@@ -219,6 +232,7 @@ AI tools are welcome; the responsibility stays with the person who opens the pul
 - The same rules apply to all code, including the tests and the review.
 - Give agents [AGENTS.md](AGENTS.md) before they change anything.
 - In the **AI use** section of the pull request, say what was produced with AI, and which Claude review findings you accepted or rejected and why.
+- Pull requests from Dependabot or from forks get no Claude review, because they get no secrets; the review job is skipped, so the human reviewer looks closer (as for SonarCloud).
 
 ## Definition of ready
 

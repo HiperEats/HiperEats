@@ -29,6 +29,6 @@ class ShiftEntity {
     }
 
     Shift toDomain() {
-        return new Shift(courierId, startsAt, endsAt);
+        return new Shift(id, courierId, startsAt, endsAt);
     }
 }

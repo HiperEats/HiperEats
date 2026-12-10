@@ -11,6 +11,12 @@ dist/
 build/
 coverage/
 .npm/
+# Playwright (HE-479): reports and traces of the browser tests
+playwright-report/
+test-results/
+
+# k6 (HE-475): results of the load test; the runs kept as evidence go to docs/load-tests/
+load-tests/results/
 
 # IDEs and editors
 .idea/

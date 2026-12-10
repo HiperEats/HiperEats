@@ -10,8 +10,9 @@ import org.testcontainers.utility.MountableFile;
 
 /**
  * A real Keycloak for the integration tests (HE-195), started in Docker by Testcontainers, with the
- * same image as docker-compose.yml and the realm of the repository ({@code infra/keycloak}), so the
- * tests log in exactly as the application does.
+ * same image as docker-compose.yml and the realms of the repository ({@code infra/keycloak}), so the
+ * tests log in exactly as the application does. It imports the staging realm too, as production
+ * does: a mistake in that file fails the tests instead of stopping production's Keycloak (HE-493).
  *
  * <p>Like {@link PostgresTestcontainersConfiguration}, tests do not import it directly: they use
  * {@link IntegrationTest}, so the whole {@code ./mvnw verify} run shares one Keycloak.
@@ -31,19 +32,23 @@ public class KeycloakTestcontainersConfiguration {
     GenericContainer<?> keycloak() {
         return new GenericContainer<>(IMAGE)
                 .withEnv("KEYCLOAK_CLIENT_SECRET", CLIENT_SECRET)
-                .withCopyFileToContainer(MountableFile.forHostPath("../infra/keycloak/hipereats-realm.json"),
+                .withCopyFileToContainer(
+                        MountableFile.forHostPath("../infra/keycloak/hipereats-realm.json"),
                         "/opt/keycloak/data/import/hipereats-realm.json")
+                .withCopyFileToContainer(
+                        MountableFile.forHostPath("../infra/keycloak/hipereats-staging-realm.json"),
+                        "/opt/keycloak/data/import/hipereats-staging-realm.json")
                 .withCommand("start-dev", "--import-realm")
                 .withExposedPorts(PORT)
-                .waitingFor(Wait.forHttp("/realms/hipereats").forPort(PORT)
-                        .withStartupTimeout(Duration.ofMinutes(3)));
+                .waitingFor(Wait.forHttp("/realms/hipereats").forPort(PORT).withStartupTimeout(Duration.ofMinutes(3)));
     }
 
     /** Points the backend at this Keycloak, as {@code KEYCLOAK_URL} and the secret do in Docker Compose. */
     @Bean
     DynamicPropertyRegistrar keycloakProperties(GenericContainer<?> keycloak) {
         return registry -> {
-            registry.add("hipereats.keycloak.url",
+            registry.add(
+                    "hipereats.keycloak.url",
                     () -> "http://" + keycloak.getHost() + ":" + keycloak.getMappedPort(PORT));
             registry.add("hipereats.keycloak.client-secret", () -> CLIENT_SECRET);
         };

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,7 +43,8 @@ class ShiftRepositoryIT {
     }
 
     private long courier() {
-        return accounts.save(UserAccount.newAccount("courier-" + UUID.randomUUID() + "@example.test", Role.COURIER)).id();
+        return accounts.save(UserAccount.newAccount("courier-" + UUID.randomUUID() + "@example.test", Role.COURIER))
+                .id();
     }
 
     @BeforeEach
@@ -59,7 +61,12 @@ class ShiftRepositoryIT {
         data.addShift(rita, at("2026-12-03T11:00:00Z"), at("2026-12-03T15:00:00Z"));
         data.addShift(joana, at("2026-12-03T11:00:00Z"), at("2026-12-03T15:00:00Z"));
 
-        assertThat(shifts.findStartingBetween(rita, at("2026-12-03T00:00:00Z"), at("2026-12-04T00:00:00Z")))
+        List<Shift> found = shifts.findStartingBetween(rita, at("2026-12-03T00:00:00Z"), at("2026-12-04T00:00:00Z"));
+
+        // Each shift comes with its stored id, which a booking keeps (HE-32).
+        assertThat(found).allSatisfy(shift -> assertThat(shift.id()).isNotNull());
+        assertThat(found)
+                .usingRecursiveFieldByFieldElementComparatorIgnoringFields("id")
                 .containsExactly(
                         new Shift(rita, at("2026-12-03T11:00:00Z"), at("2026-12-03T15:00:00Z")),
                         new Shift(rita, at("2026-12-03T18:00:00Z"), at("2026-12-03T22:00:00Z")));
@@ -83,8 +90,7 @@ class ShiftRepositoryIT {
         Instant start = at("2026-12-03T18:00:00Z");
         Instant end = at("2026-12-03T17:00:00Z");
 
-        assertThatThrownBy(() -> data.addShift(rita, start, end))
-                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> data.addShift(rita, start, end)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
@@ -92,8 +98,7 @@ class ShiftRepositoryIT {
     void whenShiftEndsWhenItStarts_thenTheDatabaseRefusesIt() {
         Instant start = at("2026-12-03T18:00:00Z");
 
-        assertThatThrownBy(() -> data.addShift(rita, start, start))
-                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> data.addShift(rita, start, start)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

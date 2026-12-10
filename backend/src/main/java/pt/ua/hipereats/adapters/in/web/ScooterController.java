@@ -1,5 +1,11 @@
 package pt.ua.hipereats.adapters.in.web;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.util.List;
@@ -31,6 +37,7 @@ import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
  */
 @RestController
 @RequestMapping("/api/v1/scooters")
+@Tag(name = "Scooters", description = "The scooters of the fleet")
 public class ScooterController {
 
     private final RegisterScooterUseCase registerScooter;
@@ -39,8 +46,11 @@ public class ScooterController {
     private final RetireScooterUseCase retireScooter;
     private final AvailableScootersQuery availableScooters;
 
-    public ScooterController(RegisterScooterUseCase registerScooter, ScooterQuery scooterQuery,
-            ChangeScooterStateUseCase changeScooterState, RetireScooterUseCase retireScooter,
+    public ScooterController(
+            RegisterScooterUseCase registerScooter,
+            ScooterQuery scooterQuery,
+            ChangeScooterStateUseCase changeScooterState,
+            RetireScooterUseCase retireScooter,
             AvailableScootersQuery availableScooters) {
         this.registerScooter = registerScooter;
         this.scooterQuery = scooterQuery;
@@ -52,6 +62,16 @@ public class ScooterController {
     /** The operator registers a scooter at a store (HE-29); it starts inactive. */
     @PostMapping
     @PreAuthorize("hasRole('OPERATOR')")
+    @Operation(summary = "Register a scooter at a store; it starts inactive (operator)")
+    @ApiResponse(responseCode = "201", description = "Scooter registered; Location has its address")
+    @ApiResponse(
+            responseCode = "400",
+            description =
+                    "Invalid scooter: a code of 1 to 32 letters, digits or hyphens, the type and the store are required")
+    @ApiResponse(responseCode = "403", description = "Not an operator")
+    @ApiResponse(responseCode = "404", description = "The store does not exist")
+    @ApiResponse(responseCode = "409", description = "The code is already used by another scooter")
+    @ApiResponse(responseCode = "422", description = "The store is at its fleet capacity")
     public ResponseEntity<ScooterResponse> register(@RequestBody RegisterScooterRequest request) {
         Scooter scooter = registerScooter.register(request.toCommand());
         URI location = UriComponentsBuilder.fromPath("/api/v1/scooters/{code}")
@@ -62,8 +82,12 @@ public class ScooterController {
     }
 
     @GetMapping("/{code}")
+    @Operation(summary = "Find a scooter by its code")
+    @ApiResponse(responseCode = "200", description = "The scooter")
+    @ApiResponse(responseCode = "404", description = "No scooter with this code")
     public ScooterResponse find(@PathVariable String code) {
-        return scooterQuery.findByCode(code)
+        return scooterQuery
+                .findByCode(code)
                 .map(ScooterResponse::from)
                 .orElseThrow(() -> new ScooterNotFoundException(code));
     }
@@ -76,14 +100,23 @@ public class ScooterController {
      */
     @PatchMapping("/{code}")
     @PreAuthorize("hasRole('OPERATOR')")
-    public ScooterResponse changeState(@PathVariable String code,
-            @RequestBody ChangeScooterStateRequest request) {
+    @Operation(summary = "Activate, deactivate or retire a scooter (operator)")
+    @ApiResponse(responseCode = "200", description = "The scooter in its new state")
+    @ApiResponse(
+            responseCode = "400",
+            description = "A state the operator cannot set (only AVAILABLE, INACTIVE or RETIRED)")
+    @ApiResponse(responseCode = "403", description = "Not an operator")
+    @ApiResponse(responseCode = "404", description = "No scooter with this code")
+    @ApiResponse(responseCode = "409", description = "The scooter's current state does not allow this change")
+    public ScooterResponse changeState(@PathVariable String code, @RequestBody ChangeScooterStateRequest request) {
         Scooter scooter = switch (request.state()) {
             case AVAILABLE -> changeScooterState.activate(code);
             case INACTIVE -> changeScooterState.deactivate(code);
             case RETIRED -> retireScooter.retire(code);
-            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "The operator can only set the state to AVAILABLE, INACTIVE or RETIRED");
+            default ->
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "The operator can only set the state to AVAILABLE, INACTIVE or RETIRED");
         };
         return ScooterResponse.from(scooter);
     }
@@ -98,11 +131,20 @@ public class ScooterController {
      */
     @GetMapping(params = "available=true")
     @PreAuthorize("hasRole('COURIER')")
-    public List<AvailableScooterResponse> available(@RequestParam BigDecimal deliveryDistanceKm,
-                                                    Authentication courier) {
+    @Operation(summary = "Available scooters of the courier's store that can serve a delivery at this distance")
+    @ApiResponse(responseCode = "200", description = "The available scooters")
+    @ApiResponse(responseCode = "400", description = "deliveryDistanceKm is missing or not greater than 0")
+    @ApiResponse(responseCode = "403", description = "Not a courier")
+    @Parameter(
+            name = "available",
+            in = ParameterIn.QUERY,
+            required = true,
+            description = "Must be true: this filter is what selects this listing",
+            schema = @Schema(type = "boolean", allowableValues = "true"))
+    public List<AvailableScooterResponse> available(
+            @RequestParam BigDecimal deliveryDistanceKm, Authentication courier) {
         if (deliveryDistanceKm.signum() <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "deliveryDistanceKm must be greater than 0");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "deliveryDistanceKm must be greater than 0");
         }
         return availableScooters.availableFor(courier.getName(), deliveryDistanceKm).stream()
                 .map(AvailableScooterResponse::from)

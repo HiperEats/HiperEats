@@ -120,12 +120,15 @@ class FleetStateServiceTest {
 
     private void scooter(long store, String code, ScooterState state, int battery) {
         scooter(store, code, state);
-        telemetry.saveLatest(new TelemetryReading(code, OffsetDateTime.parse("2026-12-03T10:00:00Z"),
-                battery, 40.6405, -8.6538, true, null));
+        telemetry.saveLatest(new TelemetryReading(
+                code, OffsetDateTime.parse("2026-12-03T10:00:00Z"), battery, 40.6405, -8.6538, true, null));
     }
 
     private StoreFleetState stateOf(long storeId) {
-        return service.fleetState().stream().filter(s -> s.storeId() == storeId).findFirst().orElseThrow();
+        return service.fleetState().stream()
+                .filter(s -> s.storeId() == storeId)
+                .findFirst()
+                .orElseThrow();
     }
 
     private static List<String> codes(List<FleetScooter> list) {
@@ -138,9 +141,9 @@ class FleetStateServiceTest {
         store(AVEIRO, "Aveiro");
         store(ILHAVO, "Ílhavo");
 
-        assertThat(service.fleetState()).extracting(StoreFleetState::storeId, StoreFleetState::storeName)
-                .containsExactly(tuple(AVEIRO, "Aveiro"),
-                        tuple(ILHAVO, "Ílhavo"));
+        assertThat(service.fleetState())
+                .extracting(StoreFleetState::storeId, StoreFleetState::storeName)
+                .containsExactly(tuple(AVEIRO, "Aveiro"), tuple(ILHAVO, "Ílhavo"));
     }
 
     @Test
@@ -153,12 +156,13 @@ class FleetStateServiceTest {
         scooter(AVEIRO, "AV-04", ScooterState.MAINTENANCE);
         scooter(AVEIRO, "AV-05", ScooterState.RETIRED);
 
-        assertThat(stateOf(AVEIRO).scootersByState()).containsExactlyInAnyOrderEntriesOf(Map.of(
-                ScooterState.INACTIVE, 0,
-                ScooterState.AVAILABLE, 2,
-                ScooterState.RESERVED, 0,
-                ScooterState.IN_USE, 1,
-                ScooterState.MAINTENANCE, 1));
+        assertThat(stateOf(AVEIRO).scootersByState())
+                .containsExactlyInAnyOrderEntriesOf(Map.of(
+                        ScooterState.INACTIVE, 0,
+                        ScooterState.AVAILABLE, 2,
+                        ScooterState.RESERVED, 0,
+                        ScooterState.IN_USE, 1,
+                        ScooterState.MAINTENANCE, 1));
     }
 
     @Test
@@ -168,7 +172,9 @@ class FleetStateServiceTest {
 
         StoreFleetState aveiro = stateOf(AVEIRO);
 
-        assertThat(aveiro.scootersByState()).hasSize(5).allSatisfy((state, count) -> assertThat(count).isZero());
+        assertThat(aveiro.scootersByState())
+                .hasSize(5)
+                .allSatisfy((state, count) -> assertThat(count).isZero());
         assertThat(aveiro.inMaintenance()).isEmpty();
         assertThat(aveiro.lowBattery()).isEmpty();
     }
@@ -192,9 +198,10 @@ class FleetStateServiceTest {
         scooter(AVEIRO, "AV-02", ScooterState.MAINTENANCE);
         scooter(AVEIRO, "AV-05", ScooterState.AVAILABLE, 80);
 
-        assertThat(stateOf(AVEIRO).inMaintenance()).containsExactly(
-                new FleetScooter("AV-02", ScooterType.STANDARD, ScooterState.MAINTENANCE, null),
-                new FleetScooter("AV-09", ScooterType.STANDARD, ScooterState.MAINTENANCE, 40));
+        assertThat(stateOf(AVEIRO).inMaintenance())
+                .containsExactly(
+                        new FleetScooter("AV-02", ScooterType.STANDARD, ScooterState.MAINTENANCE, null),
+                        new FleetScooter("AV-09", ScooterType.STANDARD, ScooterState.MAINTENANCE, 40));
     }
 
     @Test
@@ -204,8 +211,8 @@ class FleetStateServiceTest {
         store(AVEIRO, "Aveiro");
         scooter(AVEIRO, "AV-01", ScooterState.AVAILABLE, 15);
 
-        assertThat(stateOf(AVEIRO).lowBattery()).containsExactly(
-                new FleetScooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, 15));
+        assertThat(stateOf(AVEIRO).lowBattery())
+                .containsExactly(new FleetScooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, 15));
     }
 
     @Test

@@ -17,8 +17,7 @@ public record RegisterScooterRequest(String code, ScooterType type, Long storeId
 
     public RegisterScooterRequest {
         if (code == null || !CODE_FORMAT.matcher(code).matches()) {
-            throw new IllegalArgumentException(
-                    "code must have 1 to 32 letters, digits or hyphens");
+            throw new IllegalArgumentException("code must have 1 to 32 letters, digits or hyphens");
         }
         if (type == null) {
             throw new IllegalArgumentException("type is required");

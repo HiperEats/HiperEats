@@ -20,16 +20,19 @@ export function json(status, body) {
  * unexpected call never passes unnoticed.
  */
 export function stubApi(responses = {}) {
-  vi.stubGlobal('fetch', vi.fn((url, request) => {
-    if (Object.hasOwn(responses, url)) {
-      const response = responses[url]
-      return Promise.resolve(typeof response === 'function' ? response(request) : response)
-    }
-    if (url === '/api/status') {
-      return Promise.resolve(json(200, { status: 'UP' }))
-    }
-    return Promise.reject(new Error(`Unexpected call to ${url}`))
-  }))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url, request) => {
+      if (Object.hasOwn(responses, url)) {
+        const response = responses[url]
+        return Promise.resolve(typeof response === 'function' ? response(request) : response)
+      }
+      if (url === '/api/status') {
+        return Promise.resolve(json(200, { status: 'UP' }))
+      }
+      return Promise.reject(new Error(`Unexpected call to ${url}`))
+    }),
+  )
 }
 
 /** A session of a user with this role, as after logging in. */

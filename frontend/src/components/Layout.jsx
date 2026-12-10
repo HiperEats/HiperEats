@@ -14,13 +14,19 @@ export default function Layout() {
           <ul>
             {menuOf(session.role).map((page) => (
               <li key={page.id}>
-                <NavLink to={page.path} data-testid={`menu-${page.id}`}>{page.title}</NavLink>
+                <NavLink to={page.path} data-testid={`menu-${page.id}`}>
+                  {page.title}
+                </NavLink>
               </li>
             ))}
           </ul>
         </nav>
-        <span className="current-user" data-testid="current-user">Logged in as {session.email}</span>
-        <button type="button" onClick={logOut} data-testid="logout">Log out</button>
+        <span className="current-user" data-testid="current-user">
+          Logged in as {session.email}
+        </span>
+        <button type="button" onClick={logOut} data-testid="logout">
+          Log out
+        </button>
       </header>
       <main>
         <Outlet />

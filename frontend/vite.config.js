@@ -13,6 +13,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // The component tests only: e2e/ holds the Playwright tests, which run in a browser (HE-479).
+    include: ['src/**/*.test.{js,jsx}'],
     setupFiles: './src/setupTests.js',
     // A time zone that is neither the platform's (Europe/Lisbon) nor UTC, so that a page that shows
     // times in the browser's zone instead of Europe/Lisbon fails on every machine (HE-214).
@@ -24,10 +26,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.{js,jsx}'],
       exclude: ['src/**/*.test.{js,jsx}', 'src/setupTests.js', 'src/test/**'],
-      reporter: [
-        'text',
-        ['lcovonly', { projectRoot: fileURLToPath(new URL('..', import.meta.url)) }],
-      ],
+      reporter: ['text', ['lcovonly', { projectRoot: fileURLToPath(new URL('..', import.meta.url)) }]],
     },
   },
 })

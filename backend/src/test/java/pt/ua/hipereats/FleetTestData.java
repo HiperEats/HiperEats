@@ -34,8 +34,7 @@ public final class FleetTestData {
 
     /** Creates a store with the given fleet capacity and returns its id. */
     public long createStore(int fleetCapacity) {
-        return jdbc.sql("INSERT INTO stores (name, fleet_capacity) VALUES (:name, :capacity)"
-                        + " RETURNING id")
+        return jdbc.sql("INSERT INTO stores (name, fleet_capacity) VALUES (:name, :capacity)" + " RETURNING id")
                 .param("name", "Test store " + uniqueCode())
                 .param("capacity", fleetCapacity)
                 .query(Long.class)
@@ -64,8 +63,7 @@ public final class FleetTestData {
 
     /** Puts a scooter with this code, type and state at the store, bypassing the API. */
     public void addScooter(long storeId, String code, ScooterType type, ScooterState state) {
-        jdbc.sql("INSERT INTO scooters (code, type, state, store_id)"
-                        + " VALUES (:code, :type, :state, :storeId)")
+        jdbc.sql("INSERT INTO scooters (code, type, state, store_id)" + " VALUES (:code, :type, :state, :storeId)")
                 .param("code", code)
                 .param("type", type.name())
                 .param("state", state.name())
@@ -76,8 +74,7 @@ public final class FleetTestData {
     /** Puts a standard scooter in the given state at the store, bypassing the API; returns its code. */
     public String addScooter(long storeId, ScooterState state) {
         String code = uniqueCode();
-        jdbc.sql("INSERT INTO scooters (code, type, state, store_id)"
-                        + " VALUES (:code, 'STANDARD', :state, :storeId)")
+        jdbc.sql("INSERT INTO scooters (code, type, state, store_id)" + " VALUES (:code, 'STANDARD', :state, :storeId)")
                 .param("code", code)
                 .param("state", state.name())
                 .param("storeId", storeId)

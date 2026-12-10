@@ -23,7 +23,9 @@ class AccountRolesConverterTest {
             email -> email.equals("rita@example.test") ? Optional.of(Role.COURIER) : Optional.empty());
 
     private static Jwt.Builder token() {
-        return Jwt.withTokenValue("token").header("alg", "RS256").subject("518ab527-6b7e-4fe0-87fe-a9f516d6471c")
+        return Jwt.withTokenValue("token")
+                .header("alg", "RS256")
+                .subject("518ab527-6b7e-4fe0-87fe-a9f516d6471c")
                 .issuedAt(Instant.parse("2026-11-30T10:00:00Z"));
     }
 
@@ -32,12 +34,14 @@ class AccountRolesConverterTest {
     void whenTheEmailHasAnAccount_thenTheRequestGetsTheRoleOfTheAccount() {
         // Keycloak's own realm roles are in the token too: they are ignored.
         Jwt jwt = token().claim("email", "Rita@Example.test")
-                .claim("realm_access", Map.of("roles", List.of("ADMIN"))).build();
+                .claim("realm_access", Map.of("roles", List.of("ADMIN")))
+                .build();
 
         AbstractAuthenticationToken authentication = converter.convert(jwt);
 
         assertThat(authentication.getName()).isEqualTo("rita@example.test");
-        assertThat(authentication.getAuthorities()).extracting(GrantedAuthority::getAuthority)
+        assertThat(authentication.getAuthorities())
+                .extracting(GrantedAuthority::getAuthority)
                 .containsExactly("ROLE_COURIER");
     }
 
@@ -46,7 +50,8 @@ class AccountRolesConverterTest {
     void whenTheTokenHasNoEmailClaim_thenTheUsernameIsUsed() {
         Jwt jwt = token().claim("preferred_username", "rita@example.test").build();
 
-        assertThat(converter.convert(jwt).getAuthorities()).extracting(GrantedAuthority::getAuthority)
+        assertThat(converter.convert(jwt).getAuthorities())
+                .extracting(GrantedAuthority::getAuthority)
                 .containsExactly("ROLE_COURIER");
     }
 
