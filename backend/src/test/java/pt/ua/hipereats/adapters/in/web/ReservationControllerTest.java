@@ -13,6 +13,7 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -28,12 +29,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import pt.ua.hipereats.application.BookingOfAnotherCourierException;
 import pt.ua.hipereats.application.port.in.CancelReservationUseCase;
 import pt.ua.hipereats.application.port.in.ReserveScooterCommand;
 import pt.ua.hipereats.application.port.in.ReserveScooterUseCase;
 import pt.ua.hipereats.domain.booking.Booking;
 import pt.ua.hipereats.domain.booking.BookingNotFoundException;
-import pt.ua.hipereats.domain.booking.BookingNotOwnedException;
 import pt.ua.hipereats.domain.booking.BookingStatus;
 import pt.ua.hipereats.domain.booking.ReservationNoLongerActiveException;
 
@@ -161,6 +162,7 @@ class ReservationControllerTest {
 
     @Requirement("HE-38")
     @Test
+    @DisplayName("BR5: a reservation that is no longer valid cannot be cancelled")
     void whenTheReservationIsNoLongerValid_then409() {
         given(cancellation.cancel(RITA, 42L)).willThrow(new ReservationNoLongerActiveException(42L));
 
@@ -171,9 +173,12 @@ class ReservationControllerTest {
     @Requirement("HE-38")
     @Test
     void whenTheReservationIsAnotherCouriers_then403() {
-        given(cancellation.cancel(RITA, 42L)).willThrow(new BookingNotOwnedException(42L));
+        given(cancellation.cancel(RITA, 42L)).willThrow(new BookingOfAnotherCourierException(42L));
 
-        assertThat(delete("/42", courier())).hasStatus(HttpStatus.FORBIDDEN);
+        MvcTestResult result = delete("/42", courier());
+
+        assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(result).bodyJson().extractingPath("$.title").isEqualTo("Booking belongs to another courier");
         then(cancellation).should().cancel(RITA, 42L);
     }
 

@@ -77,6 +77,7 @@ class BookingTest {
 
     @Requirement("HE-38")
     @Test
+    @DisplayName("BR5: a use in progress cannot be cancelled")
     void whenAUseIsInProgress_thenItCannotBeCancelled() {
         Booking use = Booking.startUse(3L, "AV-01", "Rua Direita 10", BigDecimal.ONE, 9L, NOW);
 

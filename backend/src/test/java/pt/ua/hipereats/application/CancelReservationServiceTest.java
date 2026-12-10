@@ -28,7 +28,6 @@ import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.account.UserAccount;
 import pt.ua.hipereats.domain.booking.Booking;
 import pt.ua.hipereats.domain.booking.BookingNotFoundException;
-import pt.ua.hipereats.domain.booking.BookingNotOwnedException;
 import pt.ua.hipereats.domain.booking.BookingStatus;
 import pt.ua.hipereats.domain.booking.ReservationNoLongerActiveException;
 import pt.ua.hipereats.domain.booking.ReservationRule;
@@ -130,7 +129,7 @@ class CancelReservationServiceTest {
         Booking reservation = reservation(OTHER_ID, "AV-01");
 
         assertThatThrownBy(() -> service(at("19:10")).cancel(RITA, reservation.id()))
-                .isInstanceOf(BookingNotOwnedException.class);
+                .isInstanceOf(BookingOfAnotherCourierException.class);
 
         assertThat(bookings.findById(reservation.id()).orElseThrow().status()).isEqualTo(BookingStatus.RESERVED);
         assertThat(scooters.state("AV-01")).isEqualTo(ScooterState.RESERVED);
