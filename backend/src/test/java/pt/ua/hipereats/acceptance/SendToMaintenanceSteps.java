@@ -100,6 +100,8 @@ public class SendToMaintenanceSteps {
                 .jsonPath("$.scooterCode")
                 .isEqualTo(scooter.code())
                 .jsonPath("$.reason")
+                .isEqualTo("OPERATOR_REPORT")
+                .jsonPath("$.description")
                 .isEqualTo(reason)
                 .jsonPath("$.status")
                 .isEqualTo("OPEN");

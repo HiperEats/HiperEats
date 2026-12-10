@@ -548,7 +548,8 @@ describe('Scooters page', () => {
       return {
         id: 12,
         scooterCode: 'SC-001',
-        reason: 'Brake lever is loose',
+        reason: 'OPERATOR_REPORT',
+        description: 'Brake lever is loose',
         status: 'OPEN',
         openedAt: '2026-12-10T14:30:00Z',
         dueAt,

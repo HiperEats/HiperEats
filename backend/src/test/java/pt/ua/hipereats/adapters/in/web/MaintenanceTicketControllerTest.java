@@ -87,7 +87,8 @@ class MaintenanceTicketControllerTest {
         assertThat(result).hasStatus(HttpStatus.CREATED);
         assertThat(result.getResponse().getHeader("Location")).endsWith("/api/v1/maintenance-tickets/42");
         assertThat(result).bodyJson().isStrictlyEqualTo("""
-                {"id": 42, "scooterCode": "AV-01", "reason": "Brake lever is loose", "status": "OPEN",
+                {"id": 42, "scooterCode": "AV-01", "reason": "OPERATOR_REPORT",
+                 "description": "Brake lever is loose", "status": "OPEN",
                  "openedAt": "2026-12-10T11:29:00Z", "dueAt": "2026-12-10T13:30:00Z"}
                 """);
     }
