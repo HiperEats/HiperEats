@@ -150,8 +150,7 @@ class StripePaymentGatewayTest {
 
         assertThat(URLDecoder.decode(lastBody.get(), StandardCharsets.UTF_8).split("&"))
                 .contains(
-                        "automatic_payment_methods[enabled]=true",
-                        "automatic_payment_methods[allow_redirects]=never");
+                        "automatic_payment_methods[enabled]=true", "automatic_payment_methods[allow_redirects]=never");
     }
 
     @Test
