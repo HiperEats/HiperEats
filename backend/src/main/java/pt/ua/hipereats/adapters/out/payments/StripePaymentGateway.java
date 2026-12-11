@@ -42,18 +42,32 @@ class StripePaymentGateway implements PaymentGateway {
                 .setAmount(charge.amount().movePointRight(2).longValueExact())
                 .setCurrency("eur")
                 .setPaymentMethod(properties.testPaymentMethod())
+                // Paid in one call, with no redirect to a page of the bank, so no return_url is needed.
+                .setAutomaticPaymentMethods(PaymentIntentCreateParams.AutomaticPaymentMethods.builder()
+                        .setEnabled(true)
+                        .setAllowRedirects(PaymentIntentCreateParams.AutomaticPaymentMethods.AllowRedirects.NEVER)
+                        .build())
                 .setConfirm(true)
                 .putMetadata("booking_id", String.valueOf(charge.bookingId()))
                 .build();
-        // The charge id as idempotency key: a retried request never charges the chain twice.
+        // The charge id and its creation time as idempotency key: a retried request never charges the chain
+        // twice, and two databases on the same Stripe account never share a key (their ids restart at 1).
+        // No SDK retries: the courier waits for the answer, and a failed charge is not retried in the MVP.
         RequestOptions options = RequestOptions.builder()
                 .setApiKey(properties.secretKey())
-                .setIdempotencyKey("hipereats-charge-" + charge.id())
+                .setIdempotencyKey("hipereats-charge-" + charge.id() + "-"
+                        + charge.createdAt().toEpochMilli())
                 .setConnectTimeout(CONNECT_TIMEOUT_MS)
                 .setReadTimeout(READ_TIMEOUT_MS)
+                .setMaxNetworkRetries(0)
                 .build();
         try {
-            return PaymentIntent.create(params, options).getId();
+            PaymentIntent intent = PaymentIntent.create(params, options);
+            // Only a payment that Stripe reports as succeeded counts as paid.
+            if (!"succeeded".equals(intent.getStatus())) {
+                throw new PaymentFailedException("Stripe did not confirm the payment: status " + intent.getStatus());
+            }
+            return intent.getId();
         } catch (StripeException refusedOrSilent) {
             throw new PaymentFailedException(
                     "Stripe refused the charge or did not answer: " + refusedOrSilent.getMessage());
