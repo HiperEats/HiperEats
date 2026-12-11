@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import {
   ACCOUNTS,
   AVAILABLE_SCOOTERS,
+  BUSINESS_KPIS,
   FLEET_STATE,
   logInAs,
   MAINTENANCE_TICKETS,
@@ -210,7 +211,7 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expectNoSeriousViolations(page, testInfo, 'technician home')
   })
 
-  /** The chain manager's home page (reports, not built yet) with the menu of the role. */
+  /** The chain manager's home page (the reports) with the menu of the role. */
   test('whenTheChainManagerLogsIn_thenTheHomePageAndMenuHaveNoSeriousViolations', async ({ page }, testInfo) => {
     await stubApi(page)
     await logInAs(page, 'CHAIN_MANAGER')
@@ -218,6 +219,19 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible()
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'chain manager home')
+  })
+
+  test('whenTheChainManagerAsksForTheKpis_thenThePeriodAndTheTableHaveNoSeriousViolations', async ({
+    page,
+  }, testInfo) => {
+    await stubApi(page, { '/api/v1/reports/usage?from=2026-11-01&to=2026-11-30': BUSINESS_KPIS })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/reports')
+    await page.getByLabel('From').fill('2026-11-01')
+    await page.getByLabel('To').fill('2026-11-30')
+    await page.getByRole('button', { name: 'Show KPIs' }).click()
+    await expect(page.getByRole('table')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'KPIs of two stores')
   })
 
   test('whenARoleOpensAPageOfAnotherRole_thenTheForbiddenPageHasNoSeriousViolations', async ({ page }, testInfo) => {

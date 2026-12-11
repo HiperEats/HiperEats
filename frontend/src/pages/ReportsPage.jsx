@@ -1,0 +1,103 @@
+import { useState } from 'react'
+import { apiFetch, problemMessage } from '../api/client'
+
+// The business KPIs of each store in a period (HE-484), for the chain manager and the admin:
+// GET /api/v1/reports/usage?from=YYYY-MM-DD&to=YYYY-MM-DD, both days included. The backend computes the
+// KPIs and answers zero for a period with no data.
+
+const REPORT = '/api/v1/reports/usage'
+const FAILED = 'The KPIs could not be read. Try again.'
+const NO_STORES = 'There are no stores.'
+
+/** A day as the date fields and the API write it: 2026-11-01, in the time of the browser. */
+function isoDay(date) {
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+function firstOfThisMonth() {
+  const today = new Date()
+  return isoDay(new Date(today.getFullYear(), today.getMonth(), 1))
+}
+
+const decimal = (value) => Number(value).toFixed(2)
+
+export default function ReportsPage({ title }) {
+  const [from, setFrom] = useState(firstOfThisMonth)
+  const [to, setTo] = useState(() => isoDay(new Date()))
+  const [stores, setStores] = useState(null)
+  const [message, setMessage] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  async function show(event) {
+    event.preventDefault()
+    setBusy(true)
+    setMessage(null)
+    try {
+      const response = await apiFetch(`${REPORT}?from=${from}&to=${to}`)
+      if (response.ok) {
+        setStores(await response.json())
+      } else {
+        setStores(null)
+        setMessage(await problemMessage(response, FAILED))
+      }
+    } catch {
+      setStores(null)
+      setMessage(FAILED)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section>
+      <h2>{title}</h2>
+      <form className="report-period" onSubmit={show}>
+        <label>
+          From
+          <input type="date" required value={from} onChange={(event) => setFrom(event.target.value)} />
+        </label>
+        <label>
+          To
+          <input type="date" required value={to} onChange={(event) => setTo(event.target.value)} />
+        </label>
+        <button type="submit" disabled={busy}>
+          Show KPIs
+        </button>
+      </form>
+      {message && (
+        <p role="alert" className="error" data-testid="kpis-message">
+          {message}
+        </p>
+      )}
+      {stores?.length === 0 && <p>{NO_STORES}</p>}
+      {stores?.length > 0 && (
+        <table>
+          <caption className="visually-hidden">{`Business KPIs from ${from} to ${to}`}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Store</th>
+              <th scope="col">Uses</th>
+              <th scope="col">Uses per day</th>
+              <th scope="col">Utilization</th>
+              <th scope="col">SLA compliance</th>
+              <th scope="col">Average time to repair</th>
+            </tr>
+          </thead>
+          <tbody>
+            {stores.map((store) => (
+              <tr key={store.storeId} data-testid={`kpis-${store.storeId}`}>
+                <th scope="row">{store.storeName}</th>
+                <td>{store.uses}</td>
+                <td>{decimal(store.usesPerDay)}</td>
+                <td>{`${decimal(store.utilizationPercent)} %`}</td>
+                <td>{`${decimal(store.slaCompliancePercent)} %`}</td>
+                <td>{`${store.averageTimeToRepairMinutes} min`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  )
+}
