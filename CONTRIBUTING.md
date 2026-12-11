@@ -9,6 +9,7 @@ Guidelines for every contributor, human or agent: how to run the project, how a 
 | Product concept, team and project links | [README.md](README.md) |
 | User stories, sprint and their state | [Jira backlog](https://hipereats.atlassian.net/jira/software/projects/HE/boards/2/backlog) |
 | User stories, business rules (`BR<n>`), lifecycles, SLOs and API | [Product Specification](docs/HiperEats%20-%20Product%20Specification%20report.pdf) |
+| SLOs of the critical flows: the targets of the specification, those it does not have yet, and how they are measured | [docs/slos.md](docs/slos.md) |
 | Team decisions, by meeting | [Meeting minutes](docs/Minutes); a later decision replaces an earlier one |
 | Package layout, domain, REST, telemetry and testing rules | [AGENTS.md](AGENTS.md); they apply to humans too |
 | Gherkin scenarios | [backend/src/test/resources/features](backend/src/test/resources/features) |
@@ -79,6 +80,7 @@ Format the code and run the tests of every part you changed before opening a pul
 | `frontend/` | `npm test` | unit tests (Vitest) |
 | `frontend/` | `npm run coverage` | unit tests with coverage, the report SonarCloud reads (`coverage/lcov.info`) |
 | `frontend/` | `npm run test:a11y` | accessibility checks: axe on every page in Chromium, WCAG 2.1 AA, fails on serious violations (HE-479; once: `npx playwright install chromium`) |
+| `frontend/` | `npm run test:e2e` | end-to-end tests of the core use cases against the running stack (HE-476; how: `frontend/e2e/core/README.md`); CI runs them daily, not on every build |
 | `frontend/` | `npm run build` | production build |
 
 If you changed only documentation (Markdown files or images), you do not need to set up the project or run the tests: check the links and how the page looks on GitHub. The branch, the pull request and the approval are the same, and CI still runs.
@@ -134,7 +136,11 @@ We follow GitHub flow with an integration branch, `dev`. Every change reaches `d
 
 3. Write the tests first, see them fail and commit them; then write the code and commit it separately. This is mandatory at least for the business rules (see [Tests](#tests)).
 4. Start every commit message with the story key: `HE-12 add booking endpoint`.
-5. Run the tests and push: `git push -u origin HE-12-booking-endpoint`.
+5. Before you push, run the checks that CI runs for the parts you changed. `./mvnw verify` does not check the formatting, so run both:
+   - backend and simulator: `./mvnw spotless:check`, then `./mvnw verify`;
+   - frontend: `npm run format:check`, `npm run lint` and `npm run coverage`.
+
+   Then push: `git push -u origin HE-12-booking-endpoint`.
 6. Open a pull request to `dev` whose title starts with the story key (`HE-12 Add booking endpoint`), fill in the template and move the story to **In Review**. One story per pull request. The CI check `Pull request title (story key)` fails when the title does not start with `HE-<n>`; edit the title and it runs again. Pull requests from Dependabot and the pull request from `dev` to `main` are not checked.
 7. Answer the review. CI runs the build and the tests, and Claude reviews the pull request. Record in the template which of its findings you accepted or rejected, and why.
 8. At least one other member approves and CI passes. The author merges. The story moves to **Done** once it meets the [definition of done](#definition-of-done) and the Product Owner accepts it.
@@ -194,6 +200,18 @@ The base images of the Dockerfiles and of `docker-compose.yml` are not scanned. 
 - No secrets in the repository. Configuration comes from environment variables or GitHub Secrets.
 - **Frontend (React):** [Prettier](https://prettier.io) (HE-189) formats the code, with the settings of `frontend/.prettierrc.json`: two-space indentation, single quotes, no semicolons and lines of up to 120 characters. `npm run format` formats it; CI runs `npm run format:check` and fails when a file is not formatted. The code also passes `npm run lint` (oxlint). Prettier is pinned to one exact version, because a new version can format the same code differently.
 
+### REST API documentation (Swagger)
+
+Every endpoint that a story adds or changes is documented in the same pull request, so the Swagger UI (`/swagger-ui.html`) is complete when the story is done. From HE-495 on, the test `OpenApiIT` checks it, and CI fails when something is missing. Document:
+
+- `@Operation(summary, description)`: the summary is required; the description says what the endpoint does and why it exists, names its story (`HE-<n>`) and the business rules it applies (`BR<n>`).
+- One `@ApiResponse` per status code the endpoint can answer, with its cause in the description. A generic description such as `OK` or `Bad Request` does not count.
+- `@Parameter(description)` on every path and query parameter.
+- `@Schema(description)` on every field of a request body, with its allowed values when they are a fixed set.
+- `@SecurityRequirements` on an endpoint that is open without a token. The `401` of the other endpoints is added by `OpenApiConfiguration`, so you do not list it.
+
+The full rules and an example are in [AGENTS.md, section 5](AGENTS.md#5-rest-api-conventions). If an endpoint of a story is still undocumented when the story is reviewed, the review asks for it, and the story is not done.
+
 ## Tests
 
 - **Test first (TDD)**, mandatory at least for the business rules (BR): write the test, see it fail for the expected reason, then write the code. Commit the failing tests before the code, in a separate commit. Only the last commit of the pull request has to pass CI. [HE-45](https://github.com/HiperEats/HiperEats/pull/8/commits) is an example: first `HE-45 Add failing tests for the PostgreSQL persistence base`, then `HE-45 Add PostgreSQL, JPA and Flyway with the persistence base`.
@@ -215,6 +233,12 @@ The base images of the Dockerfiles and of `docker-compose.yml` are not scanned. 
   On every push to `dev`, CI imports the results of the tests linked to a story into Xray (job *Xray test results*) as a Test Execution of the current iteration's Test Plan, set in the repository variable `XRAY_TEST_PLAN_KEY`. Tests linked to no story (adapters, configuration) and scenarios tagged `@wip` are not imported. The listener of `xray-junit-extensions` writes the reports to `backend/target/xray/`.
 
   Xray creates a Test the first time it sees one and links it to its story; it recognises it later by its name (class and method in JUnit, feature and scenario in Gherkin). So keep scenario names unique within a feature, and when you rename a linked test, scenario, test class or feature, delete the old Test in Xray: otherwise it stays linked to the story with its last result. The rows of a Scenario Outline are named by their position (`Example #1.2`), so adding or reordering rows renames them too. The runs of a parameterized JUnit test share one name, so Xray does not tell them apart: name the case in the assertion message so a failure says which one.
+- The alerts on the SLOs (`infra/prometheus/slo-alerts.yml`, HE-478) have their own tests, with a case on each limit and one just above it. CI runs them in the job *Monitoring (alert rules)*; to run them, in the repository root:
+
+  ```bash
+  docker run --rm -v "$PWD/infra/prometheus:/etc/prometheus:ro" -w /etc/prometheus --entrypoint promtool prom/prometheus:v3.16.0 test rules slo-alerts.test.yml
+  ```
+
 - Never weaken, skip or delete a test to make a build pass.
 
 ## AI use
@@ -251,6 +275,7 @@ A story is done when:
 - its acceptance criteria are met and automated;
 - at least for the business rules (BR), the tests were written first (TDD): the failing tests were committed before the code, in a separate commit;
 - the required unit and integration tests are written and pass;
+- every endpoint the story adds or changes is documented for Swagger (see [REST API documentation](#rest-api-documentation-swagger));
 - if it has a user-facing flow, its page in the web UI (`frontend/`) works against the real API, for the roles the story names, and has component tests (Vitest and React Testing Library) that pass. The frontend and the backend of a story come in the same pull request;
 - CI is green and the SonarCloud quality gate (HE-40) passes on new code;
 - the pull request was approved by another member;
@@ -270,6 +295,7 @@ Every conversation must be resolved before the merge, so the author answers the 
 - [ ] The pull request title and branch carry the story key.
 - [ ] The change does what the story's acceptance criteria ask, and nothing unrelated.
 - [ ] Business rules are tested, including boundary values.
+- [ ] Every new or changed endpoint is documented for Swagger: summary, description with the story, status codes with their causes, parameters and body fields.
 - [ ] A story with a user-facing flow brings its page in this pull request, working against the API, with component tests.
 - [ ] No business logic in controllers or adapters.
 - [ ] No secrets, credentials or personal data.

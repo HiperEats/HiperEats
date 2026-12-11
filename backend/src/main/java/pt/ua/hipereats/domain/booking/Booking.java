@@ -145,6 +145,28 @@ public record Booking(
                 startedAt);
     }
 
+    /**
+     * The courier cancels the reservation: it no longer holds the scooter (HE-38, BR5). Whether the
+     * reservation is still valid is checked by the use case, which knows the validity.
+     *
+     * @throws IllegalStateException if the booking is not a reservation
+     */
+    public Booking cancel() {
+        if (status != BookingStatus.RESERVED) {
+            throw new IllegalStateException("Booking " + id + " is " + status + ", not a reservation");
+        }
+        return new Booking(
+                id,
+                courierId,
+                scooterCode,
+                BookingStatus.CANCELLED,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt);
+    }
+
     /** Whether the booking still holds its scooter (BR4). */
     public boolean isActive() {
         return status.isActive();

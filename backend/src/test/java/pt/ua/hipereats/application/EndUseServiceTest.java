@@ -134,6 +134,11 @@ class EndUseServiceTest {
             }
 
             @Override
+            public Optional<Booking> findByIdAgain(long id) {
+                return findById(id);
+            }
+
+            @Override
             public List<Booking> findReservations() {
                 return bookings.values().stream()
                         .filter(b -> b.status() == BookingStatus.RESERVED)

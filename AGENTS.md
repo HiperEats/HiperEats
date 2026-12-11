@@ -26,7 +26,8 @@ The meeting minutes in `docs/Minutes/` record why and when the team decided some
 - `backend/`: Spring Boot, Java 21, Maven, with PostgreSQL 18 as the database (being added in HE-45)
 - `frontend/`: web UI in React
 - `simulator/`: fleet telemetry simulator and order generator, own container (fleet simulator in HE-50; the order generator is not done yet); talks to the backend only through the telemetry integration interface (MQTT)
-- `infra/`: configuration of the other containers: the Mosquitto broker and the Keycloak realm (`infra/keycloak/hipereats-realm.json`, HE-195)
+- `infra/`: configuration of the other containers: the Mosquitto broker, the Keycloak realm (`infra/keycloak/hipereats-realm.json`, HE-195), and Prometheus with the alerts on the SLOs and the Grafana dashboard (`infra/prometheus`, `infra/grafana`, HE-478)
+- `load-tests/`: k6 load test of the critical flows and its data (`load-tests/README.md`)
 - `docs/`: reports in PDF (Product Specification, QA Manual), architecture diagrams and the meeting minutes (`docs/Minutes/`)
 - `.github/`: CI workflows, pull request template, Dependabot
 
@@ -81,7 +82,7 @@ pt.ua.hipereats/
 - Plural nouns, `camelCase` JSON fields, ISO-8601 timestamps with offset.
 - Status codes **(proposal)**: `201` with `Location` on creation, `400` invalid input, `401` not authenticated, `403` wrong role, `404` not found, `409` state conflict (scooter already taken), `422` business rule violated. Error bodies use Spring's `ProblemDetail`, naming the rule when one applies (for example `BR1`).
 - Role checks happen in the backend on every endpoint, not only in the UI.
-- Document every endpoint for OpenAPI and Swagger UI (springdoc, HE-381): `@Operation(summary = ...)` and one `@ApiResponse` per status code it can answer, next to the endpoint. `OpenApiConfiguration` adds the `401` of protected endpoints and the `ProblemDetail` body of errors. An endpoint open without a token also has `@SecurityRequirements`. `OpenApiIT` fails when an endpoint of `/api/v1` is missing or has no summary. Swagger UI is at `/swagger-ui.html`.
+- Document every endpoint for OpenAPI and Swagger UI (springdoc, HE-381, HE-495), next to the endpoint: `@Operation(summary = ..., description = ...)`, where the description says what the endpoint does and why, naming its story (`HE-<n>`) and the business rules it applies; one `@ApiResponse` per status code it can answer, with its cause; `@Parameter(description = ...)` on every path and query parameter; and `@Schema(description = ...)` on every field of a request body, with its allowed values. `OpenApiConfiguration` adds the `401` of protected endpoints and the `ProblemDetail` body of errors. An endpoint open without a token also has `@SecurityRequirements`. `OpenApiIT` fails when an endpoint of `/api/v1` is missing, or when its summary, its description with the story, a parameter, a body field or the cause of a status code is not documented. Swagger UI is at `/swagger-ui.html`.
 
 ## 6. Telemetry contract (proposal)
 
@@ -102,7 +103,7 @@ pt.ua.hipereats/
 - **Integration tests** cover persistence, the adapters (telemetry, payments) and the REST API. They use Testcontainers for the database (PostgreSQL 18, the same engine as production), the MQTT broker (Mosquitto) and Keycloak (the same image and realm as Docker Compose). Tests never call the real Stripe API in CI; use a simulated Stripe.
 - **Acceptance tests:** Gherkin features with Cucumber, tagged with the rule they cover (`@BR1`) and the story key (`@HE-12`).
 - **Traceability:** link JUnit tests to their Jira story with `@Requirement("HE-12")` from `xray-junit-extensions`; Gherkin scenarios are linked by the story tag of their feature (`@HE-12`). The key must be an existing Story or Epic, never a task. CI imports the results of `dev` into Xray.
-- **End-to-end tests** (Playwright) do not run on every build. Load tests (k6) check the SLO thresholds.
+- **End-to-end tests** (Playwright, `frontend/e2e/core`) do not run on every build: the workflow `E2E` runs them daily and by hand against the whole stack. Load tests (k6, `load-tests/`, HE-475) check the SLO thresholds of `docs/slos.md` against a running stack, by hand.
 - Test names follow `whenX_thenY`: `whenBatteryBelowRequiredRange_thenBookingIsRefused`. They state the situation and the observable result, not the method called.
 - Tests of a business rule also have a `@DisplayName` that starts with the rule ID: `@DisplayName("BR1: booking refused below the required range")`.
 - Each test follows Arrange, Act, Assert and checks one behaviour. Use AssertJ for assertions; mock only ports, not domain classes.
@@ -156,6 +157,7 @@ Frontend (in `frontend/`, Node 22):
 - `npm run format`: format the code (Prettier); CI runs `npm run format:check`
 - `npm run lint`: lint (oxlint)
 - `npm run test:a11y`: accessibility checks with Playwright and axe (`e2e/accessibility/`, WCAG 2.1 AA, fails on serious or critical violations; first time: `npx playwright install chromium`)
+- `npm run test:e2e`: end-to-end tests of the core use cases (`e2e/core/`, HE-476) against a running Docker Compose stack with `docker-compose.e2e.yml`; not on every build (workflow `E2E`, daily and by hand). How to run them: `e2e/core/README.md`
 - `npm run dev`: development server on `localhost:5173`
 - `npm run build`: production build into `dist/`
 
