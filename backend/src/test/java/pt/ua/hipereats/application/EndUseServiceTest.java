@@ -13,16 +13,22 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.transaction.support.TransactionOperations;
+import pt.ua.hipereats.FakePaymentGateway;
 import pt.ua.hipereats.application.port.out.BookingRepository;
+import pt.ua.hipereats.application.port.out.ChargeRepository;
 import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
 import pt.ua.hipereats.application.port.out.StoreLocation;
@@ -34,6 +40,8 @@ import pt.ua.hipereats.domain.booking.Booking;
 import pt.ua.hipereats.domain.booking.BookingRefusedException;
 import pt.ua.hipereats.domain.booking.BookingStatus;
 import pt.ua.hipereats.domain.booking.OvertimeRule;
+import pt.ua.hipereats.domain.charge.Charge;
+import pt.ua.hipereats.domain.charge.ChargeStatus;
 import pt.ua.hipereats.domain.fleet.GeoPosition;
 import pt.ua.hipereats.domain.fleet.LowBatteryRule;
 import pt.ua.hipereats.domain.fleet.ParkingAreaRule;
@@ -73,6 +81,8 @@ class EndUseServiceTest {
     private final Map<String, TelemetryReading> telemetry = new HashMap<>();
     private final Map<String, TelemetryReading> faults = new HashMap<>();
     private final List<MaintenanceTicket> tickets = new ArrayList<>();
+    private final Map<Long, Charge> charges = new HashMap<>();
+    private final FakePaymentGateway payments = new FakePaymentGateway();
     private Instant now = at("19:40");
 
     EndUseServiceTest() {
@@ -153,6 +163,29 @@ class EndUseServiceTest {
             }
         };
         ScooterRepository scooterRepository = new ScooterRepositoryStub(scooters);
+        ChargeRepository chargeRepository = new ChargeRepository() {
+            @Override
+            public Charge save(Charge charge) {
+                long id = charge.id() == null ? charges.size() + 1L : charge.id();
+                Charge saved = charge.withId(id);
+                charges.put(id, saved);
+                return saved;
+            }
+
+            @Override
+            public List<Charge> findAllNewestFirst() {
+                return charges.values().stream()
+                        .sorted(Comparator.comparing(Charge::createdAt).reversed())
+                        .toList();
+            }
+
+            @Override
+            public List<Charge> findAllPending() {
+                return charges.values().stream()
+                        .filter(charge -> charge.status() == ChargeStatus.PENDING)
+                        .toList();
+            }
+        };
         return new EndUseService(
                 accountRepository,
                 bookingRepository,
@@ -208,7 +241,9 @@ class EndUseServiceTest {
                         Duration.ofHours(8),
                         LISBON),
                 Clock.fixed(now, LISBON),
-                TransactionOperations.withoutTransaction());
+                TransactionOperations.withoutTransaction(),
+                chargeRepository,
+                payments);
     }
 
     private Booking endAsRita() {
@@ -330,6 +365,91 @@ class EndUseServiceTest {
         lockedAt(Positions.north(AVEIRO_POSITION, 10), 60);
 
         assertThat(endAsRita().overtimeCharge()).isEqualByComparingTo("2.00");
+    }
+
+    /** A use that lasts the maximum of 4 h and this many minutes more, in a shift that lasts past it. */
+    private void useLastingBeyondTheMaximumBy(long minutes) {
+        shifts.set(0, new Shift(SHIFT_ID, RITA_ID, at("15:00"), at("23:00")));
+        bookings.put(USE_ID, useStartedAt(now.minus(Duration.ofHours(4)).minus(Duration.ofMinutes(minutes))));
+    }
+
+    @ParameterizedTest(name = "{0} min of overtime: a charge of {1} EUR is sent to the gateway and paid")
+    @Requirement("HE-204")
+    @CsvSource({"16, 2.00", "30, 2.00", "31, 4.00"})
+    @DisplayName("BR7: the overtime after the grace period is sent to Stripe and recorded as paid")
+    void whenTheOvertimeIsAfterTheGrace_thenItsChargeIsSentAndPaid(long minutes, String amount) {
+        useLastingBeyondTheMaximumBy(minutes);
+
+        endAsRita();
+
+        assertThat(payments.requests()).singleElement().satisfies(sent -> {
+            assertThat(sent.bookingId()).isEqualTo(USE_ID);
+            assertThat(sent.amount()).isEqualByComparingTo(amount);
+        });
+        assertThat(charges.values()).singleElement().satisfies(charge -> {
+            assertThat(charge.status()).isEqualTo(ChargeStatus.PAID);
+            assertThat(charge.amount()).isEqualByComparingTo(amount);
+            assertThat(charge.stripeReference()).isNotBlank();
+        });
+    }
+
+    @Test
+    @Requirement("HE-204")
+    @DisplayName("BR7: overtime within the grace period creates no charge and sends nothing to Stripe")
+    void whenTheOvertimeIsWithinTheGrace_thenNoChargeIsCreatedOrSent() {
+        useLastingBeyondTheMaximumBy(15);
+
+        endAsRita();
+
+        assertThat(charges).isEmpty();
+        assertThat(payments.requests()).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-204")
+    @DisplayName("Payments: a charge Stripe refuses stays FAILED, is not retried, and the use still ends")
+    void whenStripeRefusesTheCharge_thenTheChargeIsFailedAndTheUseStillEnds() {
+        payments.refuseCharges();
+        useLastingBeyondTheMaximumBy(31);
+
+        Booking ended = endAsRita();
+
+        assertThat(ended.status()).isEqualTo(BookingStatus.ENDED);
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.AVAILABLE);
+        assertThat(charges.values()).singleElement().satisfies(charge -> {
+            assertThat(charge.status()).isEqualTo(ChargeStatus.FAILED);
+            assertThat(charge.amount()).isEqualByComparingTo("4.00");
+        });
+        assertThat(payments.requests()).hasSize(1);
+    }
+
+    @Test
+    @Requirement("HE-204")
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("Payments: a charge that is not paid is logged with its charge and its use, to follow it up")
+    void whenStripeRefusesTheCharge_thenTheRefusalIsLoggedWithTheChargeAndTheUse(CapturedOutput output) {
+        payments.refuseCharges();
+        useLastingBeyondTheMaximumBy(31);
+
+        endAsRita();
+
+        long chargeId = charges.values().iterator().next().id();
+        assertThat(output).contains("Charge " + chargeId + " of use " + USE_ID, "Stripe refused the charge");
+    }
+
+    @Test
+    @Requirement("HE-204")
+    @DisplayName("Payments: a charge Stripe does not answer stays FAILED, is not retried, and the use still ends")
+    void whenStripeDoesNotAnswer_thenTheChargeIsFailedAndTheUseStillEnds() {
+        payments.doNotAnswer();
+        useLastingBeyondTheMaximumBy(16);
+
+        assertThat(endAsRita().status()).isEqualTo(BookingStatus.ENDED);
+        assertThat(charges.values()).singleElement().satisfies(charge -> {
+            assertThat(charge.status()).isEqualTo(ChargeStatus.FAILED);
+            assertThat(charge.amount()).isEqualByComparingTo("2.00");
+        });
+        assertThat(payments.requests()).hasSize(1);
     }
 
     @ParameterizedTest(name = "battery {0} %: {1}")
