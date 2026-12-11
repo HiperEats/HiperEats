@@ -162,6 +162,14 @@ public record MaintenanceTicket(
                 damage);
     }
 
+    /**
+     * BR9: whether the ticket was closed after its deadline. A ticket closed exactly at its deadline is not
+     * breached. An open ticket has not been closed, so it is not closed after its deadline either.
+     */
+    public boolean isClosedAfterDeadline() {
+        return resolvedAt != null && resolvedAt.isAfter(dueAt);
+    }
+
     public MaintenanceTicket withId(long newId) {
         return new MaintenanceTicket(
                 newId,
