@@ -18,8 +18,8 @@ import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.fleet.ScooterState;
 
 /**
- * The operator assigns the scenario's maintenance ticket to a technician: steps of
- * {@code HE-202_assign_ticket.feature}.
+ * The maintenance ticket of the scenario: an operator assigns it to a technician (steps of
+ * {@code HE-202_assign_ticket.feature}), and it is closed (steps of {@code HE-203_close_ticket.feature}).
  */
 public class TicketSteps {
 
@@ -119,6 +119,93 @@ public class TicketSteps {
     @Then("the ticket is still {word}")
     public void theTicketIsStill(String status) {
         assertThat(statusOfTicket()).isEqualTo(status.toUpperCase(Locale.ROOT));
+    }
+
+    @Given("the ticket is already assigned to the logged-in user")
+    public void theTicketIsAlreadyAssignedToTheLoggedInUser() {
+        assignInDatabase(accounts.loggedInEmail());
+    }
+
+    @Given("the ticket is already assigned to {string}")
+    public void theTicketIsAlreadyAssignedTo(String email) {
+        assignInDatabase(email);
+    }
+
+    @Given("the ticket is past its SLA deadline")
+    public void theTicketIsPastItsSlaDeadline() {
+        jdbc.update("UPDATE maintenance_tickets SET due_at = now() - INTERVAL '1 hour' WHERE id = ?", ticketId);
+    }
+
+    @When("the logged-in user closes the ticket")
+    public void theLoggedInUserClosesTheTicket() {
+        response = close(accounts.accessToken());
+    }
+
+    @When("a client closes the ticket without logging in")
+    public void aClientClosesTheTicketWithoutLoggingIn() {
+        response = client.patch()
+                .uri("/api/v1/maintenance-tickets/{id}", ticketId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("""
+                        {"status": "RESOLVED"}
+                        """)
+                .exchange();
+    }
+
+    @Then("the closing succeeds")
+    public void theClosingSucceeds() {
+        response.expectStatus().isOk();
+    }
+
+    @Then("the closing is refused with status {int}")
+    public void theClosingIsRefusedWithStatus(int status) {
+        response.expectStatus().isEqualTo(status).expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON);
+    }
+
+    @Then("the closing is refused as not authenticated")
+    public void theClosingIsRefusedAsNotAuthenticated() {
+        response.expectStatus().isUnauthorized();
+    }
+
+    @Then("the scooter of the ticket is available again")
+    public void theScooterOfTheTicketIsAvailableAgain() {
+        String state = jdbc.queryForObject("""
+                SELECT s.state FROM scooters s JOIN maintenance_tickets t ON t.scooter_code = s.code WHERE t.id = ?
+                """, String.class, ticketId);
+        assertThat(state).isEqualTo(ScooterState.AVAILABLE.name());
+    }
+
+    @Then("the ticket is marked as SLA breached")
+    public void theTicketIsMarkedAsSlaBreached() {
+        assertThat(closedAfterDeadline()).isTrue();
+    }
+
+    @Then("the ticket is not marked as SLA breached")
+    public void theTicketIsNotMarkedAsSlaBreached() {
+        assertThat(closedAfterDeadline()).isFalse();
+    }
+
+    private void assignInDatabase(String email) {
+        jdbc.update(
+                "UPDATE maintenance_tickets SET status = 'ASSIGNED', technician_id = ? WHERE id = ?",
+                idOf(email),
+                ticketId);
+    }
+
+    private boolean closedAfterDeadline() {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT resolved_at > due_at FROM maintenance_tickets WHERE id = ?", Boolean.class, ticketId));
+    }
+
+    private ResponseSpec close(String token) {
+        return client.patch()
+                .uri("/api/v1/maintenance-tickets/{id}", ticketId)
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("""
+                        {"status": "RESOLVED"}
+                        """)
+                .exchange();
     }
 
     private ResponseSpec assign(String token, long ticket, long technicianId) {
