@@ -201,6 +201,36 @@ class MaintenanceTicketTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    @Requirement("HE-203")
+    @DisplayName("BR9: a ticket closed exactly at its deadline is not breached")
+    void whenATicketIsClosedAtItsDeadline_thenItIsNotClosedAfterDeadline() {
+        MaintenanceTicket closed =
+                MaintenanceTicket.lowBattery("AV-01", NOW, DUE, 7L).resolve(DUE, TicketDamage.NONE);
+
+        assertThat(closed.isClosedAfterDeadline()).isFalse();
+    }
+
+    @Test
+    @Requirement("HE-203")
+    @DisplayName("BR9: a ticket closed one second after its deadline is breached")
+    void whenATicketIsClosedOneSecondAfterItsDeadline_thenItIsClosedAfterDeadline() {
+        MaintenanceTicket closed =
+                MaintenanceTicket.lowBattery("AV-01", NOW, DUE, 7L).resolve(DUE.plusSeconds(1), TicketDamage.NONE);
+
+        assertThat(closed.isClosedAfterDeadline()).isTrue();
+    }
+
+    @Test
+    @Requirement("HE-203")
+    @DisplayName("BR9: a ticket closed one second before its deadline is not breached")
+    void whenATicketIsClosedOneSecondBeforeItsDeadline_thenItIsNotClosedAfterDeadline() {
+        MaintenanceTicket closed =
+                MaintenanceTicket.lowBattery("AV-01", NOW, DUE, 7L).resolve(DUE.minusSeconds(1), TicketDamage.NONE);
+
+        assertThat(closed.isClosedAfterDeadline()).isFalse();
+    }
+
     private static MaintenanceTicket ticket(TicketReason reason, String faultCode, String description) {
         return new MaintenanceTicket(
                 null, "AV-01", reason, faultCode, description, TicketStatus.OPEN, NOW, DUE, null, null);
