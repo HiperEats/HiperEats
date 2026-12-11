@@ -88,6 +88,25 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expectNoSeriousViolations(page, testInfo, 'retire confirmation')
   })
 
+  test('whenTheOperatorSendsAScooterToMaintenance_thenTheFormAndItsErrorHaveNoSeriousViolations', async ({
+    page,
+  }, testInfo) => {
+    await stubApi(page, { '/api/v1/scooters/AV-01': scooter('AVAILABLE'), '/api/v1/stores': STORES })
+    await logInAs(page, 'OPERATOR')
+    await page.goto('/scooters')
+    await page.getByLabel('Scooter code').fill('AV-01')
+    await page.getByTestId('find-submit').click()
+    await expect(page.getByTestId('scooter')).toBeVisible()
+
+    await page.getByTestId('scooter-maintenance').click()
+    await expect(page.getByTestId('maintenance-form')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'maintenance form')
+
+    await page.getByTestId('maintenance-submit').click()
+    await expect(page.getByTestId('maintenance-reason-error')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'maintenance form without a reason')
+  })
+
   test('whenTheOperatorRegistersAScooter_thenTheFormHasNoSeriousViolations', async ({ page }, testInfo) => {
     await stubApi(page, { '/api/v1/stores': STORES })
     await logInAs(page, 'OPERATOR')

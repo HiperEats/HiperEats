@@ -23,6 +23,7 @@ import pt.ua.hipereats.domain.maintenance.TicketStatus;
 class AssignTicketServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-12-10T10:00:00Z");
+    private static final Instant DUE = Instant.parse("2026-12-10T13:30:00Z");
 
     private final List<MaintenanceTicket> tickets = new ArrayList<>();
     private final List<UserAccount> accounts = new ArrayList<>();
@@ -34,7 +35,7 @@ class AssignTicketServiceTest {
     }
 
     private void openTicket() {
-        tickets.add(MaintenanceTicket.lowBattery("AV-01", NOW, 7L).withId(1L));
+        tickets.add(MaintenanceTicket.lowBattery("AV-01", NOW, DUE, 7L).withId(1L));
     }
 
     private void account(long id, Role role, boolean active) {
@@ -103,7 +104,7 @@ class AssignTicketServiceTest {
     @Requirement("HE-202")
     void whenTheTicketIsResolved_thenItIsRefusedAndStaysResolved() {
         tickets.add(new MaintenanceTicket(
-                1L, "AV-01", TicketReason.LOW_BATTERY, null, TicketStatus.RESOLVED, NOW, 7L, null));
+                1L, "AV-01", TicketReason.LOW_BATTERY, null, null, TicketStatus.RESOLVED, NOW, DUE, 7L, null));
         account(2L, Role.TECHNICIAN, true);
 
         assertThatThrownBy(() -> service.assign(1L, 2L)).isInstanceOf(TicketAlreadyResolvedException.class);

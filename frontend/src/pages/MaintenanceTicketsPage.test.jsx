@@ -59,6 +59,12 @@ describe('Maintenance tickets page', () => {
     expect(request.headers.get('Authorization')).toBe('Bearer token-of-OPERATOR')
   })
 
+  it('when an operator reported the problem, shows it as the reason of the ticket', async () => {
+    openAsOperator({ [TICKETS]: json(200, [{ ...ticket(7, 'OPEN'), reason: 'OPERATOR_REPORT' }]) })
+
+    expect(await within(await screen.findByTestId('ticket-7')).findByText('Operator report')).toBeInTheDocument()
+  })
+
   it('when a ticket is assigned, shows its technician by name, or by email when the name is missing', async () => {
     openAsOperator()
 

@@ -46,8 +46,8 @@ public class TicketSteps {
     public void anOpenMaintenanceTicketForAScooter() {
         String code = fleet.addScooter(fleet.createStore(10), ScooterState.MAINTENANCE);
         ticketId = jdbc.queryForObject("""
-                INSERT INTO maintenance_tickets (scooter_code, reason, status, opened_at)
-                VALUES (?, 'LOW_BATTERY', 'OPEN', now()) RETURNING id
+                INSERT INTO maintenance_tickets (scooter_code, reason, status, opened_at, due_at)
+                VALUES (?, 'LOW_BATTERY', 'OPEN', now(), now() + INTERVAL '2 hours') RETURNING id
                 """, Long.class, code);
     }
 

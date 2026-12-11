@@ -42,6 +42,8 @@ import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.fleet.ScooterState;
 import pt.ua.hipereats.domain.fleet.ScooterType;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
+import pt.ua.hipereats.domain.maintenance.PeakWindow;
+import pt.ua.hipereats.domain.maintenance.SlaRule;
 import pt.ua.hipereats.domain.maintenance.TicketReason;
 import pt.ua.hipereats.domain.maintenance.TicketStatus;
 import pt.ua.hipereats.domain.shift.Shift;
@@ -200,6 +202,11 @@ class EndUseServiceTest {
                 new OvertimeRule(
                         Duration.ofHours(4), Duration.ofMinutes(15), Duration.ofMinutes(15), new BigDecimal("2.00")),
                 new LowBatteryRule(15),
+                new SlaRule(
+                        List.of(PeakWindow.parse("11:30-14:30"), PeakWindow.parse("19:00-22:00")),
+                        Duration.ofHours(2),
+                        Duration.ofHours(8),
+                        LISBON),
                 Clock.fixed(now, LISBON),
                 TransactionOperations.withoutTransaction());
     }
@@ -410,6 +417,33 @@ class EndUseServiceTest {
                 .singleElement()
                 .extracting(MaintenanceTicket::reason)
                 .isEqualTo(TicketReason.FAULT);
+    }
+
+    @Test
+    @Requirement("HE-200")
+    @DisplayName("BR9: the deadline of a low-battery ticket counts from the end of the use")
+    void whenAUseStartedAtPeakEndsOffPeakWithLowBattery_thenTheTicketIsDueEightHoursAfterTheEnd() {
+        bookings.put(USE_ID, useStartedAt(at("21:30")));
+        now = at("22:05");
+        lockedAt(Positions.north(AVEIRO_POSITION, 10), 15);
+
+        endAsRita();
+
+        assertThat(tickets)
+                .singleElement()
+                .extracting(MaintenanceTicket::dueAt)
+                .isEqualTo(TODAY.plusDays(1).atTime(6, 5).atZone(LISBON).toInstant());
+    }
+
+    @Test
+    @Requirement("HE-200")
+    @DisplayName("BR9: the deadline of a fault ticket counts from the end of the use, not from the fault")
+    void whenAUseEndsAtPeakAfterAFault_thenTheTicketIsDueTwoHoursAfterTheEnd() {
+        faults.put("AV-01", reading(at("19:20"), AVEIRO_POSITION, 70, false, "BRAKE"));
+
+        endAsRita();
+
+        assertThat(tickets).singleElement().extracting(MaintenanceTicket::dueAt).isEqualTo(at("21:40"));
     }
 
     @Test

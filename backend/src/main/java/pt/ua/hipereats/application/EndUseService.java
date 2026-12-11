@@ -30,6 +30,7 @@ import pt.ua.hipereats.domain.fleet.LowBatteryRule;
 import pt.ua.hipereats.domain.fleet.ParkingAreaRule;
 import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
+import pt.ua.hipereats.domain.maintenance.SlaRule;
 import pt.ua.hipereats.domain.shift.Shift;
 import pt.ua.hipereats.domain.telemetry.TelemetryReading;
 
@@ -40,7 +41,8 @@ import pt.ua.hipereats.domain.telemetry.TelemetryReading;
  * exists and is in progress, it is this courier's, the scooter reports that it is locked (BR12) within
  * the parking area of its own store (BR12), and not at another store (BR6). Then the overtime is
  * charged to the chain (BR7), and the scooter is available again, or in maintenance with an open
- * ticket when its battery is at or below the alert level or it reported a fault during the use (BR8).
+ * ticket when its battery is at or below the alert level or it reported a fault during the use (BR8);
+ * the ticket is due by the SLA (BR9).
  */
 @Service
 public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
@@ -59,6 +61,7 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
     private final ParkingAreaRule parkingArea;
     private final OvertimeRule overtimeRule;
     private final LowBatteryRule lowBattery;
+    private final SlaRule sla;
     private final Clock clock;
     private final TransactionOperations transaction;
 
@@ -75,6 +78,7 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
             ParkingAreaRule parkingArea,
             OvertimeRule overtimeRule,
             LowBatteryRule lowBattery,
+            SlaRule sla,
             Clock clock,
             TransactionOperations transaction) {
         this.accounts = accounts;
@@ -88,6 +92,7 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
         this.parkingArea = parkingArea;
         this.overtimeRule = overtimeRule;
         this.lowBattery = lowBattery;
+        this.sla = sla;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -141,8 +146,9 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
         Optional<String> fault = faultDuring(use, reading);
         if (fault.isPresent() || lowBattery.isLow(reading.batteryPercent())) {
             scooters.update(scooter.endUseInMaintenance(), scooter.state());
-            tickets.save(fault.map(code -> MaintenanceTicket.fault(scooter.code(), code, now, bookingId))
-                    .orElseGet(() -> MaintenanceTicket.lowBattery(scooter.code(), now, bookingId)));
+            Instant dueAt = sla.deadlineFor(now);
+            tickets.save(fault.map(code -> MaintenanceTicket.fault(scooter.code(), code, now, dueAt, bookingId))
+                    .orElseGet(() -> MaintenanceTicket.lowBattery(scooter.code(), now, dueAt, bookingId)));
         } else {
             scooters.update(scooter.endUse(), scooter.state());
         }

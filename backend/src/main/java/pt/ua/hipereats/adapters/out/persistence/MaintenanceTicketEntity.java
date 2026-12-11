@@ -32,12 +32,17 @@ class MaintenanceTicketEntity {
     @Column(name = "fault_code")
     private String faultCode;
 
+    private String description;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private TicketStatus status;
 
     @Column(name = "opened_at", nullable = false)
     private Instant openedAt;
+
+    @Column(name = "due_at", nullable = false)
+    private Instant dueAt;
 
     @Column(name = "booking_id")
     private Long bookingId;
@@ -55,14 +60,17 @@ class MaintenanceTicketEntity {
         entity.scooterCode = ticket.scooterCode();
         entity.reason = ticket.reason();
         entity.faultCode = ticket.faultCode();
+        entity.description = ticket.description();
         entity.status = ticket.status();
         entity.openedAt = ticket.openedAt();
+        entity.dueAt = ticket.dueAt();
         entity.bookingId = ticket.bookingId();
         entity.technicianId = ticket.technicianId();
         return entity;
     }
 
     MaintenanceTicket toDomain() {
-        return new MaintenanceTicket(id, scooterCode, reason, faultCode, status, openedAt, bookingId, technicianId);
+        return new MaintenanceTicket(
+                id, scooterCode, reason, faultCode, description, status, openedAt, dueAt, bookingId, technicianId);
     }
 }
