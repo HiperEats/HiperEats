@@ -128,6 +128,11 @@ class AssignTicketServiceTest {
         public Optional<MaintenanceTicket> findById(long id) {
             return tickets.stream().filter(stored -> stored.id() == id).findFirst();
         }
+
+        @Override
+        public Optional<MaintenanceTicket> findAndLock(long id) {
+            return findById(id);
+        }
     }
 
     /** Fake of the account port, in memory: only the lookup by id is used by the tickets. */

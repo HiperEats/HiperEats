@@ -22,10 +22,14 @@ import pt.ua.hipereats.application.port.in.OpenTicketsQuery;
 import pt.ua.hipereats.application.port.in.SendToMaintenanceUseCase;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 
-/** The maintenance tickets of the scooters (HE-62, HE-200, HE-202). */
+/**
+ * REST resource of the maintenance tickets. An operator or a technician sees the open ones by deadline
+ * (HE-62) and opens one by sending a scooter to maintenance (HE-200); only an operator assigns them
+ * (HE-202).
+ */
 @RestController
 @RequestMapping("/api/v1/maintenance-tickets")
-@Tag(name = "Maintenance tickets", description = "The maintenance tickets of the scooters")
+@Tag(name = "Maintenance", description = "The maintenance tickets of the scooters")
 public class MaintenanceTicketController {
 
     private final SendToMaintenanceUseCase sendToMaintenance;
@@ -41,16 +45,17 @@ public class MaintenanceTicketController {
         this.openTickets = openTickets;
     }
 
-    /** The tickets still to be resolved, for the operator dashboard (HE-62). */
+    /** The tickets still to be resolved: which to fix first (HE-62) and which to assign (HE-202). */
     @GetMapping
     @PreAuthorize("hasAnyRole('OPERATOR', 'TECHNICIAN')")
     @Operation(
             summary = "List the open tickets by SLA deadline (operator, technician)",
-            description = "HE-62: the tickets of every store that are not resolved, assigned or not, with the earliest"
-                    + " SLA deadline first (BR9), so that the scooters closest to breaching the SLA are fixed"
-                    + " first. slaStatus is AT_RISK from the configured warning time before the deadline (30"
-                    + " minutes by default) and BREACHED once the deadline has passed (BR16). Each ticket"
-                    + " has its scooter, its store, the reason and the technician it is assigned to, if any.")
+            description =
+                    "HE-62, HE-202: the tickets of every store that are not resolved, assigned or not, with the earliest"
+                            + " SLA deadline first (BR9), so that the scooters closest to breaching the SLA are fixed"
+                            + " first. slaStatus is AT_RISK from the configured warning time before the deadline (30"
+                            + " minutes by default) and BREACHED once the deadline has passed (BR16). Each ticket"
+                            + " has its scooter, its store, the reason and the technician it is assigned to, if any.")
     @ApiResponse(responseCode = "200", description = "The open tickets, or an empty list when there are none")
     @ApiResponse(responseCode = "403", description = "Not an operator or a technician")
     public List<OpenTicketResponse> list() {
@@ -96,6 +101,9 @@ public class MaintenanceTicketController {
                     + " The account must be an active account of the role TECHNICIAN, and a resolved ticket cannot"
                     + " be reassigned.")
     @ApiResponse(responseCode = "200", description = "The ticket, assigned to the technician")
+    @ApiResponse(
+            responseCode = "400",
+            description = "The body does not name a technician (no technicianId, or it is not a number)")
     @ApiResponse(responseCode = "403", description = "Not an operator")
     @ApiResponse(responseCode = "404", description = "No ticket with this id")
     @ApiResponse(responseCode = "409", description = "The ticket is resolved and cannot be reassigned")

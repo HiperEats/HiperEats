@@ -181,6 +181,18 @@ class MaintenanceTicketTest {
         assertThat(ticket.description()).isEqualTo(longest);
     }
 
+    @Test
+    @Requirement("HE-200")
+    @DisplayName("BR9: a ticket keeps its deadline and its description when it is assigned")
+    void whenATicketIsAssigned_thenItKeepsItsDeadlineAndItsDescription() {
+        MaintenanceTicket ticket = MaintenanceTicket.reportedByOperator("AV-01", "Brake lever is loose", NOW, DUE)
+                .withId(3L)
+                .assignTo(42L);
+
+        assertThat(ticket.dueAt()).isEqualTo(DUE);
+        assertThat(ticket.description()).isEqualTo("Brake lever is loose");
+    }
+
     private static Stream<String> invalidDescriptions() {
         return Stream.of(null, "", "   ", "x".repeat(501));
     }

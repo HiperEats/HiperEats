@@ -62,7 +62,10 @@ public class ScooterController {
     /** The operator registers a scooter at a store (HE-29); it starts inactive. */
     @PostMapping
     @PreAuthorize("hasRole('OPERATOR')")
-    @Operation(summary = "Register a scooter at a store; it starts inactive (operator)")
+    @Operation(
+            summary = "Register a scooter at a store; it starts inactive (operator)",
+            description =
+                    "HE-29: the operator adds a scooter of the fleet to a store. It starts INACTIVE (BR13) and the operator activates it with PATCH /api/v1/scooters/{code}. The code is part of the scooter's URL and of its MQTT topic.")
     @ApiResponse(responseCode = "201", description = "Scooter registered; Location has its address")
     @ApiResponse(
             responseCode = "400",
@@ -82,10 +85,16 @@ public class ScooterController {
     }
 
     @GetMapping("/{code}")
-    @Operation(summary = "Find a scooter by its code")
+    @Operation(
+            summary = "Find a scooter by its code",
+            description =
+                    "HE-29: the scooter with its type, store and state, as the Location of a new scooter points to it.")
     @ApiResponse(responseCode = "200", description = "The scooter")
     @ApiResponse(responseCode = "404", description = "No scooter with this code")
-    public ScooterResponse find(@PathVariable String code) {
+    public ScooterResponse find(
+            @Parameter(description = "The code of the scooter, as registered: 1 to 32 letters, digits or hyphens")
+                    @PathVariable
+                    String code) {
         return scooterQuery
                 .findByCode(code)
                 .map(ScooterResponse::from)
@@ -100,7 +109,10 @@ public class ScooterController {
      */
     @PatchMapping("/{code}")
     @PreAuthorize("hasRole('OPERATOR')")
-    @Operation(summary = "Activate, deactivate or retire a scooter (operator)")
+    @Operation(
+            summary = "Activate, deactivate or retire a scooter (operator)",
+            description =
+                    "HE-30 and HE-37: the operator sets the state AVAILABLE (activate, from INACTIVE), INACTIVE (deactivate, from AVAILABLE or MAINTENANCE) or RETIRED (retire, from INACTIVE; final). The other states come from bookings and maintenance, so they cannot be set here.")
     @ApiResponse(responseCode = "200", description = "The scooter in its new state")
     @ApiResponse(
             responseCode = "400",
@@ -108,7 +120,11 @@ public class ScooterController {
     @ApiResponse(responseCode = "403", description = "Not an operator")
     @ApiResponse(responseCode = "404", description = "No scooter with this code")
     @ApiResponse(responseCode = "409", description = "The scooter's current state does not allow this change")
-    public ScooterResponse changeState(@PathVariable String code, @RequestBody ChangeScooterStateRequest request) {
+    public ScooterResponse changeState(
+            @Parameter(description = "The code of the scooter, as registered: 1 to 32 letters, digits or hyphens")
+                    @PathVariable
+                    String code,
+            @RequestBody ChangeScooterStateRequest request) {
         Scooter scooter = switch (request.state()) {
             case AVAILABLE -> changeScooterState.activate(code);
             case INACTIVE -> changeScooterState.deactivate(code);
@@ -131,7 +147,10 @@ public class ScooterController {
      */
     @GetMapping(params = "available=true")
     @PreAuthorize("hasRole('COURIER')")
-    @Operation(summary = "Available scooters of the courier's store that can serve a delivery at this distance")
+    @Operation(
+            summary = "Available scooters of the courier's store that can serve a delivery at this distance",
+            description =
+                    "HE-31: the courier searches for a scooter for a delivery. Lists the AVAILABLE scooters of the courier's own store (from the account, never from the request) whose battery covers the round trip with its margin (BR1) and whose type serves the distance (BR14).")
     @ApiResponse(responseCode = "200", description = "The available scooters")
     @ApiResponse(responseCode = "400", description = "deliveryDistanceKm is missing or not greater than 0")
     @ApiResponse(responseCode = "403", description = "Not a courier")
@@ -142,7 +161,12 @@ public class ScooterController {
             description = "Must be true: this filter is what selects this listing",
             schema = @Schema(type = "boolean", allowableValues = "true"))
     public List<AvailableScooterResponse> available(
-            @RequestParam BigDecimal deliveryDistanceKm, Authentication courier) {
+            @Parameter(
+                            description = "Km from the store to the delivery address, greater than 0, as told by the"
+                                    + " client until HE-215")
+                    @RequestParam
+                    BigDecimal deliveryDistanceKm,
+            Authentication courier) {
         if (deliveryDistanceKm.signum() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "deliveryDistanceKm must be greater than 0");
         }

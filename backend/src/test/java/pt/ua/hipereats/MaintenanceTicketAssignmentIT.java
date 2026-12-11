@@ -3,7 +3,11 @@ package pt.ua.hipereats;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,7 +57,7 @@ class MaintenanceTicketAssignmentIT {
         String code = data.addScooter(storeId, ScooterState.MAINTENANCE);
         return jdbc.queryForObject("""
                 INSERT INTO maintenance_tickets (scooter_code, reason, status, opened_at, due_at)
-                VALUES (?, 'LOW_BATTERY', 'OPEN', now(), now() + interval '2 hours') RETURNING id
+                VALUES (?, 'LOW_BATTERY', 'OPEN', now(), now() + INTERVAL '2 hours') RETURNING id
                 """, Long.class, code);
     }
 
@@ -195,5 +199,96 @@ class MaintenanceTicketAssignmentIT {
                 .exchange()
                 .expectStatus()
                 .isUnauthorized();
+    }
+
+    @Test
+    @Requirement("HE-202")
+    void whenATechnicianAssignsTheTicket_thenForbiddenAndTheTicketStaysOpen() {
+        long ticket = openTicket();
+        UserAccount aTechnician =
+                accounts.create("technician-" + UUID.randomUUID() + "@example.test", Role.TECHNICIAN, storeId);
+        String technicianToken = "Bearer " + accounts.tokenOf(aTechnician);
+
+        assign(technicianToken, ticket, technician(storeId))
+                .expectStatus()
+                .isForbidden()
+                .expectHeader()
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON);
+
+        assertThat(statusOf(ticket)).isEqualTo("OPEN");
+    }
+
+    @Test
+    @Requirement("HE-202")
+    void whenTheBodyHasNoTechnicianId_thenBadRequestAndTheTicketStaysOpen() {
+        long ticket = openTicket();
+
+        client.patch()
+                .uri("/api/v1/maintenance-tickets/{id}", ticket)
+                .header("Authorization", operator)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{}")
+                .exchange()
+                .expectStatus()
+                .isBadRequest()
+                .expectHeader()
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON);
+
+        assertThat(statusOf(ticket)).isEqualTo("OPEN");
+    }
+
+    @Test
+    @Requirement("HE-202")
+    void whenAnAssignedTicketIsAssignedAgain_thenItIsStoredAssignedToTheNewTechnician() {
+        long ticket = openTicket();
+        long firstTechnician = technician(storeId);
+        long secondTechnician = technician(storeId);
+        assign(operator, ticket, firstTechnician).expectStatus().isOk();
+
+        assign(operator, ticket, secondTechnician).expectStatus().isOk();
+
+        assertThat(statusOf(ticket)).isEqualTo("ASSIGNED");
+        assertThat(jdbc.queryForObject(
+                        "SELECT technician_id FROM maintenance_tickets WHERE id = ?", Long.class, ticket))
+                .isEqualTo(secondTechnician);
+    }
+
+    @Test
+    @Requirement("HE-202")
+    void whenTheTicketIsResolvedWhileTheAssignmentWaits_thenConflictAndItStaysResolved() throws Exception {
+        long ticket = openTicket();
+        long technician = technician(storeId);
+
+        // Another session resolves the ticket and holds its row until it commits.
+        try (Connection closing = dataSource.getConnection()) {
+            closing.setAutoCommit(false);
+            try (PreparedStatement resolve =
+                    closing.prepareStatement("UPDATE maintenance_tickets SET status = 'RESOLVED' WHERE id = ?")) {
+                resolve.setLong(1, ticket);
+                resolve.executeUpdate();
+            }
+            CompletableFuture<Void> assignment = CompletableFuture.runAsync(
+                    () -> assign(operator, ticket, technician).expectStatus().isEqualTo(409));
+
+            waitUntilASessionWaitsForALock();
+            closing.commit();
+
+            assignment.get(10, TimeUnit.SECONDS);
+        }
+
+        assertThat(statusOf(ticket)).isEqualTo("RESOLVED");
+    }
+
+    /** Waits until a database session is blocked by a lock, that is, the assignment reached the ticket row. */
+    private void waitUntilASessionWaitsForALock() throws InterruptedException {
+        for (int attempt = 0; attempt < 100; attempt++) {
+            Integer waiting = jdbc.queryForObject(
+                    "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'", Integer.class);
+            if (waiting != null && waiting > 0) {
+                return;
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("The assignment never waited for the ticket row");
     }
 }

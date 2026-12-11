@@ -39,18 +39,18 @@ public record MaintenanceTicket(
         if ((reason == TicketReason.FAULT) != (faultCode != null)) {
             throw new IllegalArgumentException("A fault code is given only for a fault: " + reason + ", " + faultCode);
         }
+        if (status == TicketStatus.OPEN && technicianId != null) {
+            throw new IllegalArgumentException("An open ticket has no technician: " + technicianId);
+        }
+        if (status == TicketStatus.ASSIGNED && technicianId == null) {
+            throw new IllegalArgumentException("An assigned ticket needs a technician");
+        }
         if ((reason == TicketReason.OPERATOR_REPORT) != (description != null)) {
             throw new IllegalArgumentException("A description is given only for an operator's report: " + reason);
         }
         if (description != null && (description.isBlank() || description.length() > MAX_DESCRIPTION_LENGTH)) {
             throw new IllegalArgumentException(
                     "A description has 1 to " + MAX_DESCRIPTION_LENGTH + " characters and is not blank");
-        }
-        if (status == TicketStatus.OPEN && technicianId != null) {
-            throw new IllegalArgumentException("An open ticket has no technician: " + technicianId);
-        }
-        if (status == TicketStatus.ASSIGNED && technicianId == null) {
-            throw new IllegalArgumentException("An assigned ticket needs a technician");
         }
     }
 

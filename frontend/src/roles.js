@@ -1,6 +1,7 @@
 import AccountsPage from './pages/AccountsPage'
 import AvailableScootersPage from './pages/AvailableScootersPage'
 import FleetStatePage from './pages/FleetStatePage'
+import MaintenanceTicketsPage from './pages/MaintenanceTicketsPage'
 import MyShiftPage from './pages/MyShiftPage'
 import MyUsePage from './pages/MyUsePage'
 import PlaceholderPage from './pages/PlaceholderPage'
@@ -37,6 +38,13 @@ export const PAGES = [
     title: 'Fleet state',
     roles: ['OPERATOR', 'TECHNICIAN'],
     component: FleetStatePage,
+  },
+  {
+    id: 'maintenance-tickets',
+    path: '/maintenance-tickets',
+    title: 'Maintenance tickets',
+    roles: ['OPERATOR'],
+    component: MaintenanceTicketsPage,
   },
   { id: 'my-use', path: '/my-use', title: 'My use', roles: ['COURIER'], component: MyUsePage },
   { id: 'my-shift', path: '/my-shift', title: 'My shift', roles: ['COURIER'], component: MyShiftPage },

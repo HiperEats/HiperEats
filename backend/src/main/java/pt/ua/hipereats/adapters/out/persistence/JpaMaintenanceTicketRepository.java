@@ -30,6 +30,11 @@ class JpaMaintenanceTicketRepository implements MaintenanceTicketRepository, Ope
     }
 
     @Override
+    public Optional<MaintenanceTicket> findAndLock(long id) {
+        return tickets.findByIdForUpdate(id).map(MaintenanceTicketEntity::toDomain);
+    }
+
+    @Override
     public List<TicketAtStore> findNotResolved() {
         return tickets.findByStatusNot(TicketStatus.RESOLVED).stream()
                 .map(row -> new TicketAtStore(row.ticket().toDomain(), row.storeName(), row.technicianName()))

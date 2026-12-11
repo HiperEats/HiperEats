@@ -23,12 +23,14 @@ describe('roles', () => {
       'scooters',
       'register-scooter',
       'fleet',
+      'maintenance-tickets',
       'tickets',
     ])
     expect(pagesOf('OPERATOR', pages).map((page) => page.id)).toEqual([
       'scooters',
       'register-scooter',
       'fleet',
+      'maintenance-tickets',
       'tickets',
       'scooter-details',
     ])

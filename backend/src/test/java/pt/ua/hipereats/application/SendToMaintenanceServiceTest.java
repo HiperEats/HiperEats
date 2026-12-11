@@ -61,9 +61,12 @@ class SendToMaintenanceServiceTest {
 
                     @Override
                     public Optional<MaintenanceTicket> findById(long id) {
-                        return tickets.stream()
-                                .filter(stored -> stored.id() == id)
-                                .findFirst();
+                        return tickets.stream().filter(t -> t.id() == id).findFirst();
+                    }
+
+                    @Override
+                    public Optional<MaintenanceTicket> findAndLock(long id) {
+                        return findById(id);
                     }
                 },
                 new SlaRule(
