@@ -37,7 +37,10 @@ public class CourierController {
      */
     @GetMapping("/shift")
     @PreAuthorize("hasRole('COURIER')")
-    @Operation(summary = "Today's shifts of the logged-in courier and whether they are on one now")
+    @Operation(
+            summary = "Today's shifts of the logged-in courier and whether they are on one now",
+            description =
+                    "HE-214: the courier's shifts of today (Europe/Lisbon), each with its status, and whether the courier is on one now. A courier can book a scooter only during a shift (BR3), so the web UI shows it before the courier searches. Shifts are loaded as data: this resource is read-only.")
     @ApiResponse(responseCode = "200", description = "Today's shifts")
     @ApiResponse(responseCode = "403", description = "Not a courier")
     public TodayShiftsResponse myShift(Authentication courier) {

@@ -42,6 +42,19 @@ export const AVAILABLE_SCOOTERS = [
   { code: 'AV-03', type: 'STANDARD', batteryPercent: 12 },
 ]
 
+/** The maintenance tickets of the operator (HE-202): one open, one assigned, one resolved. */
+export const MAINTENANCE_TICKETS = [
+  { id: 1, scooterCode: 'AV-04', reason: 'LOW_BATTERY', status: 'OPEN', technicianId: null },
+  { id: 2, scooterCode: 'AV-05', reason: 'FAULT', status: 'ASSIGNED', technicianId: 22 },
+  { id: 3, scooterCode: 'AV-06', reason: 'LOW_BATTERY', status: 'RESOLVED', technicianId: 21 },
+]
+
+/** The active technicians an operator can assign a ticket to (HE-202). */
+export const TECHNICIANS = [
+  { id: 21, name: 'Ana Costa', email: 'ana@example.test' },
+  { id: 22, name: null, email: 'bruno@example.test' },
+]
+
 /** The courier's use in progress (HE-34). */
 export const USE_IN_PROGRESS = {
   id: 7,

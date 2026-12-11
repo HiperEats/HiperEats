@@ -5,11 +5,13 @@ import {
   AVAILABLE_SCOOTERS,
   FLEET_STATE,
   logInAs,
+  MAINTENANCE_TICKETS,
   reply,
   scooter,
   shiftToday,
   STORES,
   stubApi,
+  TECHNICIANS,
   USE_IN_PROGRESS,
 } from './api'
 
@@ -86,6 +88,25 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expectNoSeriousViolations(page, testInfo, 'retire confirmation')
   })
 
+  test('whenTheOperatorSendsAScooterToMaintenance_thenTheFormAndItsErrorHaveNoSeriousViolations', async ({
+    page,
+  }, testInfo) => {
+    await stubApi(page, { '/api/v1/scooters/AV-01': scooter('AVAILABLE'), '/api/v1/stores': STORES })
+    await logInAs(page, 'OPERATOR')
+    await page.goto('/scooters')
+    await page.getByLabel('Scooter code').fill('AV-01')
+    await page.getByTestId('find-submit').click()
+    await expect(page.getByTestId('scooter')).toBeVisible()
+
+    await page.getByTestId('scooter-maintenance').click()
+    await expect(page.getByTestId('maintenance-form')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'maintenance form')
+
+    await page.getByTestId('maintenance-submit').click()
+    await expect(page.getByTestId('maintenance-reason-error')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'maintenance form without a reason')
+  })
+
   test('whenTheOperatorRegistersAScooter_thenTheFormHasNoSeriousViolations', async ({ page }, testInfo) => {
     await stubApi(page, { '/api/v1/stores': STORES })
     await logInAs(page, 'OPERATOR')
@@ -104,6 +125,16 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await page.goto('/fleet')
     await expect(page.getByRole('region', { name: 'Aveiro' })).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'fleet of two stores')
+  })
+
+  test('whenTheOperatorOpensTheMaintenanceTickets_thenTheTableAndTheChoicesHaveNoSeriousViolations', async ({
+    page,
+  }, testInfo) => {
+    await stubApi(page, { '/api/v1/maintenance-tickets': MAINTENANCE_TICKETS, '/api/v1/technicians': TECHNICIANS })
+    await logInAs(page, 'OPERATOR')
+    await page.goto('/maintenance-tickets')
+    await expect(page.getByRole('table')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'open, assigned and resolved tickets')
   })
 
   test('whenTheCourierSearchesAvailableScooters_thenTheResultsHaveNoSeriousViolations', async ({ page }, testInfo) => {

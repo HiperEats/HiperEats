@@ -1,6 +1,7 @@
 package pt.ua.hipereats.adapters.in.web;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,7 +34,10 @@ public class SessionController {
 
     @PostMapping
     @SecurityRequirements
-    @Operation(summary = "Log in with email and password and get an access token")
+    @Operation(
+            summary = "Log in with email and password and get an access token",
+            description =
+                    "HE-28: the person logs in with the email and password of their account. Keycloak checks the password; the platform answers with Keycloak's access token and the role of the account, which the web UI uses to show the pages of the role. Send the token as Authorization: Bearer on every other request.")
     @ApiResponse(
             responseCode = "200",
             description = "Logged in: the access token, when it expires and the role of the account")
@@ -49,7 +53,12 @@ public class SessionController {
                 session.role());
     }
 
-    public record LogInRequest(String email, String password) {
+    public record LogInRequest(
+            @Schema(description = "The email of the account", example = "courier1.aveiro@demo.hipereats.test")
+            String email,
+
+            @Schema(description = "The password of the account", format = "password")
+            String password) {
 
         /** Never prints the password. */
         @Override

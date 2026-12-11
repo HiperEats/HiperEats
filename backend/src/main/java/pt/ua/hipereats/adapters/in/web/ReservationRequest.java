@@ -1,5 +1,6 @@
 package pt.ua.hipereats.adapters.in.web;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import pt.ua.hipereats.application.port.in.ReserveScooterCommand;
 
@@ -10,7 +11,18 @@ import pt.ua.hipereats.application.port.in.ReserveScooterCommand;
  *
  * @param deliveryDistanceKm km from the store to the address, positive, at most 2 decimal places
  */
-public record ReservationRequest(String scooterCode, String deliveryAddress, BigDecimal deliveryDistanceKm) {
+public record ReservationRequest(
+        @Schema(description = "The code of the scooter to reserve", requiredMode = Schema.RequiredMode.REQUIRED)
+        String scooterCode,
+
+        @Schema(description = "The address of the delivery", requiredMode = Schema.RequiredMode.REQUIRED)
+        String deliveryAddress,
+
+        @Schema(
+                description = "Km from the store to the address, greater than 0 and with at most 2 decimal"
+                        + " places; sent by the client until HE-215",
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        BigDecimal deliveryDistanceKm) {
 
     private static final int MAX_DECIMALS = 2;
 

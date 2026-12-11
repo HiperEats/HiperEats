@@ -10,7 +10,11 @@ import { IN_ONE_HOUR, json, loggedInAs, renderAt, stubApi } from './test/helpers
  */
 const ROLES = [
   { role: 'ADMIN', page: 'Accounts', menu: ['Accounts'] },
-  { role: 'OPERATOR', page: 'Scooters', menu: ['Scooters', 'Register scooter', 'Fleet state'] },
+  {
+    role: 'OPERATOR',
+    page: 'Scooters',
+    menu: ['Scooters', 'Register scooter', 'Fleet state', 'Maintenance tickets'],
+  },
   { role: 'COURIER', page: 'Available scooters', menu: ['Available scooters', 'My use', 'My shift'] },
   { role: 'TECHNICIAN', page: 'Tickets', menu: ['Fleet state', 'Tickets'] },
   { role: 'CHAIN_MANAGER', page: 'Reports', menu: ['Reports'] },

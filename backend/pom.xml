@@ -62,7 +62,15 @@
 			<version>1.2.5</version>
 		</dependency>
 
-		<!-- Persistence: JPA on PostgreSQL, schema created by Flyway migrations
+		<!-- Payments of the chain's charges in Stripe, in test mode (HE-204). Used only by the adapter
+			     in adapters/out/payments; the tests use a fake. -->
+			<dependency>
+				<groupId>com.stripe</groupId>
+				<artifactId>stripe-java</artifactId>
+				<version>34.2.0</version>
+			</dependency>
+
+			<!-- Persistence: JPA on PostgreSQL, schema created by Flyway migrations
 		     (src/main/resources/db/migration). -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
