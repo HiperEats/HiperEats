@@ -83,7 +83,7 @@ Feature: Close a maintenance ticket
     When a client closes the ticket without logging in
     Then the closing is refused as not authenticated
 
-  @BR11
+  @BR11 @HE-205
   Scenario: Closing a ticket with a standard scooter damaged by negligence charges the chain € 600
     Given an open maintenance ticket for a scooter
     And a user logged in with the role technician
@@ -94,7 +94,7 @@ Feature: Close a maintenance ticket
     And the payment gateway received one charge of € 600
     And the ticket records the damage as NEGLIGENCE
 
-  @BR11
+  @BR11 @HE-205
   Scenario: A long range scooter missing at closing charges the chain € 900 and is available again
     Given an open maintenance ticket for a scooter
     And the scooter of the ticket is a long range scooter
@@ -107,7 +107,7 @@ Feature: Close a maintenance ticket
     And the payment gateway received one charge of € 900
     And the ticket records the damage as MISSING
 
-  @BR11
+  @BR11 @HE-205
   Scenario: Closing a ticket without damage charges nothing
     Given an open maintenance ticket for a scooter
     And a user logged in with the role technician
