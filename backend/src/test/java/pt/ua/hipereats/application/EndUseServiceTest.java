@@ -23,6 +23,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.transaction.support.TransactionOperations;
 import pt.ua.hipereats.application.port.out.BookingRepository;
+import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
 import pt.ua.hipereats.application.port.out.StoreLocation;
 import pt.ua.hipereats.application.port.out.TelemetryRepository;
@@ -174,10 +175,28 @@ class EndUseServiceTest {
                     }
                 },
                 code -> Optional.ofNullable(faults.get(code)),
-                ticket -> {
-                    MaintenanceTicket saved = ticket.withId(tickets.size() + 1L);
-                    tickets.add(saved);
-                    return saved;
+                new MaintenanceTicketRepository() {
+                    @Override
+                    public MaintenanceTicket save(MaintenanceTicket ticket) {
+                        MaintenanceTicket saved = ticket.withId(tickets.size() + 1L);
+                        tickets.add(saved);
+                        return saved;
+                    }
+
+                    @Override
+                    public Optional<MaintenanceTicket> findById(long id) {
+                        return tickets.stream().filter(t -> t.id() == id).findFirst();
+                    }
+
+                    @Override
+                    public Optional<MaintenanceTicket> findAndLock(long id) {
+                        return findById(id);
+                    }
+
+                    @Override
+                    public List<MaintenanceTicket> findAll() {
+                        return tickets.stream().toList();
+                    }
                 },
                 new ParkingAreaRule(50),
                 new OvertimeRule(

@@ -24,6 +24,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import pt.ua.hipereats.application.port.in.AssignTicketUseCase;
+import pt.ua.hipereats.application.port.in.MaintenanceTicketQuery;
 import pt.ua.hipereats.application.port.in.SendToMaintenanceUseCase;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
 import pt.ua.hipereats.domain.fleet.ScooterState;
@@ -47,6 +49,13 @@ class MaintenanceTicketControllerTest {
     @MockitoBean
     private SendToMaintenanceUseCase sendToMaintenance;
 
+    /** The other uses of the controller (HE-202), not tested here. */
+    @MockitoBean
+    private AssignTicketUseCase assignTicket;
+
+    @MockitoBean
+    private MaintenanceTicketQuery ticketQuery;
+
     private static String body(String reason) {
         return """
                 {"scooterCode": "AV-01", "reason": "%s"}
@@ -64,6 +73,7 @@ class MaintenanceTicketControllerTest {
                 TicketStatus.OPEN,
                 Instant.parse("2026-12-10T11:29:00Z"),
                 Instant.parse("2026-12-10T13:30:00Z"),
+                null,
                 null);
     }
 
@@ -89,7 +99,8 @@ class MaintenanceTicketControllerTest {
         assertThat(result).bodyJson().isStrictlyEqualTo("""
                 {"id": 42, "scooterCode": "AV-01", "reason": "OPERATOR_REPORT",
                  "description": "Brake lever is loose", "status": "OPEN",
-                 "openedAt": "2026-12-10T11:29:00Z", "dueAt": "2026-12-10T13:30:00Z"}
+                 "openedAt": "2026-12-10T11:29:00Z", "dueAt": "2026-12-10T13:30:00Z",
+                 "technicianId": null}
                 """);
     }
 
