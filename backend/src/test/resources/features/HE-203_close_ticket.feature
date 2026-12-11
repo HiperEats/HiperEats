@@ -13,6 +13,15 @@ Feature: Close a maintenance ticket
     And the scooter of the ticket is available again
 
   @BR11
+  Scenario: A technician closes a ticket that no technician is assigned to
+    Given an open maintenance ticket for a scooter
+    And a user logged in with the role technician
+    When the logged-in user closes the ticket
+    Then the closing succeeds
+    And the ticket is still resolved
+    And the scooter of the ticket is available again
+
+  @BR11
   Scenario: An operator closes an assigned ticket
     Given an open maintenance ticket for a scooter
     And an active technician account "tiago@hipereats.test" with password "Secret-123"
