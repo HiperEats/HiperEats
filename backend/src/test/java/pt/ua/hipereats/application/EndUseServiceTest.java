@@ -176,6 +176,13 @@ class EndUseServiceTest {
                         .sorted(Comparator.comparing(Charge::createdAt).reversed())
                         .toList();
             }
+
+            @Override
+            public List<Charge> findAllPending() {
+                return charges.values().stream()
+                        .filter(charge -> charge.status() == ChargeStatus.PENDING)
+                        .toList();
+            }
         };
         return new EndUseService(
                 accountRepository,

@@ -31,7 +31,8 @@ class PendingChargeRecoveryTest {
     @DisplayName("Start-up: a charge left PENDING by a stop is FAILED, and a charge already paid is left as it is")
     void whenTheApplicationStartsWithAPendingCharge_thenItIsFailedAndAPaidOneIsKept() {
         charges.put(1L, Charge.overtime(7L, new BigDecimal("2.00"), AT).withId(1L));
-        charges.put(2L, Charge.overtime(8L, new BigDecimal("4.00"), AT).withId(2L).paid("pi_test_2"));
+        charges.put(
+                2L, Charge.overtime(8L, new BigDecimal("4.00"), AT).withId(2L).paid("pi_test_2"));
 
         int failed = recovery().failPendingCharges();
 
@@ -44,7 +45,8 @@ class PendingChargeRecoveryTest {
     @Requirement("HE-204")
     @DisplayName("Start-up: with no PENDING charge, nothing is failed")
     void whenTheApplicationStartsWithNoPendingCharge_thenNothingIsFailed() {
-        charges.put(1L, Charge.overtime(7L, new BigDecimal("2.00"), AT).withId(1L).failed());
+        charges.put(
+                1L, Charge.overtime(7L, new BigDecimal("2.00"), AT).withId(1L).failed());
 
         int failed = recovery().failPendingCharges();
 

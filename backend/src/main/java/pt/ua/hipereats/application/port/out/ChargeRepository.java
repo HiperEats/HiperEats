@@ -11,4 +11,7 @@ public interface ChargeRepository {
 
     /** Every charge, the most recent first. */
     List<Charge> findAllNewestFirst();
+
+    /** Every charge still PENDING, the oldest first: their payment is not known (HE-204, start-up recovery). */
+    List<Charge> findAllPending();
 }
