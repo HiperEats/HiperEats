@@ -7,8 +7,11 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.net.URI;
 import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,15 +19,19 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import pt.ua.hipereats.application.port.in.AssignTicketUseCase;
+import pt.ua.hipereats.application.port.in.CloseTicketUseCase;
 import pt.ua.hipereats.application.port.in.MaintenanceTicketQuery;
 import pt.ua.hipereats.application.port.in.SendToMaintenanceUseCase;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
+import pt.ua.hipereats.domain.maintenance.TicketStatus;
 
 /**
  * REST resource of the maintenance tickets. An operator or a technician opens one by sending a scooter
- * to maintenance (HE-200); only an operator assigns them (HE-202).
+ * to maintenance (HE-200); only an operator assigns them (HE-202); the assigned technician, or an operator,
+ * closes them (HE-203).
  */
 @RestController
 @RequestMapping("/api/v1/maintenance-tickets")
@@ -33,14 +40,17 @@ public class MaintenanceTicketController {
 
     private final SendToMaintenanceUseCase sendToMaintenance;
     private final AssignTicketUseCase assignTicket;
+    private final CloseTicketUseCase closeTicket;
     private final MaintenanceTicketQuery tickets;
 
     public MaintenanceTicketController(
             SendToMaintenanceUseCase sendToMaintenance,
             AssignTicketUseCase assignTicket,
+            CloseTicketUseCase closeTicket,
             MaintenanceTicketQuery tickets) {
         this.sendToMaintenance = sendToMaintenance;
         this.assignTicket = assignTicket;
+        this.closeTicket = closeTicket;
         this.tickets = tickets;
     }
 
@@ -88,33 +98,69 @@ public class MaintenanceTicketController {
         return ResponseEntity.created(location).body(MaintenanceTicketResponse.from(ticket));
     }
 
-    /** The operator assigns a ticket to an active technician (HE-202). */
+    /**
+     * Changes a ticket, by its body (HE-202, HE-203). {@code {"technicianId": n}} assigns it, and only an operator
+     * does it. {@code {"status": "RESOLVED"}} closes it, and the assigned technician or an operator does it. Any
+     * other body is refused.
+     */
     @PatchMapping("/{id}")
-    @PreAuthorize("hasRole('OPERATOR')")
+    @PreAuthorize("hasAnyRole('OPERATOR', 'TECHNICIAN')")
     @Operation(
-            summary = "Assign a maintenance ticket to a technician (operator)",
-            description = "HE-202: the operator assigns an open or already assigned ticket to a technician, so that"
-                    + " everyone knows who fixes the scooter. The ticket becomes ASSIGNED and keeps the technician."
-                    + " The account must be an active account of the role TECHNICIAN, and a resolved ticket cannot"
-                    + " be reassigned.")
-    @ApiResponse(responseCode = "200", description = "The ticket, assigned to the technician")
+            summary = "Assign or close a maintenance ticket (operator, technician)",
+            description = "HE-202: an operator assigns an open or already assigned ticket to a technician, so that"
+                    + " everyone knows who fixes the scooter. The account must be an active account of the role"
+                    + " TECHNICIAN. HE-203: the technician the ticket is assigned to, or an operator, closes it: the"
+                    + " ticket becomes RESOLVED and its scooter goes from maintenance to available (BR11). A resolved"
+                    + " ticket cannot be assigned or closed again. The body names one change: technicianId to assign,"
+                    + " or status RESOLVED to close.")
+    @ApiResponse(responseCode = "200", description = "The ticket, after the change")
     @ApiResponse(
             responseCode = "400",
-            description = "The body does not name a technician (no technicianId, or it is not a number)")
-    @ApiResponse(responseCode = "403", description = "Not an operator")
+            description = "The body names neither a technician nor RESOLVED, or both, or another status")
+    @ApiResponse(
+            responseCode = "403",
+            description = "A technician assigns a ticket (only an operator does), or closes one that is not assigned"
+                    + " to them, or the caller is a courier")
     @ApiResponse(responseCode = "404", description = "No ticket with this id")
-    @ApiResponse(responseCode = "409", description = "The ticket is resolved and cannot be reassigned")
+    @ApiResponse(responseCode = "409", description = "The ticket is resolved and cannot be reassigned or closed again")
     @ApiResponse(responseCode = "422", description = "The account is not an active technician")
-    public MaintenanceTicketResponse assign(
+    public MaintenanceTicketResponse update(
             @Parameter(description = "The id of the maintenance ticket") @PathVariable long id,
-            @RequestBody AssignTechnicianRequest request) {
-        return MaintenanceTicketResponse.from(assignTicket.assign(id, request.technicianId()));
+            @RequestBody UpdateTicketRequest request,
+            Authentication user) {
+        if (request.technicianId() != null && request.status() == null) {
+            requireOperator(user);
+            return MaintenanceTicketResponse.from(assignTicket.assign(id, request.technicianId()));
+        }
+        if (request.status() == TicketStatus.RESOLVED && request.technicianId() == null) {
+            return MaintenanceTicketResponse.from(closeTicket.close(id, user.getName()));
+        }
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "The body names a technician to assign, or the status RESOLVED to close");
     }
 
-    /** The account of the technician to assign the ticket to. */
-    public record AssignTechnicianRequest(
+    private static void requireOperator(Authentication user) {
+        boolean operator =
+                user.getAuthorities().stream().anyMatch(authority -> "ROLE_OPERATOR".equals(authority.getAuthority()));
+        if (!operator) {
+            throw new AccessDeniedException("Only an operator assigns a ticket");
+        }
+    }
+
+    /**
+     * The change of a ticket: the account of the technician to assign it to (HE-202), or RESOLVED to close it
+     * (HE-203). The body names one of them.
+     */
+    public record UpdateTicketRequest(
             @Schema(
-                    description = "The id of the account of the technician: an active account of the role TECHNICIAN",
-                    requiredMode = Schema.RequiredMode.REQUIRED)
-            long technicianId) {}
+                    description = "HE-202: the id of the account of the technician, an active account of the role"
+                            + " TECHNICIAN. Only an operator assigns. Send it alone, without status.",
+                    requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+            Long technicianId,
+
+            @Schema(
+                    description = "HE-203: RESOLVED closes the ticket. Send it alone, without technicianId.",
+                    allowableValues = {"RESOLVED"},
+                    requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+            TicketStatus status) {}
 }

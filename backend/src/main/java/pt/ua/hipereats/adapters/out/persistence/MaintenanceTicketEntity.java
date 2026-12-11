@@ -50,6 +50,9 @@ class MaintenanceTicketEntity {
     @Column(name = "technician_id")
     private Long technicianId;
 
+    @Column(name = "resolved_at")
+    private Instant resolvedAt;
+
     protected MaintenanceTicketEntity() {
         // for JPA
     }
@@ -66,11 +69,22 @@ class MaintenanceTicketEntity {
         entity.dueAt = ticket.dueAt();
         entity.bookingId = ticket.bookingId();
         entity.technicianId = ticket.technicianId();
+        entity.resolvedAt = ticket.resolvedAt();
         return entity;
     }
 
     MaintenanceTicket toDomain() {
         return new MaintenanceTicket(
-                id, scooterCode, reason, faultCode, description, status, openedAt, dueAt, bookingId, technicianId);
+                id,
+                scooterCode,
+                reason,
+                faultCode,
+                description,
+                status,
+                openedAt,
+                dueAt,
+                bookingId,
+                technicianId,
+                resolvedAt);
     }
 }

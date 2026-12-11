@@ -14,6 +14,7 @@ import java.util.Objects;
  * @param dueAt        the SLA deadline (BR9)
  * @param bookingId    the use that ended when the ticket was opened; null for a problem an operator noticed
  * @param technicianId the account of the technician the ticket is assigned to; null while it is open
+ * @param resolvedAt   the moment the ticket was closed (HE-203); null until then
  */
 public record MaintenanceTicket(
         Long id,
@@ -25,7 +26,8 @@ public record MaintenanceTicket(
         Instant openedAt,
         Instant dueAt,
         Long bookingId,
-        Long technicianId) {
+        Long technicianId,
+        Instant resolvedAt) {
 
     /** The longest description of a ticket, in characters (an assumption of the team). */
     public static final int MAX_DESCRIPTION_LENGTH = 500;
@@ -52,6 +54,21 @@ public record MaintenanceTicket(
             throw new IllegalArgumentException(
                     "A description has 1 to " + MAX_DESCRIPTION_LENGTH + " characters and is not blank");
         }
+    }
+
+    /** A ticket without a closing time, as the tickets were before HE-203 kept it. */
+    public MaintenanceTicket(
+            Long id,
+            String scooterCode,
+            TicketReason reason,
+            String faultCode,
+            String description,
+            TicketStatus status,
+            Instant openedAt,
+            Instant dueAt,
+            Long bookingId,
+            Long technicianId) {
+        this(id, scooterCode, reason, faultCode, description, status, openedAt, dueAt, bookingId, technicianId, null);
     }
 
     /** An open ticket for a scooter whose use ended at or below the alert level. */
@@ -106,8 +123,41 @@ public record MaintenanceTicket(
                 technician);
     }
 
+    /**
+     * The same ticket closed at this instant (HE-203): it is RESOLVED and keeps its technician, if it has one.
+     *
+     * @throws TicketAlreadyResolvedException if the ticket is resolved
+     */
+    public MaintenanceTicket resolve(Instant at) {
+        if (status == TicketStatus.RESOLVED) {
+            throw new TicketAlreadyResolvedException(id);
+        }
+        return new MaintenanceTicket(
+                id,
+                scooterCode,
+                reason,
+                faultCode,
+                description,
+                TicketStatus.RESOLVED,
+                openedAt,
+                dueAt,
+                bookingId,
+                technicianId,
+                at);
+    }
+
     public MaintenanceTicket withId(long newId) {
         return new MaintenanceTicket(
-                newId, scooterCode, reason, faultCode, description, status, openedAt, dueAt, bookingId, technicianId);
+                newId,
+                scooterCode,
+                reason,
+                faultCode,
+                description,
+                status,
+                openedAt,
+                dueAt,
+                bookingId,
+                technicianId,
+                resolvedAt);
     }
 }

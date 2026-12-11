@@ -1,0 +1,17 @@
+package pt.ua.hipereats.application.port.in;
+
+import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
+
+/** Inbound port: the assigned technician, or an operator, closes a maintenance ticket (HE-203). */
+public interface CloseTicketUseCase {
+
+    /**
+     * @param actorEmail the email of the logged-in account
+     * @return the ticket, resolved; its scooter is available again (BR11)
+     * @throws pt.ua.hipereats.domain.maintenance.MaintenanceTicketNotFoundException if there is no such ticket
+     * @throws pt.ua.hipereats.domain.maintenance.TicketClosingForbiddenException if the account is neither an
+     *         operator nor the technician the ticket is assigned to
+     * @throws pt.ua.hipereats.domain.maintenance.TicketAlreadyResolvedException if the ticket is resolved
+     */
+    MaintenanceTicket close(long ticketId, String actorEmail);
+}

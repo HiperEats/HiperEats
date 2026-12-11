@@ -25,6 +25,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.hipereats.application.port.in.AssignTicketUseCase;
+import pt.ua.hipereats.application.port.in.CloseTicketUseCase;
 import pt.ua.hipereats.application.port.in.MaintenanceTicketQuery;
 import pt.ua.hipereats.application.port.in.SendToMaintenanceUseCase;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
@@ -52,6 +53,10 @@ class MaintenanceTicketControllerTest {
     /** The other uses of the controller (HE-202), not tested here. */
     @MockitoBean
     private AssignTicketUseCase assignTicket;
+
+    /** The closing of a ticket (HE-203), not tested here: the controller needs the bean to start. */
+    @MockitoBean
+    private CloseTicketUseCase closeTicket;
 
     @MockitoBean
     private MaintenanceTicketQuery ticketQuery;
