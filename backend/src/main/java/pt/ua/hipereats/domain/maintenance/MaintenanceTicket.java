@@ -15,6 +15,7 @@ import java.util.Objects;
  * @param bookingId    the use that ended when the ticket was opened; null for a problem an operator noticed
  * @param technicianId the account of the technician the ticket is assigned to; null while it is open
  * @param resolvedAt   the moment the ticket was closed (HE-203); null until then
+ * @param damage       what the technician recorded about the scooter when closing it (BR11); NONE until then
  */
 public record MaintenanceTicket(
         Long id,
@@ -27,7 +28,8 @@ public record MaintenanceTicket(
         Instant dueAt,
         Long bookingId,
         Long technicianId,
-        Instant resolvedAt) {
+        Instant resolvedAt,
+        TicketDamage damage) {
 
     /** The longest description of a ticket, in characters (an assumption of the team). */
     public static final int MAX_DESCRIPTION_LENGTH = 500;
@@ -38,6 +40,7 @@ public record MaintenanceTicket(
         Objects.requireNonNull(status, "status");
         Objects.requireNonNull(openedAt, "openedAt");
         Objects.requireNonNull(dueAt, "dueAt");
+        Objects.requireNonNull(damage, "damage");
         if ((reason == TicketReason.FAULT) != (faultCode != null)) {
             throw new IllegalArgumentException("A fault code is given only for a fault: " + reason + ", " + faultCode);
         }
@@ -68,7 +71,19 @@ public record MaintenanceTicket(
             Instant dueAt,
             Long bookingId,
             Long technicianId) {
-        this(id, scooterCode, reason, faultCode, description, status, openedAt, dueAt, bookingId, technicianId, null);
+        this(
+                id,
+                scooterCode,
+                reason,
+                faultCode,
+                description,
+                status,
+                openedAt,
+                dueAt,
+                bookingId,
+                technicianId,
+                null,
+                TicketDamage.NONE);
     }
 
     /** An open ticket for a scooter whose use ended at or below the alert level. */
@@ -128,7 +143,7 @@ public record MaintenanceTicket(
      *
      * @throws TicketAlreadyResolvedException if the ticket is resolved
      */
-    public MaintenanceTicket resolve(Instant at) {
+    public MaintenanceTicket resolve(Instant at, TicketDamage damage) {
         if (status == TicketStatus.RESOLVED) {
             throw new TicketAlreadyResolvedException(id);
         }
@@ -143,7 +158,8 @@ public record MaintenanceTicket(
                 dueAt,
                 bookingId,
                 technicianId,
-                at);
+                at,
+                damage);
     }
 
     public MaintenanceTicket withId(long newId) {
@@ -158,6 +174,7 @@ public record MaintenanceTicket(
                 dueAt,
                 bookingId,
                 technicianId,
-                resolvedAt);
+                resolvedAt,
+                damage);
     }
 }

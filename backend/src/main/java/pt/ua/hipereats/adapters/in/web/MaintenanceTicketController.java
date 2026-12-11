@@ -26,6 +26,7 @@ import pt.ua.hipereats.application.port.in.CloseTicketUseCase;
 import pt.ua.hipereats.application.port.in.MaintenanceTicketQuery;
 import pt.ua.hipereats.application.port.in.SendToMaintenanceUseCase;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
+import pt.ua.hipereats.domain.maintenance.TicketDamage;
 import pt.ua.hipereats.domain.maintenance.TicketStatus;
 
 /**
@@ -128,12 +129,13 @@ public class MaintenanceTicketController {
             @Parameter(description = "The id of the maintenance ticket") @PathVariable long id,
             @RequestBody UpdateTicketRequest request,
             Authentication user) {
-        if (request.technicianId() != null && request.status() == null) {
+        if (request.technicianId() != null && request.status() == null && request.damage() == null) {
             requireOperator(user);
             return MaintenanceTicketResponse.from(assignTicket.assign(id, request.technicianId()));
         }
         if (request.status() == TicketStatus.RESOLVED && request.technicianId() == null) {
-            return MaintenanceTicketResponse.from(closeTicket.close(id, user.getName()));
+            TicketDamage damage = request.damage() == null ? TicketDamage.NONE : request.damage();
+            return MaintenanceTicketResponse.from(closeTicket.close(id, user.getName(), damage));
         }
         throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST, "The body names a technician to assign, or the status RESOLVED to close");
@@ -162,5 +164,14 @@ public class MaintenanceTicketController {
                     description = "HE-203: RESOLVED closes the ticket. Send it alone, without technicianId.",
                     allowableValues = {"RESOLVED"},
                     requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-            TicketStatus status) {}
+            TicketStatus status,
+
+            @Schema(
+                    description = "HE-203, BR11: what the technician recorded about the scooter when closing it. NONE"
+                            + " (the default) when it is not damaged; NEGLIGENCE for a scooter damaged by negligence,"
+                            + " MISSING for a missing one. Both are charged to the chain at the contract value. Only"
+                            + " with status RESOLVED.",
+                    allowableValues = {"NONE", "NEGLIGENCE", "MISSING"},
+                    requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+            TicketDamage damage) {}
 }

@@ -7,12 +7,14 @@ import pt.ua.hipereats.domain.charge.ChargeStatus;
 import pt.ua.hipereats.domain.charge.ChargeType;
 
 /**
- * A charge to the hypermarket chain (HE-204, BR7). {@code chargedTo} is always {@code CHAIN}: nothing is
- * ever charged to a courier.
+ * A charge to the hypermarket chain (HE-204, BR7; HE-203, BR11). {@code chargedTo} is always {@code CHAIN}:
+ * nothing is ever charged to a courier. An overtime charge names its use, a damage charge its ticket; the other
+ * one is null.
  */
 public record ChargeResponse(
         long id,
-        long bookingId,
+        Long bookingId,
+        Long maintenanceTicketId,
         ChargeType type,
         BigDecimal amount,
         String currency,
@@ -24,6 +26,7 @@ public record ChargeResponse(
         return new ChargeResponse(
                 charge.id(),
                 charge.bookingId(),
+                charge.maintenanceTicketId(),
                 charge.type(),
                 charge.amount(),
                 "EUR",

@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
+import pt.ua.hipereats.domain.maintenance.TicketDamage;
 import pt.ua.hipereats.domain.maintenance.TicketReason;
 import pt.ua.hipereats.domain.maintenance.TicketStatus;
 
@@ -53,6 +54,10 @@ class MaintenanceTicketEntity {
     @Column(name = "resolved_at")
     private Instant resolvedAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private TicketDamage damage;
+
     protected MaintenanceTicketEntity() {
         // for JPA
     }
@@ -70,6 +75,7 @@ class MaintenanceTicketEntity {
         entity.bookingId = ticket.bookingId();
         entity.technicianId = ticket.technicianId();
         entity.resolvedAt = ticket.resolvedAt();
+        entity.damage = ticket.damage();
         return entity;
     }
 
@@ -85,6 +91,7 @@ class MaintenanceTicketEntity {
                 dueAt,
                 bookingId,
                 technicianId,
-                resolvedAt);
+                resolvedAt,
+                damage);
     }
 }
