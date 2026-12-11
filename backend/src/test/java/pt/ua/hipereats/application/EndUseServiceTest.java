@@ -20,8 +20,11 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.transaction.support.TransactionOperations;
 import pt.ua.hipereats.FakePaymentGateway;
 import pt.ua.hipereats.application.port.out.BookingRepository;
@@ -385,6 +388,20 @@ class EndUseServiceTest {
             assertThat(charge.amount()).isEqualByComparingTo("4.00");
         });
         assertThat(payments.requests()).hasSize(1);
+    }
+
+    @Test
+    @Requirement("HE-204")
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("Payments: a charge that is not paid is logged with its charge and its use, to follow it up")
+    void whenStripeRefusesTheCharge_thenTheRefusalIsLoggedWithTheChargeAndTheUse(CapturedOutput output) {
+        payments.refuseCharges();
+        useLastingBeyondTheMaximumBy(31);
+
+        endAsRita();
+
+        long chargeId = charges.values().iterator().next().id();
+        assertThat(output).contains("Charge " + chargeId + " of use " + USE_ID, "Stripe refused the charge");
     }
 
     @Test

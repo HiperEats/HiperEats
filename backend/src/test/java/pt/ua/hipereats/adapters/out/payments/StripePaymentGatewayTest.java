@@ -40,7 +40,7 @@ class StripePaymentGatewayTest {
     private final AtomicReference<String> lastIdempotencyKey = new AtomicReference<>();
     private final AtomicReference<String> lastAuthorization = new AtomicReference<>();
     private volatile int status = 200;
-    private volatile String reply = "{\"id\":\"pi_test_1\",\"object\":\"payment_intent\"}";
+    private volatile String reply = "{\"id\":\"pi_test_1\",\"object\":\"payment_intent\",\"status\":\"succeeded\"}";
 
     @BeforeEach
     void startFakeStripe() throws IOException {
@@ -127,7 +127,7 @@ class StripePaymentGatewayTest {
                         "payment_method=" + PAYMENT_METHOD,
                         "confirm=true",
                         "metadata[booking_id]=7");
-        assertThat(lastIdempotencyKey.get()).isEqualTo("hipereats-charge-5");
+        assertThat(lastIdempotencyKey.get()).isEqualTo("hipereats-charge-5-" + AT.toEpochMilli());
         assertThat(lastAuthorization.get()).isEqualTo("Bearer " + TEST_KEY);
     }
 
@@ -141,6 +141,49 @@ class StripePaymentGatewayTest {
         assertThatThrownBy(() -> gateway().charge(charge()))
                 .isInstanceOf(PaymentFailedException.class)
                 .hasMessageContaining("refused");
+    }
+
+    @Test
+    @Requirement("HE-204")
+    void whenAPaymentIsMade_thenStripeIsToldNotToRedirectTheCustomer() {
+        gateway().charge(charge());
+
+        assertThat(URLDecoder.decode(lastBody.get(), StandardCharsets.UTF_8).split("&"))
+                .contains(
+                        "automatic_payment_methods[enabled]=true",
+                        "automatic_payment_methods[allow_redirects]=never");
+    }
+
+    @Test
+    @Requirement("HE-204")
+    void whenStripeDoesNotSayThePaymentSucceeded_thenTheChargeFails() {
+        reply = "{\"id\":\"pi_test_1\",\"object\":\"payment_intent\",\"status\":\"requires_action\"}";
+
+        assertThatThrownBy(() -> gateway().charge(charge()))
+                .isInstanceOf(PaymentFailedException.class)
+                .hasMessageContaining("requires_action");
+    }
+
+    @Test
+    @Requirement("HE-204")
+    void whenStripeRefusesTheCardWithACode_thenTheReasonCarriesThatCode() {
+        status = 402;
+        reply =
+                "{\"error\":{\"type\":\"card_error\",\"code\":\"card_declined\",\"message\":\"Your card was declined.\"}}";
+
+        assertThatThrownBy(() -> gateway().charge(charge()))
+                .isInstanceOf(PaymentFailedException.class)
+                .hasMessageContaining("card_declined");
+    }
+
+    @Test
+    @Requirement("HE-204")
+    void whenStripeFailsOnItsSide_thenItIsAskedOnlyOnce() {
+        status = 500;
+        reply = "{\"error\":{\"type\":\"api_error\",\"message\":\"Something went wrong.\"}}";
+
+        assertThatThrownBy(() -> gateway().charge(charge())).isInstanceOf(PaymentFailedException.class);
+        assertThat(requests.get()).isEqualTo(1);
     }
 
     @Test
