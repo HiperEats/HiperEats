@@ -86,7 +86,7 @@ class OpenApiIT {
 
     @Test
     @Requirement("HE-495")
-    void whenTheApiDescriptionIsRequested_thenEveryApiV1OperationSaysWhatItDoesAndWhichStoryItServes() {
+    void whenTheApiDescriptionIsRequested_thenEveryApiV1OperationNamesTheStoryItServes() {
         JsonNode paths = apiDocs().get("paths");
 
         List<String> undescribed = new ArrayList<>();
