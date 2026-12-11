@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
-    "test:a11y": "playwright test --project=accessibility"
+    "test:a11y": "playwright test --project=accessibility",
+    "test:e2e": "playwright test --config playwright.e2e.config.js"
   },
   "dependencies": {
     "react": "^19.3.1",
