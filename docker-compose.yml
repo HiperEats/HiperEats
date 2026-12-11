@@ -75,7 +75,7 @@ services:
   # The realm "hipereats" is imported from infra/keycloak the first time Keycloak starts.
   # Admin console: http://localhost:8081 (this machine only), user admin, password from .env.
   keycloak:
-    image: quay.io/keycloak/keycloak:26.4.2
+    image: quay.io/keycloak/keycloak:26.8.2-4
     command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
