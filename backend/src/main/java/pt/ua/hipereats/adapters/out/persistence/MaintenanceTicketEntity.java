@@ -13,7 +13,7 @@ import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 import pt.ua.hipereats.domain.maintenance.TicketReason;
 import pt.ua.hipereats.domain.maintenance.TicketStatus;
 
-/** A row of {@code maintenance_tickets} (HE-34, BR8). */
+/** A row of {@code maintenance_tickets} (HE-34, BR8; the technician of HE-202). */
 @Entity
 @Table(name = "maintenance_tickets")
 class MaintenanceTicketEntity {
@@ -42,6 +42,9 @@ class MaintenanceTicketEntity {
     @Column(name = "booking_id")
     private Long bookingId;
 
+    @Column(name = "technician_id")
+    private Long technicianId;
+
     protected MaintenanceTicketEntity() {
         // for JPA
     }
@@ -55,10 +58,11 @@ class MaintenanceTicketEntity {
         entity.status = ticket.status();
         entity.openedAt = ticket.openedAt();
         entity.bookingId = ticket.bookingId();
+        entity.technicianId = ticket.technicianId();
         return entity;
     }
 
     MaintenanceTicket toDomain() {
-        return new MaintenanceTicket(id, scooterCode, reason, faultCode, status, openedAt, bookingId);
+        return new MaintenanceTicket(id, scooterCode, reason, faultCode, status, openedAt, bookingId, technicianId);
     }
 }
