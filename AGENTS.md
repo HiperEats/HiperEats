@@ -103,7 +103,7 @@ pt.ua.hipereats/
 - **Integration tests** cover persistence, the adapters (telemetry, payments) and the REST API. They use Testcontainers for the database (PostgreSQL 18, the same engine as production), the MQTT broker (Mosquitto) and Keycloak (the same image and realm as Docker Compose). Tests never call the real Stripe API in CI; use a simulated Stripe.
 - **Acceptance tests:** Gherkin features with Cucumber, tagged with the rule they cover (`@BR1`) and the story key (`@HE-12`).
 - **Traceability:** link JUnit tests to their Jira story with `@Requirement("HE-12")` from `xray-junit-extensions`; Gherkin scenarios are linked by the story tag of their feature (`@HE-12`). The key must be an existing Story or Epic, never a task. CI imports the results of `dev` into Xray.
-- **End-to-end tests** (Playwright) do not run on every build. Load tests (k6, `load-tests/`, HE-475) check the SLO thresholds against a running stack, by hand.
+- **End-to-end tests** (Playwright) do not run on every build. Load tests (k6, `load-tests/`, HE-475) check the SLO thresholds of `docs/slos.md` against a running stack, by hand.
 - Test names follow `whenX_thenY`: `whenBatteryBelowRequiredRange_thenBookingIsRefused`. They state the situation and the observable result, not the method called.
 - Tests of a business rule also have a `@DisplayName` that starts with the rule ID: `@DisplayName("BR1: booking refused below the required range")`.
 - Each test follows Arrange, Act, Assert and checks one behaviour. Use AssertJ for assertions; mock only ports, not domain classes.
