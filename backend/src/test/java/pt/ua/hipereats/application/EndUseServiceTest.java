@@ -185,6 +185,11 @@ class EndUseServiceTest {
                     public Optional<MaintenanceTicket> findById(long id) {
                         return tickets.stream().filter(t -> t.id() == id).findFirst();
                     }
+
+                    @Override
+                    public Optional<MaintenanceTicket> findAndLock(long id) {
+                        return findById(id);
+                    }
                 },
                 new ParkingAreaRule(50),
                 new OvertimeRule(

@@ -38,6 +38,9 @@ public class MaintenanceTicketController {
                     + " The account must be an active account of the role TECHNICIAN, and a resolved ticket cannot"
                     + " be reassigned.")
     @ApiResponse(responseCode = "200", description = "The ticket, assigned to the technician")
+    @ApiResponse(
+            responseCode = "400",
+            description = "The body does not name a technician (no technicianId, or it is not a number)")
     @ApiResponse(responseCode = "403", description = "Not an operator")
     @ApiResponse(responseCode = "404", description = "No ticket with this id")
     @ApiResponse(responseCode = "409", description = "The ticket is resolved and cannot be reassigned")

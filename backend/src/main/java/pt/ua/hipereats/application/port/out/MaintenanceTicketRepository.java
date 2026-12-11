@@ -11,4 +11,10 @@ public interface MaintenanceTicketRepository {
 
     /** The ticket with this id, if there is one. */
     Optional<MaintenanceTicket> findById(long id);
+
+    /**
+     * The ticket with this id, locked until the transaction ends: another change of the same ticket waits
+     * for it (HE-202, a concurrent close must not be overwritten).
+     */
+    Optional<MaintenanceTicket> findAndLock(long id);
 }

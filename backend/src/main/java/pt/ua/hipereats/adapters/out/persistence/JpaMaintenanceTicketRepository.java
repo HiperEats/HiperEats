@@ -24,4 +24,9 @@ class JpaMaintenanceTicketRepository implements MaintenanceTicketRepository {
     public Optional<MaintenanceTicket> findById(long id) {
         return tickets.findById(id).map(MaintenanceTicketEntity::toDomain);
     }
+
+    @Override
+    public Optional<MaintenanceTicket> findAndLock(long id) {
+        return tickets.findByIdForUpdate(id).map(MaintenanceTicketEntity::toDomain);
+    }
 }
