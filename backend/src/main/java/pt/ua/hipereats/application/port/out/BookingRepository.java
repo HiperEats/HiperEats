@@ -21,6 +21,9 @@ public interface BookingRepository {
     /** The bookings that are reservations (not yet a use nor expired). */
     List<Booking> findReservations();
 
+    /** The use in progress of the scooter, if any (HE-198, BR10): the booking whose status is IN_USE. */
+    Optional<Booking> findInUseByScooter(String scooterCode);
+
     /**
      * The code of the scooter of a booking, read without loading the booking (HE-34): a use case reads
      * it before it locks the scooter, then loads the booking under the lock, so that it sees the

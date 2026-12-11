@@ -365,6 +365,11 @@ class ReserveScooterServiceTest {
         }
 
         @Override
+        public Optional<Booking> findInUseByScooter(String scooterCode) {
+            return Optional.empty();
+        }
+
+        @Override
         public List<Booking> findReservations() {
             return byId.values().stream()
                     .filter(b -> b.status() == BookingStatus.RESERVED)
