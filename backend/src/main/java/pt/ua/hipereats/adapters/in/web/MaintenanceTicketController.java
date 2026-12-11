@@ -101,7 +101,8 @@ public class MaintenanceTicketController {
 
     /**
      * Changes a ticket, by its body (HE-202, HE-203). {@code {"technicianId": n}} assigns it, and only an operator
-     * does it. {@code {"status": "RESOLVED"}} closes it, and the assigned technician or an operator does it. Any
+     * does it. {@code {"status": "RESOLVED"}} closes it: an operator, or a technician while no technician is assigned or
+     * the one assigned. Any
      * other body is refused.
      */
     @PatchMapping("/{id}")
@@ -110,7 +111,8 @@ public class MaintenanceTicketController {
             summary = "Assign or close a maintenance ticket (operator, technician)",
             description = "HE-202: an operator assigns an open or already assigned ticket to a technician, so that"
                     + " everyone knows who fixes the scooter. The account must be an active account of the role"
-                    + " TECHNICIAN. HE-203: the technician the ticket is assigned to, or an operator, closes it: the"
+                    + " TECHNICIAN. HE-203: an operator closes a ticket, and a technician closes it while no technician is"
+                    + " assigned to it or while it is assigned to them: the"
                     + " ticket becomes RESOLVED and its scooter goes from maintenance to available (BR11). A resolved"
                     + " ticket cannot be assigned or closed again. The body names one change: technicianId to assign,"
                     + " or status RESOLVED to close.")
@@ -120,8 +122,8 @@ public class MaintenanceTicketController {
             description = "The body names neither a technician nor RESOLVED, or both, or another status")
     @ApiResponse(
             responseCode = "403",
-            description = "A technician assigns a ticket (only an operator does), or closes one that is not assigned"
-                    + " to them, or the caller is a courier")
+            description = "A technician assigns a ticket (only an operator does), or closes one assigned to another"
+                    + " technician, or the caller is a courier")
     @ApiResponse(responseCode = "404", description = "No ticket with this id")
     @ApiResponse(responseCode = "409", description = "The ticket is resolved and cannot be reassigned or closed again")
     @ApiResponse(responseCode = "422", description = "The account is not an active technician")

@@ -26,7 +26,8 @@ import pt.ua.hipereats.domain.maintenance.TicketClosingForbiddenException;
 import pt.ua.hipereats.domain.maintenance.TicketDamage;
 
 /**
- * The assigned technician, or an operator, closes a maintenance ticket (HE-203): the ticket is resolved and its
+ * An operator closes a maintenance ticket, and so does a technician, while no technician is assigned to it or while
+ * it is assigned to them (HE-203): the ticket is resolved and its
  * scooter goes from maintenance to available (BR11). A damage by negligence, or a missing scooter, is charged to
  * the chain at its contract value, once. The closing is stored in a transaction; the charge is paid after it,
  * outside the transaction, as the overtime charges are (HE-204), so that a slow payment does not hold the scooter.
@@ -115,14 +116,18 @@ public class CloseTicketService implements CloseTicketUseCase {
         charges.save(pending.paid(reference));
     }
 
+    /**
+     * HE-203: an operator may close any ticket. A technician may close a ticket that no technician is assigned to, or
+     * one assigned to them; a ticket assigned to another technician is theirs to close only if they are that one.
+     */
     private static boolean mayClose(UserAccount actor, MaintenanceTicket ticket) {
         if (!actor.active()) {
             return false;
         }
         return actor.role() == Role.OPERATOR
                 || (actor.role() == Role.TECHNICIAN
-                        && actor.id() != null
-                        && actor.id().equals(ticket.technicianId()));
+                        && (ticket.technicianId() == null
+                                || (actor.id() != null && actor.id().equals(ticket.technicianId()))));
     }
 
     /** The closed ticket, and the damage charge to pay once the closing is stored, if there is one. */

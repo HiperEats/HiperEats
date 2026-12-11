@@ -3,7 +3,7 @@ package pt.ua.hipereats.application.port.in;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 import pt.ua.hipereats.domain.maintenance.TicketDamage;
 
-/** Inbound port: the assigned technician, or an operator, closes a maintenance ticket (HE-203). */
+/** Inbound port: an operator, or a technician who may close the ticket, closes a maintenance ticket (HE-203). */
 public interface CloseTicketUseCase {
 
     /**
@@ -12,7 +12,7 @@ public interface CloseTicketUseCase {
      * @return the ticket, resolved; its scooter is available again (BR11)
      * @throws pt.ua.hipereats.domain.maintenance.MaintenanceTicketNotFoundException if there is no such ticket
      * @throws pt.ua.hipereats.domain.maintenance.TicketClosingForbiddenException if the account is neither an
-     *         operator nor the technician the ticket is assigned to
+     *         operator, nor a technician while the ticket has no technician, nor the technician it is assigned to
      * @throws pt.ua.hipereats.domain.maintenance.TicketAlreadyResolvedException if the ticket is resolved
      */
     MaintenanceTicket close(long ticketId, String actorEmail, TicketDamage damage);
