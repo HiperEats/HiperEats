@@ -1,6 +1,8 @@
 package pt.ua.hipereats.adapters.in.web;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.net.URI;
@@ -54,7 +56,10 @@ public class UserController {
      * {@code Location}. The role is checked here, so an unknown one is a clear {@code 400}.
      */
     @PostMapping
-    @Operation(summary = "Create an account with its role, store and initial password")
+    @Operation(
+            summary = "Create an account with its role, store and initial password",
+            description =
+                    "HE-35: the admin creates the account of a person of the chain or of HiperEats, with its role and, for couriers and technicians, its store. The platform keeps the role and the store; the initial password goes to Keycloak only and is never stored by the platform.")
     @ApiResponse(responseCode = "201", description = "Account created; Location has its address")
     @ApiResponse(
             responseCode = "400",
@@ -83,7 +88,10 @@ public class UserController {
     }
 
     @GetMapping
-    @Operation(summary = "List every account")
+    @Operation(
+            summary = "List every account",
+            description =
+                    "HE-36: every account with its role, store and whether it is active, so that the admin finds the one to deactivate or activate again.")
     @ApiResponse(responseCode = "200", description = "The accounts")
     @ApiResponse(responseCode = "403", description = "Not an admin")
     public List<UserResponse> list() {
@@ -95,7 +103,10 @@ public class UserController {
      * and its history stay; only logging in and using the API stop.
      */
     @PatchMapping("/{id}")
-    @Operation(summary = "Deactivate an account or activate it again")
+    @Operation(
+            summary = "Deactivate an account or activate it again",
+            description =
+                    "HE-36: the admin deactivates an account (active false) or activates it again (active true). The account and its history stay; a deactivated account cannot log in or use the API. The admin cannot deactivate their own account or the last active admin.")
     @ApiResponse(responseCode = "200", description = "The account with its new status")
     @ApiResponse(responseCode = "400", description = "The body has no active field")
     @ApiResponse(responseCode = "403", description = "Not an admin")
@@ -104,17 +115,40 @@ public class UserController {
             responseCode = "422",
             description = "The admin's own account, or the last active admin, cannot be deactivated")
     public UserResponse changeStatus(
-            @PathVariable long id, @RequestBody StatusChange change, @AuthenticationPrincipal Jwt admin) {
+            @Parameter(description = "The id of the account") @PathVariable long id,
+            @RequestBody StatusChange change,
+            @AuthenticationPrincipal Jwt admin) {
         if (change.active() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Send {\"active\": true} or {\"active\": false}");
         }
         return UserResponse.from(changeStatus.setActive(id, change.active(), TokenClaims.email(admin)));
     }
 
-    public record StatusChange(Boolean active) {}
+    public record StatusChange(
+            @Schema(
+                    description = "false deactivates the account, true activates it again",
+                    requiredMode = Schema.RequiredMode.REQUIRED)
+            Boolean active) {}
 
     /** The body of {@code POST /api/v1/users}; {@code storeId} only for couriers and technicians. */
-    public record NewAccountRequest(String email, String name, String role, Long storeId, String password) {
+    public record NewAccountRequest(
+            @Schema(description = "The email the person logs in with; unique")
+            String email,
+
+            @Schema(description = "The person's name") String name,
+
+            @Schema(
+                    description = "The role of the account",
+                    allowableValues = {"COURIER", "TECHNICIAN", "OPERATOR", "CHAIN_MANAGER", "ADMIN"})
+            String role,
+
+            @Schema(description = "The id of the store; required for couriers and technicians, null otherwise")
+            Long storeId,
+
+            @Schema(
+                    description = "The initial password, kept by Keycloak only; it must meet the realm's policy",
+                    format = "password")
+            String password) {
 
         /** Never prints the password. */
         @Override

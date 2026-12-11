@@ -1,0 +1,11 @@
+# End-to-end tests (HE-476), on top of docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up --build --wait
+# The simulator rides at 3600 km/h and reports every second, so that a delivery of the tests is over
+# in seconds and the scooter is back, locked, at its store (BR12). Never used by production.
+services:
+  simulator:
+    environment:
+      SIMULATOR_SPEEDKMH: 3600
+      SIMULATOR_TELEMETRYINTERVAL: 1s
+      # No random faults: a fault would send the scooter of the test to maintenance (BR8).
+      SIMULATOR_FAULTPROBABILITY: 0
