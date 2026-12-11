@@ -35,8 +35,55 @@ class MaintenanceTicketTest {
     @Test
     @Requirement("HE-34")
     void whenAFaultTicketHasNoFaultCode_thenItIsRefused() {
-        assertThatThrownBy(() ->
-                        new MaintenanceTicket(null, "AV-01", TicketReason.FAULT, null, TicketStatus.OPEN, NOW, 7L))
+        assertThatThrownBy(() -> new MaintenanceTicket(
+                        null, "AV-01", TicketReason.FAULT, null, TicketStatus.OPEN, NOW, 7L, null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @Requirement("HE-202")
+    void whenAnOpenTicketIsAssigned_thenItIsAssignedToTheTechnician() {
+        MaintenanceTicket ticket =
+                MaintenanceTicket.lowBattery("AV-01", NOW, 7L).withId(5L);
+
+        MaintenanceTicket assigned = ticket.assignTo(42L);
+
+        assertThat(assigned.id()).isEqualTo(5L);
+        assertThat(assigned.status()).isEqualTo(TicketStatus.ASSIGNED);
+        assertThat(assigned.technicianId()).isEqualTo(42L);
+    }
+
+    @Test
+    @Requirement("HE-202")
+    void whenAnAssignedTicketIsAssignedToAnotherTechnician_thenTheNewTechnicianHasIt() {
+        MaintenanceTicket ticket =
+                new MaintenanceTicket(5L, "AV-01", TicketReason.LOW_BATTERY, null, TicketStatus.ASSIGNED, NOW, 7L, 42L);
+
+        assertThat(ticket.assignTo(43L).technicianId()).isEqualTo(43L);
+    }
+
+    @Test
+    @Requirement("HE-202")
+    void whenAResolvedTicketIsAssigned_thenItIsRefused() {
+        MaintenanceTicket ticket = new MaintenanceTicket(
+                5L, "AV-01", TicketReason.LOW_BATTERY, null, TicketStatus.RESOLVED, NOW, 7L, null);
+
+        assertThatThrownBy(() -> ticket.assignTo(42L)).isInstanceOf(TicketAlreadyResolvedException.class);
+    }
+
+    @Test
+    @Requirement("HE-202")
+    void whenAnOpenTicketHasATechnician_thenItIsRefused() {
+        assertThatThrownBy(() -> new MaintenanceTicket(
+                        5L, "AV-01", TicketReason.LOW_BATTERY, null, TicketStatus.OPEN, NOW, 7L, 42L))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @Requirement("HE-202")
+    void whenAnAssignedTicketHasNoTechnician_thenItIsRefused() {
+        assertThatThrownBy(() -> new MaintenanceTicket(
+                        5L, "AV-01", TicketReason.LOW_BATTERY, null, TicketStatus.ASSIGNED, NOW, 7L, null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }
