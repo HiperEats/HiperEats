@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -37,8 +38,24 @@ class BusinessKpisTest {
         assertThat(kpis.uses()).isZero();
         assertThat(kpis.usesPerDay()).isEqualByComparingTo("0");
         assertThat(kpis.utilizationPercent()).isEqualByComparingTo("0");
-        assertThat(kpis.slaCompliancePercent()).isEqualByComparingTo("0");
+        assertThat(kpis.slaCompliancePercent()).isNull();
         assertThat(kpis.averageTimeToRepairMinutes()).isZero();
+    }
+
+    @Test
+    @DisplayName("BR9: with only tickets not yet due, the SLA compliance is not known")
+    @Requirement("HE-484")
+    void whenNoTicketDueInThePeriodHasAKnownResult_thenTheSlaComplianceIsNotKnown() {
+        Instant now = at("2026-11-03T13:00:00Z");
+
+        BusinessKpis kpis = BusinessKpis.of(
+                NOV_2_TO_3,
+                now,
+                2,
+                List.of(),
+                List.of(new TicketTimes(at("2026-11-03T12:00:00Z"), at("2026-11-03T14:00:00Z"), null)));
+
+        assertThat(kpis.slaCompliancePercent()).isNull();
     }
 
     @Test
@@ -73,6 +90,55 @@ class BusinessKpisTest {
                 List.of());
 
         assertThat(kpis.uses()).isZero();
+    }
+
+    @Test
+    @Requirement("HE-484")
+    void whenThePeriodHasNotEnded_thenTheUsesPerDayDivideOnlyByTheDaysSoFar() {
+        // one second before 3 Nov starts, only 2 Nov has begun: 3 uses in 1 day
+        Instant now = at("2026-11-02T23:59:59Z");
+
+        BusinessKpis kpis = BusinessKpis.of(
+                NOV_2_TO_3,
+                now,
+                2,
+                List.of(
+                        new UseTime(at("2026-11-02T10:00:00Z"), at("2026-11-02T11:00:00Z")),
+                        new UseTime(at("2026-11-02T15:00:00Z"), at("2026-11-02T15:30:00Z")),
+                        new UseTime(at("2026-11-02T20:00:00Z"), at("2026-11-02T20:30:00Z"))),
+                List.of());
+
+        assertThat(kpis.usesPerDay()).isEqualByComparingTo("3.00");
+    }
+
+    @Test
+    @Requirement("HE-484")
+    void whenTheNextDayOfThePeriodStarts_thenItCountsForTheUsesPerDay() {
+        // 3 Nov has just begun: 4 uses in 2 days
+        Instant now = at("2026-11-03T00:00:00Z");
+
+        BusinessKpis kpis = BusinessKpis.of(
+                NOV_2_TO_3,
+                now,
+                2,
+                List.of(
+                        new UseTime(at("2026-11-02T10:00:00Z"), at("2026-11-02T11:00:00Z")),
+                        new UseTime(at("2026-11-02T15:00:00Z"), at("2026-11-02T15:30:00Z")),
+                        new UseTime(at("2026-11-02T20:00:00Z"), at("2026-11-02T20:30:00Z")),
+                        new UseTime(at("2026-11-03T00:00:00Z"), null)),
+                List.of());
+
+        assertThat(kpis.usesPerDay()).isEqualByComparingTo("2.00");
+    }
+
+    @Test
+    @Requirement("HE-484")
+    void whenThePeriodHasNotStarted_thenTheUsesPerDayAreZero() {
+        Instant now = at("2026-11-01T12:00:00Z");
+
+        BusinessKpis kpis = BusinessKpis.of(NOV_2_TO_3, now, 2, List.of(), List.of());
+
+        assertThat(kpis.usesPerDay()).isEqualByComparingTo("0");
     }
 
     @Test
@@ -116,6 +182,7 @@ class BusinessKpisTest {
     }
 
     @Test
+    @DisplayName("BR9: SLA compliance is the share of the tickets due in the period closed by their deadline")
     @Requirement("HE-484")
     void whenTicketsAreDueInThePeriod_thenTheSlaComplianceIsTheShareClosedByTheirDeadline() {
         BusinessKpis kpis = kpis(
@@ -137,6 +204,7 @@ class BusinessKpisTest {
     }
 
     @Test
+    @DisplayName("BR9: an open ticket not yet due does not count for the SLA compliance")
     @Requirement("HE-484")
     void whenAnOpenTicketIsNotYetDue_thenItDoesNotCountForTheSlaCompliance() {
         Instant now = at("2026-11-03T13:00:00Z");
@@ -155,6 +223,7 @@ class BusinessKpisTest {
     }
 
     @Test
+    @DisplayName("BR9: a ticket due outside the period does not count for the SLA compliance")
     @Requirement("HE-484")
     void whenATicketIsDueOutsideThePeriod_thenItDoesNotCountForTheSlaCompliance() {
         BusinessKpis kpis = kpis(
@@ -193,6 +262,28 @@ class BusinessKpisTest {
     void whenAPeriodEndsBeforeItStarts_thenItIsRefused() {
         assertThatThrownBy(() -> new ReportPeriod(LocalDate.of(2026, 11, 3), LocalDate.of(2026, 11, 2), LISBON))
                 .isInstanceOf(InvalidReportPeriodException.class);
+    }
+
+    @Test
+    @Requirement("HE-484")
+    void whenADayIsAfterTheYear9999_thenThePeriodIsRefused() {
+        assertThatThrownBy(() -> new ReportPeriod(LocalDate.of(2026, 11, 1), LocalDate.of(10000, 1, 1), LISBON))
+                .isInstanceOf(InvalidReportPeriodException.class);
+    }
+
+    @Test
+    @Requirement("HE-484")
+    void whenADayIsBeforeTheYear1_thenThePeriodIsRefused() {
+        assertThatThrownBy(() -> new ReportPeriod(LocalDate.of(0, 12, 31), LocalDate.of(2026, 11, 30), LISBON))
+                .isInstanceOf(InvalidReportPeriodException.class);
+    }
+
+    @Test
+    @Requirement("HE-484")
+    void whenThePeriodRunsFromTheYear1ToTheYear9999_thenItIsAccepted() {
+        ReportPeriod widest = new ReportPeriod(LocalDate.of(1, 1, 1), LocalDate.of(9999, 12, 31), LISBON);
+
+        assertThat(widest.end()).isAfter(widest.start());
     }
 
     @Test

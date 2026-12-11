@@ -70,7 +70,7 @@ export const BUSINESS_KPIS = [
     uses: 0,
     usesPerDay: 0,
     utilizationPercent: 0,
-    slaCompliancePercent: 0,
+    slaCompliancePercent: null,
     averageTimeToRepairMinutes: 0,
   },
 ]

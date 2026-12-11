@@ -79,12 +79,21 @@ public class KpiSteps {
 
     @Given("the store had a use from {moment} to {moment}")
     public void theStoreHadAUse(Instant startedAt, Instant endedAt) {
-        jdbc.update(
-                """
+        addUse(scooterCode, startedAt, endedAt);
+    }
+
+    /** A third scooter of the store, retired after the use: it is no longer in the fleet of today. */
+    @Given("a scooter of the store, retired since, had a use from {moment} to {moment}")
+    public void aRetiredScooterHadAUse(Instant startedAt, Instant endedAt) {
+        addUse(fleet.addScooter(storeId, ScooterState.RETIRED), startedAt, endedAt);
+    }
+
+    private void addUse(String scooter, Instant startedAt, Instant endedAt) {
+        jdbc.update("""
                 INSERT INTO bookings (courier_id, scooter_code, status, delivery_address, delivery_distance_km,
                                       shift_id, started_at, ended_at, overtime_charge)
                 VALUES (?, ?, 'ENDED', 'Rua do Teste', 1.0, ?, ?, ?, 0)
-                """, courier(), scooterCode, shiftOf(startedAt), Timestamp.from(startedAt), Timestamp.from(endedAt));
+                """, courier(), scooter, shiftOf(startedAt), Timestamp.from(startedAt), Timestamp.from(endedAt));
     }
 
     @Given("the store had a ticket opened at {moment}, due at {moment} and closed at {moment}")
@@ -119,6 +128,11 @@ public class KpiSteps {
     @Then("the store has an SLA compliance of {bigdecimal} %")
     public void theStoreHasAnSlaComplianceOf(BigDecimal percent) {
         assertThat(decimal("slaCompliancePercent")).isEqualByComparingTo(percent);
+    }
+
+    @Then("the store has no SLA compliance, as no ticket was due")
+    public void theStoreHasNoSlaCompliance() {
+        assertThat(kpis()).containsEntry("slaCompliancePercent", null);
     }
 
     @Then("the store has an average time to repair of {int} minutes")

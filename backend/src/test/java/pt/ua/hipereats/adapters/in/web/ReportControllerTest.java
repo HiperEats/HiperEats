@@ -63,6 +63,7 @@ class ReportControllerTest {
                                 45, new BigDecimal("1.50"), new BigDecimal("3.13"), new BigDecimal("87.50"), 95))));
 
         assertThat(mvc.get().uri(NOVEMBER).with(userWith(role)).exchange())
+                .as("KPIs asked by %s", role)
                 .hasStatusOk()
                 .bodyJson()
                 .isStrictlyEqualTo("""
@@ -84,7 +85,9 @@ class ReportControllerTest {
     @ValueSource(strings = {"COURIER", "TECHNICIAN", "OPERATOR"})
     @Requirement("HE-484")
     void whenAnotherRoleAsksForTheKpis_thenItIsForbidden(String role) {
-        assertThat(mvc.get().uri(NOVEMBER).with(userWith(role)).exchange()).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(mvc.get().uri(NOVEMBER).with(userWith(role)).exchange())
+                .as("KPIs asked by %s", role)
+                .hasStatus(HttpStatus.FORBIDDEN);
         then(kpis).shouldHaveNoInteractions();
     }
 

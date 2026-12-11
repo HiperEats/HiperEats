@@ -25,7 +25,7 @@ const ILHAVO = {
   uses: 0,
   usesPerDay: 0,
   utilizationPercent: 0,
-  slaCompliancePercent: 0,
+  slaCompliancePercent: null,
   averageTimeToRepairMinutes: 0,
 }
 
@@ -41,6 +41,7 @@ async function askForNovember(role, answer) {
 
 describe('Reports page', () => {
   afterEach(() => {
+    vi.useRealTimers()
     vi.unstubAllGlobals()
     sessionStorage.clear()
   })
@@ -76,12 +77,22 @@ describe('Reports page', () => {
     },
   )
 
-  it('when a store has no data in the period, shows its KPIs as zero', async () => {
+  it('when the dates change after the KPIs are shown, the table still names the period it shows', async () => {
+    await askForNovember('CHAIN_MANAGER', json(200, [AVEIRO]))
+    await screen.findByTestId('kpis-1')
+
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-10-01' } })
+
+    expect(screen.getByRole('table', { name: 'Business KPIs from 2026-11-01 to 2026-11-30' })).toBeInTheDocument()
+  })
+
+  it('when a store has no data in the period, shows its KPIs as zero and no SLA compliance', async () => {
     await askForNovember('CHAIN_MANAGER', json(200, [ILHAVO]))
 
     const ilhavo = await screen.findByTestId('kpis-2')
     expect(within(ilhavo).getByText('0.00')).toBeInTheDocument()
-    expect(within(ilhavo).getAllByText('0.00 %')).toHaveLength(2)
+    expect(within(ilhavo).getByText('0.00 %')).toBeInTheDocument()
+    expect(within(ilhavo).getByRole('cell', { name: 'no tickets due' })).toHaveTextContent('—')
     expect(within(ilhavo).getByText('0 min')).toBeInTheDocument()
   })
 
@@ -111,15 +122,15 @@ describe('Reports page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The KPIs could not be read. Try again.')
   })
 
-  it('when it opens, proposes the current month up to today', async () => {
+  it('when it opens, proposes the current month up to today in Lisbon, whatever the zone of the browser', async () => {
+    // 31 Jul 23:30 in the browser (New York, the zone of the tests) is already 1 Aug 04:30 in Lisbon
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-08-01T03:30:00Z'))
     stubApi()
     loggedInAs('CHAIN_MANAGER')
     renderAt('/reports')
 
-    const today = new Date()
-    const pad = (n) => String(n).padStart(2, '0')
-    const month = `${today.getFullYear()}-${pad(today.getMonth() + 1)}`
-    expect(await screen.findByLabelText('From')).toHaveValue(`${month}-01`)
-    expect(screen.getByLabelText('To')).toHaveValue(`${month}-${pad(today.getDate())}`)
+    expect(await screen.findByLabelText('From')).toHaveValue('2026-08-01')
+    expect(screen.getByLabelText('To')).toHaveValue('2026-08-01')
   })
 })
