@@ -11,7 +11,6 @@ import pt.ua.hipereats.application.port.out.BookingRepository;
 import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
 import pt.ua.hipereats.application.port.out.UnresolvedFaultQuery;
-import pt.ua.hipereats.application.port.out.UseInProgressRepository;
 import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 import pt.ua.hipereats.domain.maintenance.SlaRule;
@@ -32,7 +31,6 @@ public class ReportFaultService implements ReportFaultUseCase {
     private static final Logger log = LoggerFactory.getLogger(ReportFaultService.class);
 
     private final ScooterRepository scooters;
-    private final UseInProgressRepository uses;
     private final BookingRepository bookings;
     private final MaintenanceTicketRepository tickets;
     private final UnresolvedFaultQuery unresolvedFaults;
@@ -41,14 +39,12 @@ public class ReportFaultService implements ReportFaultUseCase {
 
     public ReportFaultService(
             ScooterRepository scooters,
-            UseInProgressRepository uses,
             BookingRepository bookings,
             MaintenanceTicketRepository tickets,
             UnresolvedFaultQuery unresolvedFaults,
             SlaRule sla,
             Clock clock) {
         this.scooters = scooters;
-        this.uses = uses;
         this.bookings = bookings;
         this.tickets = tickets;
         this.unresolvedFaults = unresolvedFaults;
@@ -96,7 +92,7 @@ public class ReportFaultService implements ReportFaultUseCase {
 
     /** A reading taken before the use started is not of this use, and a repeated fault is already stored. */
     private void keepOnTheUse(String scooterCode, String faultCode, Instant reportedAt) {
-        uses.findUseInProgress(scooterCode)
+        bookings.findInUseByScooter(scooterCode)
                 .filter(use -> !reportedAt.isBefore(use.startedAt()))
                 .filter(use -> !faultCode.equals(use.faultCode()))
                 .ifPresent(use -> bookings.save(use.reportFault(faultCode)));

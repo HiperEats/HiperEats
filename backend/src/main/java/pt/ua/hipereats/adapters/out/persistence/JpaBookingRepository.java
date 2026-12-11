@@ -8,14 +8,13 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import pt.ua.hipereats.application.port.out.BookingRepository;
-import pt.ua.hipereats.application.port.out.UseInProgressRepository;
 import pt.ua.hipereats.domain.booking.Booking;
 import pt.ua.hipereats.domain.booking.BookingRefusedException;
 import pt.ua.hipereats.domain.booking.BookingStatus;
 
 /** The couriers' bookings in PostgreSQL (HE-32). */
 @Component
-class JpaBookingRepository implements BookingRepository, UseInProgressRepository {
+class JpaBookingRepository implements BookingRepository {
 
     /** Partial unique index of the migration: one active booking per courier (BR4). */
     static final String ONE_ACTIVE_PER_COURIER = "bookings_one_active_per_courier";
@@ -44,9 +43,10 @@ class JpaBookingRepository implements BookingRepository, UseInProgressRepository
                 .toList();
     }
 
+    /** The use in progress of the scooter (HE-198, BR10). */
     @Override
-    public Optional<Booking> findUseInProgress(String scooterCode) {
-        return bookings.findByScooterCodeAndStatus(scooterCode, BookingStatus.IN_USE)
+    public Optional<Booking> findInUseByScooter(String scooterCode) {
+        return bookings.findFirstByScooterCodeAndStatus(scooterCode, BookingStatus.IN_USE)
                 .map(BookingEntity::toDomain);
     }
 

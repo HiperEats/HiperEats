@@ -45,6 +45,7 @@ import org.springframework.context.annotation.Import;
     KeycloakTestcontainersConfiguration.class,
     TestAccounts.class,
     TestClockConfiguration.class,
-    ScooterCommandsTestConfiguration.class
+    ScooterCommandsTestConfiguration.class,
+    PaymentsTestConfiguration.class
 })
 public @interface IntegrationTest {}

@@ -32,6 +32,8 @@ import pt.ua.hipereats.application.TelemetryService;
 import pt.ua.hipereats.application.port.in.RecordTelemetryUseCase;
 import pt.ua.hipereats.application.port.in.ReportFaultUseCase;
 import pt.ua.hipereats.application.port.in.ScooterTelemetryQuery;
+import pt.ua.hipereats.application.port.out.BookingRepository;
+import pt.ua.hipereats.application.port.out.UseDistanceRepository;
 import pt.ua.hipereats.domain.fleet.ScooterState;
 import pt.ua.hipereats.domain.telemetry.TelemetryReading;
 
@@ -67,6 +69,12 @@ class MqttTelemetryIT {
 
     @Autowired
     private ReportFaultUseCase reportFault;
+
+    @Autowired
+    private BookingRepository bookings;
+
+    @Autowired
+    private UseDistanceRepository distances;
 
     @Autowired
     private DataSource dataSource;
@@ -150,7 +158,12 @@ class MqttTelemetryIT {
         String other = FleetTestData.uniqueCode();
         BackgroundFaultReporter reporter = new BackgroundFaultReporter(reportFault);
         TelemetryService service = new TelemetryService(
-                new InMemoryTelemetryRepository(), reporter, Clock.systemUTC(), Duration.ofSeconds(30));
+                new InMemoryTelemetryRepository(),
+                bookings,
+                distances,
+                reporter,
+                Clock.systemUTC(),
+                Duration.ofSeconds(30));
         subscriber.stop();
         subscriber = new MqttTelemetrySubscriber(
                 new TelemetryProperties(true, brokerUrl(), "test-backend", Duration.ofSeconds(1)), service);

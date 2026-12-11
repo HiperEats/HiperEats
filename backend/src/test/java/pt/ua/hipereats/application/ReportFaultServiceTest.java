@@ -54,10 +54,6 @@ class ReportFaultServiceTest {
     private void report(String fault, Instant reportedAt) {
         new ReportFaultService(
                         scooters,
-                        code -> bookings.byId.values().stream()
-                                .filter(b -> b.status() == BookingStatus.IN_USE
-                                        && b.scooterCode().equals(code))
-                                .findFirst(),
                         bookings,
                         new MaintenanceTicketRepository() {
                             @Override
@@ -298,6 +294,14 @@ class ReportFaultServiceTest {
         @Override
         public List<Booking> findReservations() {
             throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Optional<Booking> findInUseByScooter(String scooterCode) {
+            return byId.values().stream()
+                    .filter(b -> b.status() == BookingStatus.IN_USE
+                            && b.scooterCode().equals(scooterCode))
+                    .findFirst();
         }
 
         @Override
