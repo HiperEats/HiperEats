@@ -220,7 +220,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
-    /** A report period that ends before it starts (HE-484). */
+    /** A report period that ends before it starts, or has a day outside the years 1 to 9999 (HE-484). */
     @ExceptionHandler(InvalidReportPeriodException.class)
     ProblemDetail invalidReportPeriod(InvalidReportPeriodException e) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());

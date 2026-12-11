@@ -8,21 +8,25 @@ import java.util.List;
 
 /**
  * The business KPIs of one store in one period (HE-484), computed from its uses and its maintenance tickets.
- * A period with no data has every KPI at zero. The specification names the KPIs but not how they are
- * computed; these are the definitions of the team (HE-484):
+ * A period with no data has every KPI at zero, but the SLA compliance, which is not known. The specification
+ * names the KPIs but not how they are computed; these are the definitions of the team (HE-484):
  *
  * <ul>
- *   <li><b>uses</b>: the uses that started in the period; <b>uses per day</b> divides them by its days.
+ *   <li><b>uses</b>: the uses that started in the period; <b>uses per day</b> divides them by its days that
+ *       have begun, today included, so that a period that has not ended is not diluted by the days to come.
  *   <li><b>utilization</b>: the time the scooters were in use, inside the period and until now, over the time
- *       of the whole fleet in that same span (number of scooters times its length).
+ *       of the fleet in that same span (number of scooters times its length). The fleet is the store's
+ *       scooters that are not retired, and the retired ones that were in use in the period: the platform does
+ *       not record when a scooter was registered or retired.
  *   <li><b>SLA compliance</b>, the availability against the SLA: of the tickets due in the period whose result
- *       is known (closed, or still open past their deadline), the share closed by their deadline (BR9).
+ *       is known (closed, or still open past their deadline), the share closed by their deadline (BR9). With no
+ *       such ticket it is not known (null), not zero: a store with no tickets has not failed the SLA.
  *   <li><b>average time to repair</b>: from opened to closed, of the tickets closed in the period, in minutes.
  * </ul>
  *
  * @param usesPerDay                 two decimals
  * @param utilizationPercent         0 to 100, two decimals
- * @param slaCompliancePercent       0 to 100, two decimals
+ * @param slaCompliancePercent       0 to 100, two decimals; null when no ticket due in the period has a known result
  * @param averageTimeToRepairMinutes rounded to the nearest minute
  */
 public record BusinessKpis(
@@ -36,7 +40,7 @@ public record BusinessKpis(
 
     /**
      * @param now       the time of the platform: the part of the period after it has not happened yet
-     * @param fleetSize the scooters of the store that count for the utilization
+     * @param fleetSize the scooters of the store that count for the utilization in the period
      * @param uses      the uses of the store's scooters that may overlap the period
      * @param tickets   the tickets of the store's scooters that may be due or closed in the period
      */
@@ -46,7 +50,7 @@ public record BusinessKpis(
                 uses.stream().filter(use -> period.contains(use.startedAt())).count();
         return new BusinessKpis(
                 started,
-                ratio(BigDecimal.valueOf(started), BigDecimal.valueOf(period.days())),
+                ratio(BigDecimal.valueOf(started), BigDecimal.valueOf(period.daysBegunBy(now))),
                 utilization(period, now, fleetSize, uses),
                 slaCompliance(period, now, tickets),
                 averageTimeToRepair(period, tickets));
@@ -74,7 +78,7 @@ public record BusinessKpis(
                 .filter(ticket ->
                         ticket.resolvedAt() != null && !ticket.resolvedAt().isAfter(ticket.dueAt()))
                 .count();
-        return percent(met, known.size());
+        return known.isEmpty() ? null : percent(met, known.size());
     }
 
     private static long averageTimeToRepair(ReportPeriod period, List<TicketTimes> tickets) {

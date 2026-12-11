@@ -3,29 +3,38 @@ import { apiFetch, problemMessage } from '../api/client'
 
 // The business KPIs of each store in a period (HE-484), for the chain manager and the admin:
 // GET /api/v1/reports/usage?from=YYYY-MM-DD&to=YYYY-MM-DD, both days included. The backend computes the
-// KPIs and answers zero for a period with no data.
+// KPIs and answers zero for a period with no data, and null for the SLA compliance when no ticket was due.
 
 const REPORT = '/api/v1/reports/usage'
 const FAILED = 'The KPIs could not be read. Try again.'
 const NO_STORES = 'There are no stores.'
 
-/** A day as the date fields and the API write it: 2026-11-01, in the time of the browser. */
-function isoDay(date) {
-  const pad = (n) => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+/** The day of the platform, Europe/Lisbon, whatever the zone of the browser. */
+const LISBON_DAY = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Lisbon',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+/** Today in Lisbon, as the date fields and the API write a day: 2026-11-01. */
+function todayInLisbon() {
+  const part = Object.fromEntries(LISBON_DAY.formatToParts(new Date()).map(({ type, value }) => [type, value]))
+  return `${part.year}-${part.month}-${part.day}`
 }
 
+/** The first day of the month of today in Lisbon. */
 function firstOfThisMonth() {
-  const today = new Date()
-  return isoDay(new Date(today.getFullYear(), today.getMonth(), 1))
+  return `${todayInLisbon().slice(0, 8)}01`
 }
 
 const decimal = (value) => Number(value).toFixed(2)
 
 export default function ReportsPage({ title }) {
   const [from, setFrom] = useState(firstOfThisMonth)
-  const [to, setTo] = useState(() => isoDay(new Date()))
-  const [stores, setStores] = useState(null)
+  const [to, setTo] = useState(todayInLisbon)
+  // The KPIs shown and the period they are of, kept apart from the fields, which can change after.
+  const [report, setReport] = useState(null)
   const [message, setMessage] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -36,13 +45,13 @@ export default function ReportsPage({ title }) {
     try {
       const response = await apiFetch(`${REPORT}?from=${from}&to=${to}`)
       if (response.ok) {
-        setStores(await response.json())
+        setReport({ from, to, stores: await response.json() })
       } else {
-        setStores(null)
+        setReport(null)
         setMessage(await problemMessage(response, FAILED))
       }
     } catch {
-      setStores(null)
+      setReport(null)
       setMessage(FAILED)
     } finally {
       setBusy(false)
@@ -70,10 +79,10 @@ export default function ReportsPage({ title }) {
           {message}
         </p>
       )}
-      {stores?.length === 0 && <p>{NO_STORES}</p>}
-      {stores?.length > 0 && (
+      {report?.stores.length === 0 && <p>{NO_STORES}</p>}
+      {report?.stores.length > 0 && (
         <table>
-          <caption className="visually-hidden">{`Business KPIs from ${from} to ${to}`}</caption>
+          <caption className="visually-hidden">{`Business KPIs from ${report.from} to ${report.to}`}</caption>
           <thead>
             <tr>
               <th scope="col">Store</th>
@@ -85,13 +94,17 @@ export default function ReportsPage({ title }) {
             </tr>
           </thead>
           <tbody>
-            {stores.map((store) => (
+            {report.stores.map((store) => (
               <tr key={store.storeId} data-testid={`kpis-${store.storeId}`}>
                 <th scope="row">{store.storeName}</th>
                 <td>{store.uses}</td>
                 <td>{decimal(store.usesPerDay)}</td>
                 <td>{`${decimal(store.utilizationPercent)} %`}</td>
-                <td>{`${decimal(store.slaCompliancePercent)} %`}</td>
+                {store.slaCompliancePercent === null ? (
+                  <td aria-label="no tickets due">—</td>
+                ) : (
+                  <td>{`${decimal(store.slaCompliancePercent)} %`}</td>
+                )}
                 <td>{`${store.averageTimeToRepairMinutes} min`}</td>
               </tr>
             ))}
