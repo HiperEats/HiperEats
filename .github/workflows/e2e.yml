@@ -60,7 +60,14 @@ jobs:
         working-directory: frontend
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          # The system packages come from apt, which sometimes cannot fetch them (seen on PR #80):
+          # try three times, so that a passing failure of apt does not turn the daily run red.
+          for attempt in 1 2 3; do
+            npx playwright install --with-deps chromium && break
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            echo "Installing Chromium failed (attempt $attempt); trying again in 30 s"
+            sleep 30
+          done
 
       - name: End-to-end tests
         working-directory: frontend
