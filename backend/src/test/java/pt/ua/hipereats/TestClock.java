@@ -29,6 +29,11 @@ public class TestClock extends Clock {
     }
 
     /** Back to the real time. */
+    /** The next day at this time of day in Europe/Lisbon, for a scenario that goes past midnight (HE-198). */
+    public void setTimeOfTomorrow(LocalTime time) {
+        fixed = today().plusDays(1).atTime(time).atZone(LISBON).toInstant();
+    }
+
     public void reset() {
         fixed = null;
     }

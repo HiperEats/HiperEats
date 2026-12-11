@@ -2,16 +2,24 @@ package pt.ua.hipereats.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import pt.ua.hipereats.application.port.in.RecordTelemetryUseCase.Result;
+import pt.ua.hipereats.application.port.out.BookingRepository;
 import pt.ua.hipereats.application.port.out.TelemetryRepository;
+import pt.ua.hipereats.application.port.out.UseDistanceRepository;
+import pt.ua.hipereats.domain.booking.Booking;
+import pt.ua.hipereats.domain.booking.BookingStatus;
 import pt.ua.hipereats.domain.telemetry.TelemetryReading;
 
 class TelemetryServiceTest {
@@ -33,13 +41,93 @@ class TelemetryServiceTest {
         }
     }
 
+    /** In-memory fake of the bookings: only the uses in progress matter to the telemetry. */
+    private static class FakeBookingRepository implements BookingRepository {
+        final Map<Long, Booking> stored = new HashMap<>();
+
+        @Override
+        public Optional<Booking> findActiveByCourier(long courierId) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<Booking> findById(long id) {
+            return Optional.ofNullable(stored.get(id));
+        }
+
+        @Override
+        public Optional<Booking> findByIdAgain(long id) {
+            return findById(id);
+        }
+
+        @Override
+        public List<Booking> findReservations() {
+            return List.of();
+        }
+
+        @Override
+        public Optional<Booking> findInUseByScooter(String scooterCode) {
+            return stored.values().stream()
+                    .filter(booking -> booking.status() == BookingStatus.IN_USE)
+                    .filter(booking -> booking.scooterCode().equals(scooterCode))
+                    .findFirst();
+        }
+
+        @Override
+        public Booking save(Booking booking) {
+            long id = booking.id() == null ? stored.size() + 1 : booking.id();
+            Booking saved = booking.withId(id);
+            stored.put(id, saved);
+            return saved;
+        }
+    }
+
+    /** In-memory fake of the kilometres each use has covered. */
+    private static class FakeUseDistanceRepository implements UseDistanceRepository {
+        final Map<Long, BigDecimal> totals = new HashMap<>();
+
+        @Override
+        public BigDecimal distanceOf(long bookingId) {
+            return totals.getOrDefault(bookingId, BigDecimal.ZERO);
+        }
+
+        @Override
+        public void add(long bookingId, BigDecimal kilometres) {
+            totals.merge(bookingId, kilometres, BigDecimal::add);
+        }
+    }
+
     private final FakeTelemetryRepository repository = new FakeTelemetryRepository();
+    private final FakeBookingRepository bookings = new FakeBookingRepository();
+    private final FakeUseDistanceRepository distances = new FakeUseDistanceRepository();
     private static final Duration MAX_FUTURE_SKEW = Duration.ofSeconds(30);
     private final Clock clock = Clock.fixed(T0.toInstant(), ZoneId.of("Europe/Lisbon"));
-    private final TelemetryService service = new TelemetryService(repository, clock, MAX_FUTURE_SKEW);
+    private final TelemetryService service =
+            new TelemetryService(repository, bookings, distances, clock, MAX_FUTURE_SKEW);
+
+    /** 0.001 degrees of latitude is about 111.2 m, that is 0.111 km. */
+    private static final String ONE_MILLIDEGREE_IN_KM = "0.111";
 
     private static TelemetryReading reading(String code, int secondsAfterT0, int battery) {
         return new TelemetryReading(code, T0.plusSeconds(secondsAfterT0), battery, 40.64, -8.65, true, null);
+    }
+
+    private static TelemetryReading at(String code, int secondsAfterT0, double latitude) {
+        return new TelemetryReading(code, T0.plusSeconds(secondsAfterT0), 80, latitude, -8.65, true, null);
+    }
+
+    /** A use in progress of the scooter, started at {@code startedAt} (HE-32). */
+    private void useInProgress(long id, String scooterCode, OffsetDateTime startedAt) {
+        bookings.save(new Booking(
+                id,
+                3L,
+                scooterCode,
+                BookingStatus.IN_USE,
+                "Rua Direita 10",
+                BigDecimal.ONE,
+                9L,
+                null,
+                startedAt.toInstant()));
     }
 
     @Test
@@ -133,5 +221,79 @@ class TelemetryServiceTest {
     @Test
     void whenScooterHasNotReported_thenNoTelemetry() {
         assertThat(service.latestFor("AV-01")).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-198")
+    void whenAUseIsInProgress_thenTheDistanceBetweenConsecutiveReadingsIsAddedToTheUse() {
+        useInProgress(7L, "AV-01", T0);
+
+        service.record(at("AV-01", 0, 40.640));
+        service.record(at("AV-01", 10, 40.641));
+        service.record(at("AV-01", 20, 40.642));
+
+        assertThat(distances.distanceOf(7L)).isEqualByComparingTo("0.222");
+    }
+
+    @Test
+    @Requirement("HE-198")
+    void whenTheScooterIsNotInUse_thenItsReadingsAddNoDistance() {
+        service.record(at("AV-01", 0, 40.640));
+        service.record(at("AV-01", 30, 40.641));
+
+        assertThat(distances.totals).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-198")
+    void whenThePreviousReadingWasBeforeTheUseStarted_thenTheirDistanceIsNotCounted() {
+        useInProgress(7L, "AV-01", T0.plusSeconds(20));
+
+        service.record(at("AV-01", 0, 40.640));
+        service.record(at("AV-01", 30, 40.641));
+
+        assertThat(distances.totals).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-198")
+    void whenAStaleReadingArrives_thenItAddsNoDistance() {
+        useInProgress(7L, "AV-01", T0);
+        service.record(at("AV-01", 30, 40.640));
+
+        Result result = service.record(at("AV-01", 0, 40.641));
+
+        assertThat(result).isEqualTo(Result.IGNORED_STALE);
+        assertThat(distances.totals).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-198")
+    void whenTheScooterHasNotMoved_thenTheUseCoversZeroKilometres() {
+        useInProgress(7L, "AV-01", T0);
+
+        service.record(at("AV-01", 0, 40.640));
+        service.record(at("AV-01", 30, 40.640));
+
+        assertThat(distances.distanceOf(7L)).isZero();
+    }
+
+    @Test
+    @Requirement("HE-198")
+    void whenAUseStartsBeforeMidnightAndEndsAfter_thenTheDistanceStaysOnTheUseOfTheDayItStarted() {
+        OffsetDateTime startedAt = OffsetDateTime.parse("2026-11-25T23:55:00Z");
+        useInProgress(7L, "AV-01", startedAt);
+        Clock afterMidnight = Clock.fixed(Instant.parse("2026-11-26T00:05:00Z"), ZoneId.of("Europe/Lisbon"));
+        TelemetryService overMidnight =
+                new TelemetryService(repository, bookings, distances, afterMidnight, MAX_FUTURE_SKEW);
+
+        overMidnight.record(new TelemetryReading(
+                "AV-01", OffsetDateTime.parse("2026-11-25T23:58:00Z"), 80, 40.640, -8.65, true, null));
+        overMidnight.record(new TelemetryReading(
+                "AV-01", OffsetDateTime.parse("2026-11-26T00:05:00Z"), 80, 40.641, -8.65, true, null));
+
+        assertThat(distances.distanceOf(7L)).isEqualByComparingTo(ONE_MILLIDEGREE_IN_KM);
+        assertThat(distances.totals).containsOnlyKeys(7L);
+        assertThat(bookings.findById(7L)).get().extracting(Booking::startedAt).isEqualTo(startedAt.toInstant());
     }
 }
