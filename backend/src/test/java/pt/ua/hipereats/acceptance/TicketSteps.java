@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
+import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.UUID;
 import javax.sql.DataSource;
@@ -183,6 +184,51 @@ public class TicketSteps {
     @Then("the ticket is not marked as SLA breached")
     public void theTicketIsNotMarkedAsSlaBreached() {
         assertThat(closedAfterDeadline()).isFalse();
+    }
+
+    @Given("the scooter of the ticket is a long range scooter")
+    public void theScooterOfTheTicketIsALongRangeScooter() {
+        jdbc.update(
+                "UPDATE scooters SET type = 'LONG_RANGE'"
+                        + " WHERE code = (SELECT scooter_code FROM maintenance_tickets WHERE id = ?)",
+                ticketId);
+    }
+
+    @When("the logged-in user closes the ticket with damage {string}")
+    public void theLoggedInUserClosesTheTicketWithDamage(String damage) {
+        response = closeWithDamage(accounts.accessToken(), damage);
+    }
+
+    @Then("a charge of € {int} for the damage is recorded as {word}")
+    public void aChargeOfTheDamageIsRecordedAs(int euros, String status) {
+        assertThat(jdbc.queryForList("SELECT status FROM charges WHERE type = 'DAMAGE'", String.class))
+                .containsExactly(status);
+        assertThat(jdbc.queryForList("SELECT amount FROM charges WHERE type = 'DAMAGE'", BigDecimal.class))
+                .singleElement()
+                .satisfies(amount -> assertThat(amount).isEqualByComparingTo(BigDecimal.valueOf(euros)));
+    }
+
+    @Then("no damage charge is recorded")
+    public void noDamageChargeIsRecorded() {
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM charges WHERE type = 'DAMAGE'", Long.class))
+                .isZero();
+    }
+
+    @Then("the ticket records the damage as {word}")
+    public void theTicketRecordsTheDamageAs(String damage) {
+        assertThat(jdbc.queryForObject("SELECT damage FROM maintenance_tickets WHERE id = ?", String.class, ticketId))
+                .isEqualTo(damage);
+    }
+
+    private ResponseSpec closeWithDamage(String token, String damage) {
+        return client.patch()
+                .uri("/api/v1/maintenance-tickets/{id}", ticketId)
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("""
+                        {"status": "RESOLVED", "damage": "%s"}
+                        """.formatted(damage))
+                .exchange();
     }
 
     private void assignInDatabase(String email) {
