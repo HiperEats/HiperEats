@@ -22,6 +22,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.EnumSource.Mode;
 import pt.ua.hipereats.application.port.out.BookingRepository;
+import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
 import pt.ua.hipereats.domain.booking.Booking;
 import pt.ua.hipereats.domain.booking.BookingStatus;
@@ -58,10 +59,30 @@ class ReportFaultServiceTest {
                                         && b.scooterCode().equals(code))
                                 .findFirst(),
                         bookings,
-                        ticket -> {
-                            MaintenanceTicket saved = ticket.withId(tickets.size() + 1L);
-                            tickets.add(saved);
-                            return saved;
+                        new MaintenanceTicketRepository() {
+                            @Override
+                            public MaintenanceTicket save(MaintenanceTicket ticket) {
+                                MaintenanceTicket saved = ticket.withId(tickets.size() + 1L);
+                                tickets.add(saved);
+                                return saved;
+                            }
+
+                            @Override
+                            public Optional<MaintenanceTicket> findById(long id) {
+                                return tickets.stream()
+                                        .filter(t -> t.id() == id)
+                                        .findFirst();
+                            }
+
+                            @Override
+                            public Optional<MaintenanceTicket> findAndLock(long id) {
+                                return findById(id);
+                            }
+
+                            @Override
+                            public List<MaintenanceTicket> findAll() {
+                                return List.copyOf(tickets);
+                            }
                         },
                         (code, faultCode) -> tickets.stream()
                                 .anyMatch(ticket ->

@@ -1,6 +1,7 @@
 package pt.ua.hipereats.adapters.in.web;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.net.URI;
@@ -39,11 +40,17 @@ public class BookingController {
      */
     @GetMapping("/{id}")
     @PreAuthorize("hasRole('COURIER')")
-    @Operation(summary = "One of the logged-in courier's own bookings")
+    @Operation(
+            summary = "One of the logged-in courier's own bookings",
+            description =
+                    "HE-32: the booking that the Location of a new use points to, a reservation or a use, with its delivery, shift and times. Only the courier's own bookings: another courier's answers 404, so that its existence is not revealed.")
     @ApiResponse(responseCode = "200", description = "The booking")
     @ApiResponse(responseCode = "403", description = "Not a courier")
     @ApiResponse(responseCode = "404", description = "No booking with this id, or it is another courier's")
-    public BookingResponse booking(@PathVariable long id, Authentication courier) {
+    public BookingResponse booking(
+            @Parameter(description = "The id of the booking, as in the Location of POST /api/v1/bookings") @PathVariable
+                    long id,
+            Authentication courier) {
         return bookings.findForCourier(courier.getName(), id)
                 .map(BookingResponse::from)
                 .orElseThrow(() -> new BookingNotFoundException(id));
@@ -61,7 +68,10 @@ public class BookingController {
      */
     @PostMapping
     @PreAuthorize("hasRole('COURIER')")
-    @Operation(summary = "Start a use of a scooter of the courier's store; the platform unlocks it (courier)")
+    @Operation(
+            summary = "Start a use of a scooter of the courier's store; the platform unlocks it (courier)",
+            description =
+                    "HE-32 and HE-33: the courier starts a use for a delivery, right away (with the delivery) or of the scooter they reserved (only the scooter code: the reservation keeps its delivery). The scooter must be of the courier's store, available, of a type that serves the distance and with the range for the delivery, and the courier must be on shift with no other active booking (BR1 to BR4, BR6, BR14). The platform then sends the unlock command to the scooter (BR12).")
     @ApiResponse(responseCode = "201", description = "Use started; Location has its address")
     @ApiResponse(
             responseCode = "400",

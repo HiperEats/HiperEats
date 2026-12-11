@@ -33,7 +33,10 @@ public class StoreController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
-    @Operation(summary = "List the stores, in order of name (admin and operator)")
+    @Operation(
+            summary = "List the stores, in order of name (admin and operator)",
+            description =
+                    "HE-29 and HE-35: the stores of the chain, for the admin to choose the store of a courier or technician and for the operator to choose where to register a scooter.")
     @ApiResponse(responseCode = "200", description = "The stores")
     @ApiResponse(responseCode = "403", description = "Not an admin or an operator")
     public List<StoreSummary> list() {
@@ -43,7 +46,10 @@ public class StoreController {
     /** How many scooters of each store are in each state, and those in maintenance or with low battery (BR8). */
     @GetMapping("/fleet-state")
     @PreAuthorize("hasAnyRole('OPERATOR', 'TECHNICIAN')")
-    @Operation(summary = "Count the scooters of each store in each state (operator and technician)")
+    @Operation(
+            summary = "Count the scooters of each store in each state (operator and technician)",
+            description =
+                    "HE-61: how many scooters of each store are in each state, and which are in maintenance or have low battery (BR8), so that the operator and the technicians see where the fleet needs them.")
     @ApiResponse(responseCode = "200", description = "The fleet state of each store")
     @ApiResponse(responseCode = "403", description = "Not an operator or a technician")
     public List<StoreFleetState> fleetState() {

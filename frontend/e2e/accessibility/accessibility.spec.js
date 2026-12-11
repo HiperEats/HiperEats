@@ -5,11 +5,13 @@ import {
   AVAILABLE_SCOOTERS,
   FLEET_STATE,
   logInAs,
+  MAINTENANCE_TICKETS,
   reply,
   scooter,
   shiftToday,
   STORES,
   stubApi,
+  TECHNICIANS,
   USE_IN_PROGRESS,
 } from './api'
 
@@ -123,6 +125,16 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await page.goto('/fleet')
     await expect(page.getByRole('region', { name: 'Aveiro' })).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'fleet of two stores')
+  })
+
+  test('whenTheOperatorOpensTheMaintenanceTickets_thenTheTableAndTheChoicesHaveNoSeriousViolations', async ({
+    page,
+  }, testInfo) => {
+    await stubApi(page, { '/api/v1/maintenance-tickets': MAINTENANCE_TICKETS, '/api/v1/technicians': TECHNICIANS })
+    await logInAs(page, 'OPERATOR')
+    await page.goto('/maintenance-tickets')
+    await expect(page.getByRole('table')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'open, assigned and resolved tickets')
   })
 
   test('whenTheCourierSearchesAvailableScooters_thenTheResultsHaveNoSeriousViolations', async ({ page }, testInfo) => {

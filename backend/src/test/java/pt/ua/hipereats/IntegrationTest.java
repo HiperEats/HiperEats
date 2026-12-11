@@ -5,6 +5,7 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
@@ -15,7 +16,8 @@ import org.springframework.context.annotation.Import;
  * port, a {@code RestTestClient} pointing at it, a real PostgreSQL 18 and a real Keycloak (HE-195)
  * in Testcontainers, {@link TestAccounts} to arrange accounts in both, and {@link TestClock} as
  * the platform clock, so that a scenario can set the time of day, and
- * {@link RecordingScooterCommandSender} in place of the MQTT commands to the scooters.
+ * {@link RecordingScooterCommandSender} in place of the MQTT commands to the scooters. The metrics
+ * are exported as in production ({@code @AutoConfigureMetrics}; Spring Boot turns that off in tests).
  *
  * <p>Use it on every {@code *IT} class and on the Cucumber context configuration. Because they all
  * have the same configuration, Spring starts one application context and one PostgreSQL container
@@ -37,6 +39,7 @@ import org.springframework.context.annotation.Import;
             "hipereats.telemetry.faults-in-background=false"
         })
 @AutoConfigureRestTestClient
+@AutoConfigureMetrics
 @Import({
     PostgresTestcontainersConfiguration.class,
     KeycloakTestcontainersConfiguration.class,

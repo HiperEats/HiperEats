@@ -140,6 +140,25 @@ jobs:
             simulator/target/failsafe-reports/
           if-no-files-found: ignore
 
+  # Observability (HE-478): the configuration of Prometheus and the tests of the alerts on the SLOs.
+  # The image is the one of docker-compose.prod.yml, so the rules are tested with the same version.
+  monitoring:
+    name: Monitoring (alert rules)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the configuration and test the alerts
+        run: |
+          image=$(grep -o 'prom/prometheus:[^ ]*' docker-compose.prod.yml)
+          promtool() {
+            docker run --rm --volume "$PWD/infra/prometheus:/etc/prometheus:ro" --workdir /etc/prometheus \
+              --entrypoint promtool "$image" "$@"
+          }
+          promtool check config prometheus.yml
+          promtool test rules slo-alerts.test.yml
+
   frontend:
     name: Frontend (lint, tests and build)
     runs-on: ubuntu-latest
