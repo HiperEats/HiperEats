@@ -26,7 +26,8 @@ The meeting minutes in `docs/Minutes/` record why and when the team decided some
 - `backend/`: Spring Boot, Java 21, Maven, with PostgreSQL 18 as the database (being added in HE-45)
 - `frontend/`: web UI in React
 - `simulator/`: fleet telemetry simulator and order generator, own container (fleet simulator in HE-50; the order generator is not done yet); talks to the backend only through the telemetry integration interface (MQTT)
-- `infra/`: configuration of the other containers: the Mosquitto broker and the Keycloak realm (`infra/keycloak/hipereats-realm.json`, HE-195)
+- `infra/`: configuration of the other containers: the Mosquitto broker, the Keycloak realm (`infra/keycloak/hipereats-realm.json`, HE-195), and Prometheus with the alerts on the SLOs and the Grafana dashboard (`infra/prometheus`, `infra/grafana`, HE-478)
+- `load-tests/`: k6 load test of the critical flows and its data (`load-tests/README.md`)
 - `docs/`: reports in PDF (Product Specification, QA Manual), architecture diagrams and the meeting minutes (`docs/Minutes/`)
 - `.github/`: CI workflows, pull request template, Dependabot
 
@@ -102,7 +103,7 @@ pt.ua.hipereats/
 - **Integration tests** cover persistence, the adapters (telemetry, payments) and the REST API. They use Testcontainers for the database (PostgreSQL 18, the same engine as production), the MQTT broker (Mosquitto) and Keycloak (the same image and realm as Docker Compose). Tests never call the real Stripe API in CI; use a simulated Stripe.
 - **Acceptance tests:** Gherkin features with Cucumber, tagged with the rule they cover (`@BR1`) and the story key (`@HE-12`).
 - **Traceability:** link JUnit tests to their Jira story with `@Requirement("HE-12")` from `xray-junit-extensions`; Gherkin scenarios are linked by the story tag of their feature (`@HE-12`). The key must be an existing Story or Epic, never a task. CI imports the results of `dev` into Xray.
-- **End-to-end tests** (Playwright) do not run on every build. Load tests (k6) check the SLO thresholds.
+- **End-to-end tests** (Playwright) do not run on every build. Load tests (k6, `load-tests/`, HE-475) check the SLO thresholds of `docs/slos.md` against a running stack, by hand.
 - Test names follow `whenX_thenY`: `whenBatteryBelowRequiredRange_thenBookingIsRefused`. They state the situation and the observable result, not the method called.
 - Tests of a business rule also have a `@DisplayName` that starts with the rule ID: `@DisplayName("BR1: booking refused below the required range")`.
 - Each test follows Arrange, Act, Assert and checks one behaviour. Use AssertJ for assertions; mock only ports, not domain classes.

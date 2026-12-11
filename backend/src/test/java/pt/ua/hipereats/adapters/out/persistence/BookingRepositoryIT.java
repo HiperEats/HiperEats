@@ -59,7 +59,11 @@ class BookingRepositoryIT {
                 .single();
     }
 
-    private Booking reservationOfANewScooter() {
+    /**
+     * A reservation of a new scooter with a unique code: the demo data (db/demo) creates AV-01, AV-02...
+     * in the same database, so fixed codes would clash with it when it runs first.
+     */
+    private Booking reservationOf() {
         String code = FleetTestData.uniqueCode();
         data.addScooter(store, code, ScooterType.STANDARD, ScooterState.RESERVED);
         return Booking.reservation(courier, code, "Rua Direita 10, Aveiro", new BigDecimal("1"), shift, NOW);
@@ -69,9 +73,9 @@ class BookingRepositoryIT {
     @Test
     @DisplayName("BR4: a courier with an active reservation cannot store a second one, even for another scooter")
     void whenCourierAlreadyHasAnActiveBooking_thenTheSecondIsRefusedByTheDatabase() {
-        bookings.save(reservationOfANewScooter());
+        bookings.save(reservationOf());
 
-        assertThatThrownBy(() -> bookings.save(reservationOfANewScooter()))
+        assertThatThrownBy(() -> bookings.save(reservationOf()))
                 .isInstanceOfSatisfying(
                         BookingRefusedException.class, e -> assertThat(e.rule()).isEqualTo("BR4"));
     }
@@ -80,10 +84,10 @@ class BookingRepositoryIT {
     @Test
     @DisplayName("BR4: once the first reservation has expired, the courier can reserve another scooter")
     void whenTheCourierHasNoActiveBooking_thenAnotherReservationIsStored() {
-        Booking first = bookings.save(reservationOfANewScooter());
+        Booking first = bookings.save(reservationOf());
         bookings.save(first.expire());
 
-        Booking second = bookings.save(reservationOfANewScooter());
+        Booking second = bookings.save(reservationOf());
 
         assertThat(second.id()).isNotNull();
     }

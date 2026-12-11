@@ -196,6 +196,11 @@ class ExpireReservationsServiceTest {
         }
 
         @Override
+        public Optional<Booking> findByIdAgain(long id) {
+            return findById(id);
+        }
+
+        @Override
         public Booking save(Booking booking) {
             Booking saved = booking.id() == null ? booking.withId(nextId++) : booking;
             byId.put(saved.id(), saved);
