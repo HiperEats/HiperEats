@@ -190,6 +190,11 @@ class EndUseServiceTest {
                     public Optional<MaintenanceTicket> findAndLock(long id) {
                         return findById(id);
                     }
+
+                    @Override
+                    public List<MaintenanceTicket> findAll() {
+                        return tickets.stream().toList();
+                    }
                 },
                 new ParkingAreaRule(50),
                 new OvertimeRule(

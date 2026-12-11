@@ -132,6 +132,11 @@ class AssignTicketServiceTest {
         public Optional<MaintenanceTicket> findAndLock(long id) {
             return findById(id);
         }
+
+        @Override
+        public List<MaintenanceTicket> findAll() {
+            return tickets.stream().toList();
+        }
     }
 
     /** Fake of the account port, in memory: only the lookup by id is used by the tickets. */

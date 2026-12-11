@@ -5,13 +5,16 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import pt.ua.hipereats.application.port.in.AssignTicketUseCase;
+import pt.ua.hipereats.application.port.in.MaintenanceTicketQuery;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 import pt.ua.hipereats.domain.maintenance.TicketReason;
 import pt.ua.hipereats.domain.maintenance.TicketStatus;
@@ -23,9 +26,26 @@ import pt.ua.hipereats.domain.maintenance.TicketStatus;
 public class MaintenanceTicketController {
 
     private final AssignTicketUseCase assignTicket;
+    private final MaintenanceTicketQuery tickets;
 
-    public MaintenanceTicketController(AssignTicketUseCase assignTicket) {
+    public MaintenanceTicketController(AssignTicketUseCase assignTicket, MaintenanceTicketQuery tickets) {
         this.assignTicket = assignTicket;
+        this.tickets = tickets;
+    }
+
+    /** Every ticket, so that the operator can choose which one to assign (HE-202). */
+    @GetMapping
+    @PreAuthorize("hasRole('OPERATOR')")
+    @Operation(
+            summary = "List the maintenance tickets (operator)",
+            description = "HE-202: every ticket, in order of id, with its status and the technician it is assigned to,"
+                    + " if any.")
+    @ApiResponse(responseCode = "200", description = "The tickets, in order of id")
+    @ApiResponse(responseCode = "403", description = "Not an operator")
+    public List<MaintenanceTicketResponse> list() {
+        return tickets.listTickets().stream()
+                .map(MaintenanceTicketResponse::from)
+                .toList();
     }
 
     /** The operator assigns a ticket to an active technician (HE-202). */
