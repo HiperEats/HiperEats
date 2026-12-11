@@ -1,0 +1,94 @@
+name: E2E
+# End-to-end tests of the core use cases (HE-476): Playwright against the whole stack of Docker
+# Compose with the demo data. Not on every build (guideline T4): every day, and by hand. The tests and
+# how to run them locally: frontend/e2e/core/README.md.
+on:
+  workflow_dispatch:
+  # 12:30 UTC: inside the demo courier's shift in winter and in summer. The test loads a shift for
+  # the whole day anyway (shift-now.sql).
+  schedule:
+    - cron: "30 12 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: End-to-end tests (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.e2e.yml
+    steps:
+      - uses: actions/checkout@v7
+
+      # Random passwords for this run only: the stack lives as long as the job.
+      - name: Environment file of the stack
+        run: |
+          password() { openssl rand -hex 24; }
+          {
+            echo "POSTGRES_DB=hipereats"
+            echo "POSTGRES_USER=hipereats"
+            echo "POSTGRES_PASSWORD=$(password)"
+            echo "KEYCLOAK_ADMIN_PASSWORD=$(password)"
+            echo "KEYCLOAK_CLIENT_SECRET=$(password)"
+            echo "FIRST_ADMIN_EMAIL=admin@example.test"
+            echo "FIRST_ADMIN_PASSWORD=$(password)"
+            echo "DEMO_PASSWORD=$(password)"
+          } > .env
+          while IFS='=' read -r name value; do
+            echo "::add-mask::$value"
+          done < .env
+
+      - name: Build and start the stack
+        run: docker compose up --detach --build --wait --wait-timeout 600
+
+      - name: A shift today for the demo courier (BR3)
+        run: docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < frontend/e2e/core/shift-now.sql
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies and Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          # The system packages come from apt, which sometimes cannot fetch them (seen on PR #80):
+          # try three times, so that a passing failure of apt does not turn the daily run red.
+          for attempt in 1 2 3; do
+            npx playwright install --with-deps chromium && break
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            echo "Installing Chromium failed (attempt $attempt); trying again in 30 s"
+            sleep 30
+          done
+
+      - name: End-to-end tests
+        working-directory: frontend
+        run: |
+          set -a && . ../.env && set +a
+          npm run test:e2e
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report
+          path: |
+            frontend/playwright-report-e2e/
+            frontend/test-results/
+          if-no-files-found: ignore
+
+      - name: Logs of the stack
+        if: failure()
+        run: docker compose logs --tail 200 backend simulator keycloak
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes
