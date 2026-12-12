@@ -26,6 +26,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.hipereats.application.port.in.AssignTicketUseCase;
+import pt.ua.hipereats.application.port.in.CloseTicketUseCase;
 import pt.ua.hipereats.application.port.in.OpenTicket;
 import pt.ua.hipereats.application.port.in.OpenTicketsQuery;
 import pt.ua.hipereats.application.port.in.SendToMaintenanceUseCase;
@@ -57,6 +58,10 @@ class MaintenanceTicketControllerTest {
 
     @MockitoBean
     private AssignTicketUseCase assignTicket;
+
+    /** The closing of a ticket (HE-203), not tested here: the controller needs the bean to start. */
+    @MockitoBean
+    private CloseTicketUseCase closeTicket;
 
     @MockitoBean
     private OpenTicketsQuery openTickets;
@@ -228,10 +233,10 @@ class MaintenanceTicketControllerTest {
                         7L)
                 .withId(43L)
                 .assignTo(8L);
-        given(openTickets.openTickets())
+        given(openTickets.openTickets(any()))
                 .willReturn(List.of(
-                        new OpenTicket(fault, "Aveiro", "Tiago", SlaStatus.AT_RISK),
-                        new OpenTicket(ticket(REASON), "Ílhavo", null, SlaStatus.ON_TIME)));
+                        new OpenTicket(fault, "Aveiro", "Tiago", SlaStatus.AT_RISK, false),
+                        new OpenTicket(ticket(REASON), "Ílhavo", null, SlaStatus.ON_TIME, true)));
 
         MvcTestResult result = list(role);
 
@@ -240,11 +245,11 @@ class MaintenanceTicketControllerTest {
                 [{"id": 43, "scooterCode": "AV-02", "storeName": "Aveiro", "reason": "FAULT", "faultCode": "BRAKE",
                   "description": null, "status": "ASSIGNED", "openedAt": "2026-12-10T12:00:00Z",
                   "dueAt": "2026-12-10T14:00:00Z", "slaStatus": "AT_RISK",
-                  "technicianId": 8, "technicianName": "Tiago"},
+                  "technicianId": 8, "technicianName": "Tiago", "closable": false},
                  {"id": 42, "scooterCode": "AV-01", "storeName": "Ílhavo", "reason": "OPERATOR_REPORT",
                   "faultCode": null, "description": "Brake lever is loose", "status": "OPEN",
                   "openedAt": "2026-12-10T11:29:00Z", "dueAt": "2026-12-10T13:30:00Z", "slaStatus": "ON_TIME",
-                  "technicianId": null, "technicianName": null}]
+                  "technicianId": null, "technicianName": null, "closable": true}]
                 """);
     }
 
@@ -253,7 +258,7 @@ class MaintenanceTicketControllerTest {
     @ValueSource(strings = {"COURIER", "CHAIN_MANAGER", "ADMIN"})
     void whenAnotherRoleListsTheTickets_then403(String role) {
         assertThat(list(role)).hasStatus(HttpStatus.FORBIDDEN);
-        then(openTickets).should(never()).openTickets();
+        then(openTickets).should(never()).openTickets(any());
     }
 
     @Test

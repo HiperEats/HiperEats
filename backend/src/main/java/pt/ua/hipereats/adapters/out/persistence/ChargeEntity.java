@@ -14,7 +14,10 @@ import pt.ua.hipereats.domain.charge.Charge;
 import pt.ua.hipereats.domain.charge.ChargeStatus;
 import pt.ua.hipereats.domain.charge.ChargeType;
 
-/** A row of {@code charges} (HE-204, BR7). The currency is always EUR, a column default. */
+/**
+ * A row of {@code charges} (HE-204, BR7; the damage charges of HE-203, BR11). The currency is always EUR, a
+ * column default.
+ */
 @Entity
 @Table(name = "charges")
 class ChargeEntity {
@@ -23,8 +26,11 @@ class ChargeEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "booking_id", nullable = false)
-    private long bookingId;
+    @Column(name = "booking_id")
+    private Long bookingId;
+
+    @Column(name = "maintenance_ticket_id")
+    private Long maintenanceTicketId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -51,6 +57,7 @@ class ChargeEntity {
         ChargeEntity entity = new ChargeEntity();
         entity.id = charge.id();
         entity.bookingId = charge.bookingId();
+        entity.maintenanceTicketId = charge.maintenanceTicketId();
         entity.type = charge.type();
         entity.amount = charge.amount();
         entity.status = charge.status();
@@ -60,6 +67,6 @@ class ChargeEntity {
     }
 
     Charge toDomain() {
-        return new Charge(id, bookingId, type, amount, status, stripeReference, createdAt);
+        return new Charge(id, bookingId, maintenanceTicketId, type, amount, status, stripeReference, createdAt);
     }
 }

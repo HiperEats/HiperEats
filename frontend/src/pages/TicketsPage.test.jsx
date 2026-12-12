@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadSession } from '../auth/session'
 import { json, loggedInAs, renderAt, stubApi } from '../test/helpers'
@@ -206,4 +206,99 @@ describe('TicketsPage (HE-62)', () => {
       expect(fetch).not.toHaveBeenCalledWith(TICKETS, expect.anything())
     },
   )
+})
+
+const TICKET_7 = '/api/v1/maintenance-tickets/7'
+
+/** A ticket of the technician Tiago, who can close it. */
+const MINE = {
+  id: 7,
+  scooterCode: 'AV-07',
+  storeName: 'Aveiro',
+  reason: 'LOW_BATTERY',
+  faultCode: null,
+  description: null,
+  status: 'ASSIGNED',
+  openedAt: '2026-12-10T11:00:00Z',
+  dueAt: '2026-12-10T21:00:00Z',
+  slaStatus: 'ON_TIME',
+  technicianId: 21,
+  technicianName: 'Tiago',
+  closable: true,
+}
+
+/** A ticket of another technician, which the caller cannot close. */
+const OTHERS = { ...MINE, id: 8, scooterCode: 'AV-08', technicianId: 22, technicianName: 'Rita', closable: false }
+
+describe('closing a ticket on the Tickets page (HE-203)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+  })
+
+  async function openPage(role, responses = {}) {
+    stubApi({ [TICKETS]: json(200, [MINE, OTHERS]), ...responses })
+    loggedInAs(role)
+    renderAt('/tickets')
+    await screen.findByText('AV-07')
+  }
+
+  function cardOf(scooterCode) {
+    return screen.getByText(scooterCode).closest('li')
+  }
+
+  function closingRequest() {
+    return fetch.mock.calls.find(([url, sent]) => url === TICKET_7 && sent?.method === 'PATCH')
+  }
+
+  it('when a technician opens it, offers to close only the tickets they can close', async () => {
+    await openPage('TECHNICIAN')
+
+    expect(screen.getByRole('button', { name: 'Close ticket 7' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Close ticket 8' })).not.toBeInTheDocument()
+  })
+
+  it('when an operator opens it, offers to close every ticket the operator can close', async () => {
+    await openPage('OPERATOR', { [TICKETS]: json(200, [MINE, { ...OTHERS, closable: true }]) })
+
+    expect(screen.getByRole('button', { name: 'Close ticket 7' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Close ticket 8' })).toBeInTheDocument()
+  })
+
+  it('when the technician closes a ticket with no damage, sends it resolved with NONE and takes it off the list', async () => {
+    await openPage('TECHNICIAN', { [TICKET_7]: () => json(200, { ...MINE, status: 'RESOLVED', damage: 'NONE' }) })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close ticket 7' }))
+
+    expect(await screen.findByTestId('tickets-notice')).toHaveTextContent('Ticket 7 is closed.')
+    expect(JSON.parse(closingRequest()[1].body)).toEqual({ status: 'RESOLVED', damage: 'NONE' })
+    expect(screen.queryByText('AV-07')).not.toBeInTheDocument()
+    expect(screen.getByText('AV-08')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['damaged by negligence', 'NEGLIGENCE'],
+    ['missing', 'MISSING'],
+  ])('when the technician records the scooter as %s, sends that damage (BR11)', async (_label, damage) => {
+    await openPage('TECHNICIAN', { [TICKET_7]: () => json(200, { ...MINE, status: 'RESOLVED', damage }) })
+
+    fireEvent.change(within(cardOf('AV-07')).getByLabelText('Damage of ticket 7'), { target: { value: damage } })
+    fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Close ticket 7' }))
+
+    expect(await screen.findByTestId('tickets-notice')).toHaveTextContent('Ticket 7 is closed.')
+    expect(JSON.parse(closingRequest()[1].body)).toEqual({ status: 'RESOLVED', damage })
+  })
+
+  it('when the backend refuses the closing, shows why and keeps the ticket in the list', async () => {
+    await openPage('TECHNICIAN', {
+      [TICKET_7]: () => json(403, { detail: 'Ticket 7 is assigned to another technician.' }),
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close ticket 7' }))
+
+    expect(await screen.findByTestId('tickets-message')).toHaveTextContent(
+      'Ticket 7 is assigned to another technician.',
+    )
+    expect(screen.getByText('AV-07')).toBeInTheDocument()
+  })
 })

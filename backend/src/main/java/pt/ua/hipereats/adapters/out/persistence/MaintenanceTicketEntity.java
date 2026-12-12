@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
+import pt.ua.hipereats.domain.maintenance.TicketDamage;
 import pt.ua.hipereats.domain.maintenance.TicketReason;
 import pt.ua.hipereats.domain.maintenance.TicketStatus;
 
@@ -50,6 +51,13 @@ class MaintenanceTicketEntity {
     @Column(name = "technician_id")
     private Long technicianId;
 
+    @Column(name = "resolved_at")
+    private Instant resolvedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private TicketDamage damage;
+
     protected MaintenanceTicketEntity() {
         // for JPA
     }
@@ -66,11 +74,24 @@ class MaintenanceTicketEntity {
         entity.dueAt = ticket.dueAt();
         entity.bookingId = ticket.bookingId();
         entity.technicianId = ticket.technicianId();
+        entity.resolvedAt = ticket.resolvedAt();
+        entity.damage = ticket.damage();
         return entity;
     }
 
     MaintenanceTicket toDomain() {
         return new MaintenanceTicket(
-                id, scooterCode, reason, faultCode, description, status, openedAt, dueAt, bookingId, technicianId);
+                id,
+                scooterCode,
+                reason,
+                faultCode,
+                description,
+                status,
+                openedAt,
+                dueAt,
+                bookingId,
+                technicianId,
+                resolvedAt,
+                damage);
     }
 }

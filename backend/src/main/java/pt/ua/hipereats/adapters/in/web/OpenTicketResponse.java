@@ -16,6 +16,7 @@ import pt.ua.hipereats.domain.maintenance.TicketStatus;
  * @param dueAt          the SLA deadline (BR9)
  * @param slaStatus      whether the ticket is at risk or breached (BR16)
  * @param technicianName who the ticket is assigned to; null while nobody is
+ * @param closable       whether the caller can close it now (HE-203)
  */
 public record OpenTicketResponse(
         long id,
@@ -29,7 +30,8 @@ public record OpenTicketResponse(
         Instant dueAt,
         SlaStatus slaStatus,
         Long technicianId,
-        String technicianName) {
+        String technicianName,
+        boolean closable) {
 
     static OpenTicketResponse from(OpenTicket open) {
         MaintenanceTicket ticket = open.ticket();
@@ -45,6 +47,7 @@ public record OpenTicketResponse(
                 ticket.dueAt(),
                 open.slaStatus(),
                 ticket.technicianId(),
-                open.technicianName());
+                open.technicianName(),
+                open.closable());
     }
 }

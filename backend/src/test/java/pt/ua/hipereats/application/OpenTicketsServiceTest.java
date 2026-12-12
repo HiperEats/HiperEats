@@ -1,6 +1,9 @@
 package pt.ua.hipereats.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Clock;
@@ -9,22 +12,47 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import pt.ua.hipereats.application.port.in.OpenTicket;
 import pt.ua.hipereats.application.port.out.TicketAtStore;
+import pt.ua.hipereats.application.port.out.UserAccountRepository;
+import pt.ua.hipereats.domain.account.Role;
+import pt.ua.hipereats.domain.account.UserAccount;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 import pt.ua.hipereats.domain.maintenance.SlaStatus;
 import pt.ua.hipereats.domain.maintenance.SlaWarningRule;
 
-/** The open tickets by SLA deadline (HE-62). The port is an in-memory fake. */
+/**
+ * The open tickets by SLA deadline (HE-62), and which of them the caller can close (HE-203). The ports are
+ * in-memory fakes.
+ */
 class OpenTicketsServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-12-10T13:30:00Z");
+    private static final String OPERATOR = "operator@example.test";
+    private static final String TECHNICIAN = "technician@example.test";
+    private static final String OTHER_TECHNICIAN = "other@example.test";
 
     private final List<TicketAtStore> stored = new ArrayList<>();
+    private final UserAccountRepository accounts = mock(UserAccountRepository.class);
     private final OpenTicketsService service = new OpenTicketsService(
-            () -> List.copyOf(stored), new SlaWarningRule(Duration.ofMinutes(30)), Clock.fixed(NOW, ZoneOffset.UTC));
+            () -> List.copyOf(stored),
+            new SlaWarningRule(Duration.ofMinutes(30)),
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            accounts);
+
+    @BeforeEach
+    void accountsExist() {
+        given(accounts.findByEmail(OPERATOR))
+                .willReturn(Optional.of(new UserAccount(1L, OPERATOR, Role.OPERATOR, true, null)));
+        given(accounts.findByEmail(TECHNICIAN))
+                .willReturn(Optional.of(new UserAccount(21L, TECHNICIAN, Role.TECHNICIAN, true, null)));
+        given(accounts.findByEmail(OTHER_TECHNICIAN))
+                .willReturn(Optional.of(new UserAccount(22L, OTHER_TECHNICIAN, Role.TECHNICIAN, true, null)));
+    }
 
     private static MaintenanceTicket ticket(long id, String openedAt, String dueAt) {
         return MaintenanceTicket.lowBattery(
@@ -40,7 +68,9 @@ class OpenTicketsServiceTest {
     }
 
     private List<Long> listedIds() {
-        return service.openTickets().stream().map(open -> open.ticket().id()).toList();
+        return service.openTickets(OPERATOR).stream()
+                .map(open -> open.ticket().id())
+                .toList();
     }
 
     @Test
@@ -73,7 +103,7 @@ class OpenTicketsServiceTest {
         store(ticket(2, "12:00:00", "14:00:00"));
         store(ticket(3, "12:00:01", "14:00:01"));
 
-        assertThat(service.openTickets())
+        assertThat(service.openTickets(OPERATOR))
                 .extracting(OpenTicket::slaStatus)
                 .containsExactly(SlaStatus.BREACHED, SlaStatus.AT_RISK, SlaStatus.ON_TIME);
     }
@@ -84,13 +114,49 @@ class OpenTicketsServiceTest {
         MaintenanceTicket assigned = ticket(1, "12:00:00", "14:00:00").assignTo(42L);
         stored.add(new TicketAtStore(assigned, "Aveiro", "Tiago"));
 
-        assertThat(service.openTickets())
-                .containsExactly(new OpenTicket(assigned, "Aveiro", "Tiago", SlaStatus.AT_RISK));
+        assertThat(service.openTickets(OPERATOR))
+                .containsExactly(new OpenTicket(assigned, "Aveiro", "Tiago", SlaStatus.AT_RISK, true));
     }
 
     @Test
     @Requirement("HE-62")
     void whenThereAreNoOpenTickets_thenTheListIsEmpty() {
-        assertThat(service.openTickets()).isEmpty();
+        assertThat(service.openTickets(OPERATOR)).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-203")
+    @DisplayName("BR11: an operator can close any open ticket, so every ticket of the list is closable for them")
+    void whenTheCallerIsAnOperator_thenEveryTicketIsClosable() {
+        store(ticket(1, "12:00:00", "14:00:00"));
+        store(ticket(2, "12:00:00", "15:00:00").assignTo(22L));
+
+        assertThat(service.openTickets(OPERATOR))
+                .extracting(OpenTicket::closable)
+                .containsOnly(true);
+    }
+
+    @Test
+    @Requirement("HE-203")
+    @DisplayName("BR11: a technician can close the tickets with no technician and their own, not another technician's")
+    void whenTheCallerIsATechnician_thenOnlyTheUnassignedAndTheirOwnAreClosable() {
+        store(ticket(1, "12:00:00", "14:00:00"));
+        store(ticket(2, "12:00:00", "15:00:00").assignTo(21L));
+        store(ticket(3, "12:00:00", "16:00:00").assignTo(22L));
+
+        assertThat(service.openTickets(TECHNICIAN))
+                .extracting(open -> open.ticket().id(), OpenTicket::closable)
+                .containsExactly(tuple(1L, true), tuple(2L, true), tuple(3L, false));
+    }
+
+    @Test
+    @Requirement("HE-203")
+    @DisplayName("BR11: a caller whose account is not known cannot close any ticket")
+    void whenTheCallerHasNoAccount_thenNoTicketIsClosable() {
+        store(ticket(1, "12:00:00", "14:00:00"));
+
+        assertThat(service.openTickets("nobody@example.test"))
+                .extracting(OpenTicket::closable)
+                .containsOnly(false);
     }
 }
