@@ -2,17 +2,20 @@ package pt.ua.hipereats.domain.maintenance;
 
 import java.time.Instant;
 import java.util.Objects;
+import pt.ua.hipereats.domain.account.Role;
+import pt.ua.hipereats.domain.account.UserAccount;
 
 /**
  * A maintenance ticket of a scooter (BR8), opened when a use ends with low battery or after a fault
- * (HE-34), or when an operator or a technician sends an available scooter to maintenance (HE-200). An
- * operator assigns it to a technician (HE-202). The closing (HE-203) comes with its story.
+ * (HE-34), when an available scooter reports a fault (HE-197), or when an operator or a technician sends
+ * it to maintenance (HE-200). An operator assigns it to a technician (HE-202). The closing (HE-203)
+ * comes with its story.
  *
  * @param id           null until the ticket is stored
  * @param faultCode    the fault the scooter reported; null unless the reason is {@link TicketReason#FAULT}
  * @param description  what the operator wrote; null unless the reason is {@link TicketReason#OPERATOR_REPORT}
  * @param dueAt        the SLA deadline (BR9)
- * @param bookingId    the use that ended when the ticket was opened; null for a problem an operator noticed
+ * @param bookingId    the use that ended when the ticket was opened; null when the scooter was available
  * @param technicianId the account of the technician the ticket is assigned to; null while it is open
  * @param resolvedAt   the moment the ticket was closed (HE-203); null until then
  * @param damage       what the technician recorded about the scooter when closing it (BR11); NONE until then
@@ -92,9 +95,14 @@ public record MaintenanceTicket(
                 null, scooterCode, TicketReason.LOW_BATTERY, null, null, TicketStatus.OPEN, at, dueAt, bookingId, null);
     }
 
-    /** An open ticket for a scooter that reported a fault during its use. */
+    /**
+     * An open ticket for a scooter that reported a fault: during a use, opened when it ends (HE-34), or
+     * while it was available (HE-197).
+     *
+     * @param bookingId the use that ended; null when the scooter was available
+     */
     public static MaintenanceTicket fault(
-            String scooterCode, String faultCode, Instant at, Instant dueAt, long bookingId) {
+            String scooterCode, String faultCode, Instant at, Instant dueAt, Long bookingId) {
         return new MaintenanceTicket(
                 null, scooterCode, TicketReason.FAULT, faultCode, null, TicketStatus.OPEN, at, dueAt, bookingId, null);
     }
@@ -168,6 +176,21 @@ public record MaintenanceTicket(
      */
     public boolean isClosedAfterDeadline() {
         return resolvedAt != null && resolvedAt.isAfter(dueAt);
+    }
+
+    /**
+     * HE-203, BR11: whether this account may close the ticket. An active operator may close any ticket. An active
+     * technician may close one that no technician is assigned to, or one assigned to them; a ticket assigned to
+     * another technician is not theirs. Nobody else may close it, and nobody inactive.
+     */
+    public boolean isClosableBy(UserAccount actor) {
+        if (!actor.active()) {
+            return false;
+        }
+        return actor.role() == Role.OPERATOR
+                || (actor.role() == Role.TECHNICIAN
+                        && (technicianId == null
+                                || (actor.id() != null && actor.id().equals(technicianId))));
     }
 
     public MaintenanceTicket withId(long newId) {

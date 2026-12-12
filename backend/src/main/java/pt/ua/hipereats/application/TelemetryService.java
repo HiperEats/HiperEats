@@ -4,12 +4,14 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import pt.ua.hipereats.application.port.in.RecordTelemetryUseCase;
+import pt.ua.hipereats.application.port.in.ReportFaultUseCase;
 import pt.ua.hipereats.application.port.in.ScooterTelemetryQuery;
 import pt.ua.hipereats.application.port.out.BookingRepository;
 import pt.ua.hipereats.application.port.out.TelemetryRepository;
@@ -29,6 +31,8 @@ import pt.ua.hipereats.domain.telemetry.TelemetryReading;
  * <p>The distance between two consecutive readings counts for the use in progress when both were
  * received during it: the scooter is in use now, and the earlier reading is from after the start of
  * the use. Readings of a scooter that is not in use add nothing.
+ *
+ * <p>The fault of a recorded reading, if any, is handed to {@link ReportFaultUseCase} (HE-197).
  */
 @Service
 public class TelemetryService implements RecordTelemetryUseCase, ScooterTelemetryQuery {
@@ -38,6 +42,7 @@ public class TelemetryService implements RecordTelemetryUseCase, ScooterTelemetr
     private final TelemetryRepository repository;
     private final BookingRepository bookings;
     private final UseDistanceRepository distances;
+    private final ReportFaultUseCase faults;
     private final Clock clock;
     private final Duration maxFutureSkew;
 
@@ -49,18 +54,46 @@ public class TelemetryService implements RecordTelemetryUseCase, ScooterTelemetr
             TelemetryRepository repository,
             BookingRepository bookings,
             UseDistanceRepository distances,
+            ReportFaultUseCase faults,
             Clock clock,
             @Value("${hipereats.telemetry.max-future-skew:30s}") Duration maxFutureSkew) {
         this.repository = repository;
         this.bookings = bookings;
         this.distances = distances;
+        this.faults = faults;
         this.clock = clock;
         this.maxFutureSkew = maxFutureSkew;
     }
 
     @Override
-    public synchronized Result record(TelemetryReading reading) {
-        var latestAccepted = clock.instant().plus(maxFutureSkew);
+    public Result record(TelemetryReading reading) {
+        Result result = keepIfLatest(reading);
+        if (result == Result.RECORDED && reading.hasFault()) {
+            reportFault(reading);
+        }
+        return result;
+    }
+
+    /**
+     * Outside the lock of {@link #keepIfLatest}, and handled in the background by {@link
+     * BackgroundFaultReporter}, so that the telemetry of the other scooters does not wait for the
+     * database. A failure does not undo the reading.
+     */
+    private void reportFault(TelemetryReading reading) {
+        try {
+            faults.report(
+                    reading.scooterCode(), reading.fault(), reading.timestamp().toInstant());
+        } catch (RuntimeException e) {
+            log.error("Fault {} of scooter {} could not be handled", reading.fault(), reading.scooterCode(), e);
+        }
+    }
+
+    /**
+     * Keeps the reading and adds its distance under one lock, so that each reading is paired with the one
+     * before it (HE-198).
+     */
+    private synchronized Result keepIfLatest(TelemetryReading reading) {
+        Instant latestAccepted = clock.instant().plus(maxFutureSkew);
         if (reading.timestamp().toInstant().isAfter(latestAccepted)) {
             log.warn("Reading of {} dated in the future ({}) ignored", reading.scooterCode(), reading.timestamp());
             return Result.IGNORED_FUTURE;

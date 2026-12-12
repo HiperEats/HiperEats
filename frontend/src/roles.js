@@ -7,7 +7,7 @@ import MyUsePage from './pages/MyUsePage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import RegisterScooterPage from './pages/RegisterScooterPage'
 import ScootersPage from './pages/ScootersPage'
-import TechnicianTicketsPage from './pages/TechnicianTicketsPage'
+import TicketsPage from './pages/TicketsPage'
 
 // The pages of each role (HE-184). The menu shows only the pages of the user's role; HOME is where
 // each role lands after logging in. The backend still checks the role on every endpoint: this only
@@ -52,8 +52,8 @@ export const PAGES = [
     id: 'tickets',
     path: '/tickets',
     title: 'Tickets',
-    roles: ['TECHNICIAN'],
-    component: TechnicianTicketsPage,
+    roles: ['OPERATOR', 'TECHNICIAN'],
+    component: TicketsPage,
   },
   { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER'], component: PlaceholderPage },
 ]

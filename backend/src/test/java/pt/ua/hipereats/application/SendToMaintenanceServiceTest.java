@@ -68,11 +68,6 @@ class SendToMaintenanceServiceTest {
                     public Optional<MaintenanceTicket> findAndLock(long id) {
                         return findById(id);
                     }
-
-                    @Override
-                    public List<MaintenanceTicket> findAll() {
-                        return List.copyOf(tickets);
-                    }
                 },
                 new SlaRule(
                         List.of(PeakWindow.parse("11:30-14:30"), PeakWindow.parse("19:00-22:00")),

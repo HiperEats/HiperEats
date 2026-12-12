@@ -17,7 +17,6 @@ import pt.ua.hipereats.application.port.out.BookingRepository;
 import pt.ua.hipereats.application.port.out.ChargeRepository;
 import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
 import pt.ua.hipereats.application.port.out.PaymentGateway;
-import pt.ua.hipereats.application.port.out.ScooterFaultRepository;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
 import pt.ua.hipereats.application.port.out.ShiftRepository;
 import pt.ua.hipereats.application.port.out.StoreLocation;
@@ -65,7 +64,6 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
     private final ShiftRepository shifts;
     private final StoreLocationRepository stores;
     private final TelemetryRepository telemetry;
-    private final ScooterFaultRepository faults;
     private final MaintenanceTicketRepository tickets;
     private final ParkingAreaRule parkingArea;
     private final OvertimeRule overtimeRule;
@@ -84,7 +82,6 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
             ShiftRepository shifts,
             StoreLocationRepository stores,
             TelemetryRepository telemetry,
-            ScooterFaultRepository faults,
             MaintenanceTicketRepository tickets,
             ParkingAreaRule parkingArea,
             OvertimeRule overtimeRule,
@@ -100,7 +97,6 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
         this.shifts = shifts;
         this.stores = stores;
         this.telemetry = telemetry;
-        this.faults = faults;
         this.tickets = tickets;
         this.parkingArea = parkingArea;
         this.overtimeRule = overtimeRule;
@@ -246,13 +242,14 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
                         new IllegalStateException("Shift " + use.shiftId() + " of use " + use.id() + " not found"));
     }
 
-    /** The fault the scooter reported during the use (BR8), if any: in its latest reading or before it. */
+    /**
+     * The fault the scooter reported during the use (BR8), if any: in its latest reading, or the one
+     * stored on the use (HE-197), even if later readings report none.
+     */
     private Optional<String> faultDuring(Booking use, TelemetryReading latest) {
         if (latest.fault() != null) {
             return Optional.of(latest.fault());
         }
-        return faults.findLatestFault(use.scooterCode())
-                .filter(reading -> !reading.timestamp().toInstant().isBefore(use.startedAt()))
-                .map(TelemetryReading::fault);
+        return Optional.ofNullable(use.faultCode());
     }
 }

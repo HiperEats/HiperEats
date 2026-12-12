@@ -23,16 +23,17 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import pt.ua.hipereats.application.port.in.AssignTicketUseCase;
 import pt.ua.hipereats.application.port.in.CloseTicketUseCase;
-import pt.ua.hipereats.application.port.in.MaintenanceTicketQuery;
+import pt.ua.hipereats.application.port.in.OpenTicketsQuery;
 import pt.ua.hipereats.application.port.in.SendToMaintenanceUseCase;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 import pt.ua.hipereats.domain.maintenance.TicketDamage;
 import pt.ua.hipereats.domain.maintenance.TicketStatus;
 
 /**
- * REST resource of the maintenance tickets. An operator or a technician opens one by sending a scooter
- * to maintenance (HE-200); only an operator assigns them (HE-202); an operator closes any of them, and a technician
- * closes one with no technician or one assigned to them (HE-203).
+ * REST resource of the maintenance tickets. An operator or a technician sees the open ones by deadline
+ * (HE-62) and opens one by sending a scooter to maintenance (HE-200); only an operator assigns them
+ * (HE-202); an operator closes any of them, and a technician closes one with no technician or one assigned
+ * to them (HE-203).
  */
 @RestController
 @RequestMapping("/api/v1/maintenance-tickets")
@@ -42,40 +43,40 @@ public class MaintenanceTicketController {
     private final SendToMaintenanceUseCase sendToMaintenance;
     private final AssignTicketUseCase assignTicket;
     private final CloseTicketUseCase closeTicket;
-    private final MaintenanceTicketQuery tickets;
+    private final OpenTicketsQuery openTickets;
 
     public MaintenanceTicketController(
             SendToMaintenanceUseCase sendToMaintenance,
             AssignTicketUseCase assignTicket,
             CloseTicketUseCase closeTicket,
-            MaintenanceTicketQuery tickets) {
+            OpenTicketsQuery openTickets) {
         this.sendToMaintenance = sendToMaintenance;
         this.assignTicket = assignTicket;
         this.closeTicket = closeTicket;
-        this.tickets = tickets;
+        this.openTickets = openTickets;
     }
 
     /**
-     * The tickets (HE-202, HE-203): an operator gets every ticket, to choose which one to assign; a technician gets
-     * the tickets they can close.
+     * The tickets still to be resolved: which to fix first (HE-62), which to assign (HE-202), and which the caller
+     * can close (HE-203, closable).
      */
     @GetMapping
     @PreAuthorize("hasAnyRole('OPERATOR', 'TECHNICIAN')")
     @Operation(
-            summary = "List the maintenance tickets (operator, technician)",
-            description = "HE-202: an operator gets every ticket, in order of id, with its status and the technician it"
-                    + " is assigned to, if any. HE-203: a technician gets the tickets they can close: those not resolved"
-                    + " yet, which have no technician or are assigned to them.")
-    @ApiResponse(responseCode = "200", description = "The tickets, in order of id")
+            summary = "List the open tickets by SLA deadline (operator, technician)",
+            description =
+                    "HE-62, HE-202: the tickets of every store that are not resolved, assigned or not, with the earliest"
+                            + " SLA deadline first (BR9), so that the scooters closest to breaching the SLA are fixed"
+                            + " first. slaStatus is AT_RISK from the configured warning time before the deadline (30"
+                            + " minutes by default) and BREACHED once the deadline has passed (BR16). Each ticket"
+                            + " has its scooter, its store, the reason and the technician it is assigned to, if any."
+                            + " closable says whether the caller can close it now (HE-203).")
+    @ApiResponse(responseCode = "200", description = "The open tickets, or an empty list when there are none")
     @ApiResponse(responseCode = "403", description = "Not an operator or a technician")
-    public List<MaintenanceTicketResponse> list(Authentication user) {
-        List<MaintenanceTicket> visible =
-                isOperator(user) ? tickets.listTickets() : tickets.listClosableBy(user.getName());
-        return visible.stream().map(MaintenanceTicketResponse::from).toList();
-    }
-
-    private static boolean isOperator(Authentication user) {
-        return user.getAuthorities().stream().anyMatch(authority -> "ROLE_OPERATOR".equals(authority.getAuthority()));
+    public List<OpenTicketResponse> list(Authentication user) {
+        return openTickets.openTickets(user.getName()).stream()
+                .map(OpenTicketResponse::from)
+                .toList();
     }
 
     /** An operator, or a technician, sends an available scooter to maintenance, which opens its ticket. */
@@ -149,6 +150,10 @@ public class MaintenanceTicketController {
         }
         throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST, "The body names a technician to assign, or the status RESOLVED to close");
+    }
+
+    private static boolean isOperator(Authentication user) {
+        return user.getAuthorities().stream().anyMatch(authority -> "ROLE_OPERATOR".equals(authority.getAuthority()));
     }
 
     private static void requireOperator(Authentication user) {

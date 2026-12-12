@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import pt.ua.hipereats.domain.account.Role;
+import pt.ua.hipereats.domain.account.UserAccount;
 
 class MaintenanceTicketTest {
 
@@ -57,6 +59,18 @@ class MaintenanceTicketTest {
         assertThat(assigned.id()).isEqualTo(5L);
         assertThat(assigned.status()).isEqualTo(TicketStatus.ASSIGNED);
         assertThat(assigned.technicianId()).isEqualTo(42L);
+    }
+
+    @Test
+    @Requirement("HE-202")
+    void whenAnOperatorsReportIsAssigned_thenItKeepsItsDescriptionAndDeadline() {
+        MaintenanceTicket ticket = MaintenanceTicket.reportedByOperator("AV-01", "Brake lever is loose", NOW, DUE)
+                .withId(5L);
+
+        MaintenanceTicket assigned = ticket.assignTo(42L);
+
+        assertThat(assigned.description()).isEqualTo("Brake lever is loose");
+        assertThat(assigned.dueAt()).isEqualTo(DUE);
     }
 
     @Test
@@ -229,6 +243,60 @@ class MaintenanceTicketTest {
                 MaintenanceTicket.lowBattery("AV-01", NOW, DUE, 7L).resolve(DUE.minusSeconds(1), TicketDamage.NONE);
 
         assertThat(closed.isClosedAfterDeadline()).isFalse();
+    }
+
+    private static UserAccount account(long id, Role role, boolean active) {
+        return new UserAccount(id, id + "@example.test", role, active, active ? null : NOW);
+    }
+
+    @Test
+    @Requirement("HE-203")
+    @DisplayName("BR11: an active operator can close a ticket assigned to a technician")
+    void whenTheActorIsAnActiveOperator_thenAnyTicketIsClosableByThem() {
+        MaintenanceTicket assigned =
+                MaintenanceTicket.lowBattery("AV-01", NOW, DUE, 7L).assignTo(22L);
+
+        assertThat(assigned.isClosableBy(account(1L, Role.OPERATOR, true))).isTrue();
+    }
+
+    @Test
+    @Requirement("HE-203")
+    @DisplayName("BR11: an active technician can close a ticket with no technician")
+    void whenTheTicketHasNoTechnician_thenAnActiveTechnicianCanClose() {
+        MaintenanceTicket open = MaintenanceTicket.lowBattery("AV-01", NOW, DUE, 7L);
+
+        assertThat(open.isClosableBy(account(21L, Role.TECHNICIAN, true))).isTrue();
+    }
+
+    @Test
+    @Requirement("HE-203")
+    @DisplayName("BR11: a technician can close a ticket assigned to them")
+    void whenTheTicketIsAssignedToTheTechnician_thenTheTechnicianCanClose() {
+        MaintenanceTicket own =
+                MaintenanceTicket.lowBattery("AV-01", NOW, DUE, 7L).assignTo(21L);
+
+        assertThat(own.isClosableBy(account(21L, Role.TECHNICIAN, true))).isTrue();
+    }
+
+    @Test
+    @Requirement("HE-203")
+    @DisplayName("BR11: a technician cannot close a ticket assigned to another technician")
+    void whenTheTicketIsAssignedToAnotherTechnician_thenTheTechnicianCannotClose() {
+        MaintenanceTicket others =
+                MaintenanceTicket.lowBattery("AV-01", NOW, DUE, 7L).assignTo(22L);
+
+        assertThat(others.isClosableBy(account(21L, Role.TECHNICIAN, true))).isFalse();
+    }
+
+    @Test
+    @Requirement("HE-203")
+    @DisplayName("BR11: an inactive account and a courier cannot close any ticket")
+    void whenTheActorIsInactiveOrACourier_thenTheTicketIsNotClosableByThem() {
+        MaintenanceTicket open = MaintenanceTicket.lowBattery("AV-01", NOW, DUE, 7L);
+
+        assertThat(open.isClosableBy(account(1L, Role.OPERATOR, false))).isFalse();
+        assertThat(open.isClosableBy(account(21L, Role.TECHNICIAN, false))).isFalse();
+        assertThat(open.isClosableBy(account(31L, Role.COURIER, true))).isFalse();
     }
 
     private static MaintenanceTicket ticket(TicketReason reason, String faultCode, String description) {

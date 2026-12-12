@@ -8,8 +8,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import pt.ua.hipereats.domain.maintenance.PeakWindow;
 import pt.ua.hipereats.domain.maintenance.SlaRule;
+import pt.ua.hipereats.domain.maintenance.SlaWarningRule;
 
-/** The fixed rule values of maintenance (HE-200), read from configuration (Product Specification, 3.2). */
+/** The fixed rule values of maintenance (HE-200, HE-62), read from configuration (Product Specification, 3.2). */
 @Configuration
 public class MaintenanceRulesConfiguration {
 
@@ -25,5 +26,10 @@ public class MaintenanceRulesConfiguration {
                 Duration.ofHours(peakHours),
                 Duration.ofHours(offPeakHours),
                 LISBON);
+    }
+
+    @Bean
+    SlaWarningRule slaWarningRule(@Value("${hipereats.rules.sla.warning-minutes}") long warningMinutes) {
+        return new SlaWarningRule(Duration.ofMinutes(warningMinutes));
     }
 }

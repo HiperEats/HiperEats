@@ -109,7 +109,7 @@ class MaintenanceTicketListIT {
 
     @Test
     @Requirement("HE-203")
-    void whenATechnicianListsTheTickets_thenTheUnassignedOnesAndTheirOwnOpenOnesAreThere() {
+    void whenATechnicianListsTheTickets_thenEveryOpenTicketIsThereAndOnlyTheirOwnOrUnassignedAreClosable() {
         UserAccount technician = technician();
         UserAccount otherTechnician = technician();
         long unassigned = openTicket();
@@ -130,8 +130,14 @@ class MaintenanceTicketListIT {
                 .isEqualTo(List.of("ASSIGNED"))
                 .jsonPath("$[?(@.id == %d)]".formatted(ownResolved))
                 .isEmpty()
-                .jsonPath("$[?(@.id == %d)]".formatted(someoneElses))
-                .isEmpty();
+                .jsonPath("$[?(@.id == %d)].closable".formatted(unassigned))
+                .isEqualTo(List.of(true))
+                .jsonPath("$[?(@.id == %d)].closable".formatted(ownOpen))
+                .isEqualTo(List.of(true))
+                .jsonPath("$[?(@.id == %d)].status".formatted(someoneElses))
+                .isEqualTo(List.of("ASSIGNED"))
+                .jsonPath("$[?(@.id == %d)].closable".formatted(someoneElses))
+                .isEqualTo(List.of(false));
     }
 
     @Test
