@@ -82,6 +82,74 @@ export const OPEN_TICKETS = [
   },
 ]
 
+/** The technology metrics of HE-485: one above its SLO, one with no data. */
+export const TECHNOLOGY_METRICS = {
+  measuredAt: '2026-12-12T15:30:00Z',
+  windowMinutes: 5,
+  metrics: [
+    {
+      id: 'START_USE',
+      name: 'Start a use',
+      kind: 'LATENCY',
+      slo: 'SLO1',
+      value: 620,
+      unit: 'ms',
+      limit: 500,
+      aboveSlo: true,
+    },
+    {
+      id: 'END_USE',
+      name: 'End a use',
+      kind: 'LATENCY',
+      slo: 'SLO1',
+      value: null,
+      unit: 'ms',
+      limit: 500,
+      aboveSlo: false,
+    },
+    {
+      id: 'LOG_IN',
+      name: 'Log in',
+      kind: 'LATENCY',
+      slo: 'SLO6',
+      value: 230,
+      unit: 'ms',
+      limit: 1000,
+      aboveSlo: false,
+    },
+    {
+      id: 'LOG_IN_ERRORS',
+      name: 'Log in',
+      kind: 'SERVER_ERRORS',
+      slo: 'SLO6',
+      value: 2.5,
+      unit: '%',
+      limit: 1,
+      aboveSlo: true,
+    },
+    {
+      id: 'API_SERVER_ERRORS',
+      name: 'Whole API',
+      kind: 'SERVER_ERRORS',
+      slo: 'SLO5',
+      value: 0.4,
+      unit: '%',
+      limit: 1,
+      aboveSlo: false,
+    },
+    {
+      id: 'TELEMETRY_LAG',
+      name: 'Scooter telemetry',
+      kind: 'TELEMETRY_LAG',
+      slo: 'SLO2',
+      value: 1.5,
+      unit: 's',
+      limit: 5,
+      aboveSlo: false,
+    },
+  ],
+}
+
 export const AVAILABLE_SCOOTERS = [
   { code: 'AV-01', type: 'STANDARD', batteryPercent: 80 },
   { code: 'AV-08', type: 'LONG_RANGE', batteryPercent: 35 },
