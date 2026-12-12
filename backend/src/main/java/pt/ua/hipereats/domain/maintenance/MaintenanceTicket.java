@@ -5,14 +5,15 @@ import java.util.Objects;
 
 /**
  * A maintenance ticket of a scooter (BR8), opened when a use ends with low battery or after a fault
- * (HE-34), or when an operator or a technician sends an available scooter to maintenance (HE-200). An
- * operator assigns it to a technician (HE-202). The closing (HE-203) comes with its story.
+ * (HE-34), when an available scooter reports a fault (HE-197), or when an operator or a technician sends
+ * it to maintenance (HE-200). An operator assigns it to a technician (HE-202). The closing (HE-203)
+ * comes with its story.
  *
  * @param id           null until the ticket is stored
  * @param faultCode    the fault the scooter reported; null unless the reason is {@link TicketReason#FAULT}
  * @param description  what the operator wrote; null unless the reason is {@link TicketReason#OPERATOR_REPORT}
  * @param dueAt        the SLA deadline (BR9)
- * @param bookingId    the use that ended when the ticket was opened; null for a problem an operator noticed
+ * @param bookingId    the use that ended when the ticket was opened; null when the scooter was available
  * @param technicianId the account of the technician the ticket is assigned to; null while it is open
  */
 public record MaintenanceTicket(
@@ -60,9 +61,14 @@ public record MaintenanceTicket(
                 null, scooterCode, TicketReason.LOW_BATTERY, null, null, TicketStatus.OPEN, at, dueAt, bookingId, null);
     }
 
-    /** An open ticket for a scooter that reported a fault during its use. */
+    /**
+     * An open ticket for a scooter that reported a fault: during a use, opened when it ends (HE-34), or
+     * while it was available (HE-197).
+     *
+     * @param bookingId the use that ended; null when the scooter was available
+     */
     public static MaintenanceTicket fault(
-            String scooterCode, String faultCode, Instant at, Instant dueAt, long bookingId) {
+            String scooterCode, String faultCode, Instant at, Instant dueAt, Long bookingId) {
         return new MaintenanceTicket(
                 null, scooterCode, TicketReason.FAULT, faultCode, null, TicketStatus.OPEN, at, dueAt, bookingId, null);
     }

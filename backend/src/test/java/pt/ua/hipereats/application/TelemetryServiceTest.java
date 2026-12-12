@@ -9,10 +9,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import pt.ua.hipereats.application.port.in.RecordTelemetryUseCase.Result;
 import pt.ua.hipereats.application.port.out.BookingRepository;
@@ -97,13 +99,25 @@ class TelemetryServiceTest {
         }
     }
 
+    private final List<String> reportedFaults = new ArrayList<>();
+    private boolean faultHandlingFails;
     private final FakeTelemetryRepository repository = new FakeTelemetryRepository();
     private final FakeBookingRepository bookings = new FakeBookingRepository();
     private final FakeUseDistanceRepository distances = new FakeUseDistanceRepository();
     private static final Duration MAX_FUTURE_SKEW = Duration.ofSeconds(30);
     private final Clock clock = Clock.fixed(T0.toInstant(), ZoneId.of("Europe/Lisbon"));
-    private final TelemetryService service =
-            new TelemetryService(repository, bookings, distances, clock, MAX_FUTURE_SKEW);
+    private final TelemetryService service = new TelemetryService(
+            repository,
+            bookings,
+            distances,
+            (scooterCode, fault, reportedAt) -> {
+                reportedFaults.add(scooterCode + " " + fault + " " + reportedAt);
+                if (faultHandlingFails) {
+                    throw new IllegalStateException("database down");
+                }
+            },
+            clock,
+            MAX_FUTURE_SKEW);
 
     /** 0.001 degrees of latitude is about 111.2 m, that is 0.111 km. */
     private static final String ONE_MILLIDEGREE_IN_KM = "0.111";
@@ -223,6 +237,53 @@ class TelemetryServiceTest {
         assertThat(service.latestFor("AV-01")).isEmpty();
     }
 
+    private static TelemetryReading faultyReading(int secondsAfterT0) {
+        return new TelemetryReading("AV-01", T0.plusSeconds(secondsAfterT0), 80, 40.64, -8.65, true, "BRAKE_FAULT");
+    }
+
+    @Test
+    @Requirement("HE-197")
+    @DisplayName("BR8: the fault of a reading is handed over with its scooter and the time of the reading")
+    void whenAReadingHasAFault_thenTheFaultIsReported() {
+        service.record(faultyReading(5));
+
+        assertThat(reportedFaults).containsExactly("AV-01 BRAKE_FAULT 2026-11-25T19:40:05Z");
+    }
+
+    @Test
+    @Requirement("HE-197")
+    @DisplayName("BR8: a reading without a fault reports none")
+    void whenAReadingHasNoFault_thenNoFaultIsReported() {
+        service.record(reading("AV-01", 0, 80));
+
+        assertThat(reportedFaults).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-197")
+    @DisplayName("BR8: an old or future reading with a fault is ignored, also its fault")
+    void whenAnIgnoredReadingHasAFault_thenNoFaultIsReported() {
+        service.record(reading("AV-01", 5, 80));
+
+        service.record(faultyReading(0));
+        service.record(faultyReading(31));
+
+        assertThat(reportedFaults).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-197")
+    void whenTheFaultCannotBeHandled_thenTheReadingIsStillRecordedAndTheNextOneTriesAgain() {
+        faultHandlingFails = true;
+
+        Result first = service.record(faultyReading(0));
+        Result second = service.record(faultyReading(5));
+
+        assertThat(first).isEqualTo(Result.RECORDED);
+        assertThat(second).isEqualTo(Result.RECORDED);
+        assertThat(reportedFaults).hasSize(2);
+    }
+
     @Test
     @Requirement("HE-198")
     void whenAUseIsInProgress_thenTheDistanceBetweenConsecutiveReadingsIsAddedToTheUse() {
@@ -284,8 +345,13 @@ class TelemetryServiceTest {
         OffsetDateTime startedAt = OffsetDateTime.parse("2026-11-25T23:55:00Z");
         useInProgress(7L, "AV-01", startedAt);
         Clock afterMidnight = Clock.fixed(Instant.parse("2026-11-26T00:05:00Z"), ZoneId.of("Europe/Lisbon"));
-        TelemetryService overMidnight =
-                new TelemetryService(repository, bookings, distances, afterMidnight, MAX_FUTURE_SKEW);
+        TelemetryService overMidnight = new TelemetryService(
+                repository,
+                bookings,
+                distances,
+                (scooterCode, fault, reportedAt) -> {},
+                afterMidnight,
+                MAX_FUTURE_SKEW);
 
         overMidnight.record(new TelemetryReading(
                 "AV-01", OffsetDateTime.parse("2026-11-25T23:58:00Z"), 80, 40.640, -8.65, true, null));

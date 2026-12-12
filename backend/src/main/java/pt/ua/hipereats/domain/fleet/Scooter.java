@@ -70,8 +70,8 @@ public record Scooter(String code, ScooterType type, ScooterState state, long st
     }
 
     /**
-     * The operator or a technician noticed a problem: only an available scooter goes to maintenance, so
-     * that it is not booked (HE-200, BR8).
+     * The operator or a technician noticed a problem (HE-200), or the scooter reported a fault in its
+     * telemetry (HE-197): only an available scooter goes to maintenance, so that it is not booked (BR8).
      */
     public Scooter sendToMaintenance() {
         return changeState(ScooterState.MAINTENANCE, EnumSet.of(ScooterState.AVAILABLE));

@@ -79,7 +79,6 @@ class EndUseServiceTest {
     private final List<Shift> shifts = new ArrayList<>();
     private final List<StoreLocation> stores = new ArrayList<>();
     private final Map<String, TelemetryReading> telemetry = new HashMap<>();
-    private final Map<String, TelemetryReading> faults = new HashMap<>();
     private final List<MaintenanceTicket> tickets = new ArrayList<>();
     private final Map<Long, Charge> charges = new HashMap<>();
     private final FakePaymentGateway payments = new FakePaymentGateway();
@@ -127,6 +126,11 @@ class EndUseServiceTest {
 
     private void lockedAt(GeoPosition position, int battery) {
         telemetry.put("AV-01", reading(now.minusSeconds(5), position, battery, true, null));
+    }
+
+    /** The use as the platform keeps it after the scooter reported a fault (HE-197). */
+    private void faultDuringTheUse(String fault) {
+        bookings.put(USE_ID, bookings.get(USE_ID).reportFault(fault));
     }
 
     private EndUseService service() {
@@ -212,7 +216,6 @@ class EndUseServiceTest {
                         telemetry.put(reading.scooterCode(), reading);
                     }
                 },
-                code -> Optional.ofNullable(faults.get(code)),
                 new MaintenanceTicketRepository() {
                     @Override
                     public MaintenanceTicket save(MaintenanceTicket ticket) {
@@ -484,7 +487,7 @@ class EndUseServiceTest {
     @Requirement("HE-34")
     @DisplayName("BR8: a fault reported during the use sends the scooter to maintenance when the use ends")
     void whenTheScooterReportedAFaultDuringTheUse_thenItGoesToMaintenanceWithATicketForTheFault() {
-        faults.put("AV-01", reading(at("19:20"), AVEIRO_POSITION, 70, false, "BRAKE"));
+        faultDuringTheUse("BRAKE");
 
         endAsRita();
 
@@ -501,7 +504,6 @@ class EndUseServiceTest {
     void whenTheLockedReadingReportsAFault_thenTheScooterGoesToMaintenance() {
         TelemetryReading faulty = reading(now, Positions.north(AVEIRO_POSITION, 10), 60, true, "BRAKE");
         telemetry.put("AV-01", faulty);
-        faults.put("AV-01", faulty);
 
         endAsRita();
 
@@ -514,22 +516,10 @@ class EndUseServiceTest {
 
     @Test
     @Requirement("HE-34")
-    @DisplayName("BR8: a fault reported before the use started is not this use's")
-    void whenTheFaultWasReportedBeforeTheUseStarted_thenTheScooterIsAvailable() {
-        faults.put("AV-01", reading(at("18:50"), AVEIRO_POSITION, 70, true, "BRAKE"));
-
-        endAsRita();
-
-        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.AVAILABLE);
-        assertThat(tickets).isEmpty();
-    }
-
-    @Test
-    @Requirement("HE-34")
     @DisplayName("BR8: low battery and a fault open one ticket, for the fault")
     void whenTheUseEndsWithLowBatteryAfterAFault_thenOneTicketIsOpenedForTheFault() {
         lockedAt(Positions.north(AVEIRO_POSITION, 10), 10);
-        faults.put("AV-01", reading(at("19:20"), AVEIRO_POSITION, 30, false, "BRAKE"));
+        faultDuringTheUse("BRAKE");
 
         endAsRita();
 
@@ -559,7 +549,7 @@ class EndUseServiceTest {
     @Requirement("HE-200")
     @DisplayName("BR9: the deadline of a fault ticket counts from the end of the use, not from the fault")
     void whenAUseEndsAtPeakAfterAFault_thenTheTicketIsDueTwoHoursAfterTheEnd() {
-        faults.put("AV-01", reading(at("19:20"), AVEIRO_POSITION, 70, false, "BRAKE"));
+        faultDuringTheUse("BRAKE");
 
         endAsRita();
 

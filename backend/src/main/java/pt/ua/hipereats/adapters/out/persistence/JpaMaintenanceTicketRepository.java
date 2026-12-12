@@ -6,12 +6,14 @@ import org.springframework.stereotype.Component;
 import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
 import pt.ua.hipereats.application.port.out.OpenTicketRepository;
 import pt.ua.hipereats.application.port.out.TicketAtStore;
+import pt.ua.hipereats.application.port.out.UnresolvedFaultQuery;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 import pt.ua.hipereats.domain.maintenance.TicketStatus;
 
-/** The maintenance tickets in PostgreSQL (HE-34, HE-62, HE-202). */
+/** The maintenance tickets in PostgreSQL (HE-34, HE-62, HE-197, HE-202). */
 @Component
-class JpaMaintenanceTicketRepository implements MaintenanceTicketRepository, OpenTicketRepository {
+class JpaMaintenanceTicketRepository
+        implements MaintenanceTicketRepository, OpenTicketRepository, UnresolvedFaultQuery {
 
     private final MaintenanceTicketJpaRepository tickets;
 
@@ -39,5 +41,10 @@ class JpaMaintenanceTicketRepository implements MaintenanceTicketRepository, Ope
         return tickets.findByStatusNot(TicketStatus.RESOLVED).stream()
                 .map(row -> new TicketAtStore(row.ticket().toDomain(), row.storeName(), row.technicianName()))
                 .toList();
+    }
+
+    @Override
+    public boolean hasUnresolvedTicket(String scooterCode, String faultCode) {
+        return tickets.existsByScooterCodeAndFaultCodeAndStatusNot(scooterCode, faultCode, TicketStatus.RESOLVED);
     }
 }

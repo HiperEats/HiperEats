@@ -30,4 +30,7 @@ interface MaintenanceTicketJpaRepository extends JpaRepository<MaintenanceTicket
             + " left join UserAccountEntity a on a.id = t.technicianId"
             + " where t.status <> :status")
     List<TicketRow> findByStatusNot(@Param("status") TicketStatus status);
+
+    /** Whether the scooter has a ticket for this fault in another status, e.g. not resolved (HE-197). */
+    boolean existsByScooterCodeAndFaultCodeAndStatusNot(String scooterCode, String faultCode, TicketStatus status);
 }
