@@ -47,6 +47,16 @@ groups:
         annotations:
           summary: p95 of the operator dashboard above 1 s
 
+      # The reports of the chain manager (HE-484, HE-485), all together.
+      - alert: ReportsSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le) (
+            rate(http_server_requests_seconds_bucket{method="GET", uri=~"/api/v1/reports/.*"}[5m]))) > 1
+        labels:
+          slo: SLO4
+        annotations:
+          summary: p95 of the reports above 1 s
+
       - alert: LoginSlow
         expr: |
           histogram_quantile(0.95, sum by (le) (
@@ -81,12 +91,13 @@ groups:
 
       # Also needed: when the database or Keycloak is down while the token is checked, the 503 is
       # recorded with uri="UNKNOWN" and not with the path of the flow.
-      # The requests for the metrics and for the health (/healthz) are not part of the API.
+      # The requests for the metrics and for the health (/healthz) are not part of the API, nor the page
+      # of the technology metrics (HE-485), which answers 503 itself while Prometheus is down.
       - alert: ApiServerErrors
         expr: |
-          sum(rate(http_server_requests_seconds_count{uri!~"/actuator.*|/healthz", status=~"5.."}[5m]))
-            / sum(rate(http_server_requests_seconds_count{uri!~"/actuator.*|/healthz"}[5m])) > 0.01
-          and sum(increase(http_server_requests_seconds_count{uri!~"/actuator.*|/healthz", status=~"5.."}[5m])) >= 2
+          sum(rate(http_server_requests_seconds_count{uri!~"/actuator.*|/healthz|/api/v1/reports/performance", status=~"5.."}[5m]))
+            / sum(rate(http_server_requests_seconds_count{uri!~"/actuator.*|/healthz|/api/v1/reports/performance"}[5m])) > 0.01
+          and sum(increase(http_server_requests_seconds_count{uri!~"/actuator.*|/healthz|/api/v1/reports/performance", status=~"5.."}[5m])) >= 2
         labels:
           slo: SLO5
         annotations:

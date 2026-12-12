@@ -47,9 +47,9 @@ Not part of the four flows, and not changed here:
 
 | SLO | Target | State in `dev` |
 |---|---|---|
-| SLO2 | p95 telemetry lag < 5 s at 10 readings/s | no timer measures it yet; the simulator sends 6 readings/s by default |
+| SLO2 | p95 telemetry lag < 5 s at 10 readings/s | timer `hipereats.telemetry.lag` (HE-478); the simulator sends 6 readings/s by default |
 | SLO3 | 50 concurrent requests for the same scooter: 1 accepted, 49 refused with 409 | `POST /api/v1/bookings` |
-| SLO4 | p95 of the operator dashboard and reports < 1 s with 20 concurrent users | `GET /api/v1/stores/fleet-state`; `/reports/*` does not exist yet |
+| SLO4 | p95 of the operator dashboard and reports < 1 s with 20 concurrent users | `GET /api/v1/stores/fleet-state`; `GET /api/v1/reports/...` (HE-484, HE-485) |
 
 ## How they are measured
 
@@ -125,6 +125,24 @@ avg_over_time(up{job="hipereats-backend"}[7d]) < 0.98
 - Prometheus runs on the same VM (HE-478), so an outage of the VM leaves no samples and does not lower the result:
   SLO8 covers the backend, not the VM. With less than 7 days of data, report the period it covers.
 - k6 measures at the client, with the network; Prometheus measures inside the backend, so its values are usually lower.
+
+### Technology metrics page (HE-485)
+
+The chain manager and the admin see the current values on the page *Technology metrics*
+(`GET /api/v1/reports/performance`), over the last 5 minutes: the p95 latency and the share of server errors of each
+flow above, the p95 latency of the reports (SLO4), the share of server errors of the whole API and the p95
+telemetry lag. The backend reads them from Prometheus (`PROMETHEUS_URL`, set only in `docker-compose.prod.yml`; see
+`docs/deployment.md`) with the expressions of the alerts, all at once within 5 seconds.
+
+- **Limits:** in `PlatformSlo`, in the unit of the page. `SloAlertsAgreementTest` fails when a query or a limit of
+  the page differs from its alert in `infra/prometheus/slo-alerts.yml`.
+- **Highlight:** a value above its limit, compared as the page shows it (2 decimals). A value at the limit meets
+  the SLO, as in the alerts, so the page shows the limit as "≤".
+- **Differences from the alerts:** the page shows the share of errors as it is, from the first error; the alerts
+  wait for a second error in the 5 minutes, so as not to fire for a single one. With no requests in the window a
+  metric has no value and the page says so, instead of saying the SLO is met.
+- **Its own errors:** while Prometheus is down the page answers 503. Those answers are left out of the errors of
+  the whole API, on the page, in `ApiServerErrors` and on the dashboard.
 
 ## Open points
 
