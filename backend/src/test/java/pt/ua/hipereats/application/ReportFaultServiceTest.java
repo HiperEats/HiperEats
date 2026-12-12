@@ -74,11 +74,6 @@ class ReportFaultServiceTest {
                             public Optional<MaintenanceTicket> findAndLock(long id) {
                                 return findById(id);
                             }
-
-                            @Override
-                            public List<MaintenanceTicket> findAll() {
-                                return List.copyOf(tickets);
-                            }
                         },
                         (code, faultCode) -> tickets.stream()
                                 .anyMatch(ticket ->
@@ -286,7 +281,7 @@ class ReportFaultServiceTest {
             return Optional.ofNullable(byId.get(id));
         }
 
-        /** Part of the port on dev (HE-33). */
+        @Override
         public Optional<Booking> findByIdAgain(long id) {
             return findById(id);
         }
