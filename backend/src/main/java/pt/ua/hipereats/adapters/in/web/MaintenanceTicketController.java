@@ -31,8 +31,8 @@ import pt.ua.hipereats.domain.maintenance.TicketStatus;
 
 /**
  * REST resource of the maintenance tickets. An operator or a technician opens one by sending a scooter
- * to maintenance (HE-200); only an operator assigns them (HE-202); the assigned technician, or an operator,
- * closes them (HE-203).
+ * to maintenance (HE-200); only an operator assigns them (HE-202); an operator closes any of them, and a technician
+ * closes one with no technician or one assigned to them (HE-203).
  */
 @RestController
 @RequestMapping("/api/v1/maintenance-tickets")
@@ -55,19 +55,27 @@ public class MaintenanceTicketController {
         this.tickets = tickets;
     }
 
-    /** Every ticket, so that the operator can choose which one to assign (HE-202). */
+    /**
+     * The tickets (HE-202, HE-203): an operator gets every ticket, to choose which one to assign; a technician gets
+     * the tickets they can close.
+     */
     @GetMapping
-    @PreAuthorize("hasRole('OPERATOR')")
+    @PreAuthorize("hasAnyRole('OPERATOR', 'TECHNICIAN')")
     @Operation(
-            summary = "List the maintenance tickets (operator)",
-            description = "HE-202: every ticket, in order of id, with its status and the technician it is assigned to,"
-                    + " if any.")
+            summary = "List the maintenance tickets (operator, technician)",
+            description = "HE-202: an operator gets every ticket, in order of id, with its status and the technician it"
+                    + " is assigned to, if any. HE-203: a technician gets the tickets they can close: those not resolved"
+                    + " yet, which have no technician or are assigned to them.")
     @ApiResponse(responseCode = "200", description = "The tickets, in order of id")
-    @ApiResponse(responseCode = "403", description = "Not an operator")
-    public List<MaintenanceTicketResponse> list() {
-        return tickets.listTickets().stream()
-                .map(MaintenanceTicketResponse::from)
-                .toList();
+    @ApiResponse(responseCode = "403", description = "Not an operator or a technician")
+    public List<MaintenanceTicketResponse> list(Authentication user) {
+        List<MaintenanceTicket> visible =
+                isOperator(user) ? tickets.listTickets() : tickets.listClosableBy(user.getName());
+        return visible.stream().map(MaintenanceTicketResponse::from).toList();
+    }
+
+    private static boolean isOperator(Authentication user) {
+        return user.getAuthorities().stream().anyMatch(authority -> "ROLE_OPERATOR".equals(authority.getAuthority()));
     }
 
     /** An operator, or a technician, sends an available scooter to maintenance, which opens its ticket. */
@@ -144,9 +152,7 @@ public class MaintenanceTicketController {
     }
 
     private static void requireOperator(Authentication user) {
-        boolean operator =
-                user.getAuthorities().stream().anyMatch(authority -> "ROLE_OPERATOR".equals(authority.getAuthority()));
-        if (!operator) {
+        if (!isOperator(user)) {
             throw new AccessDeniedException("Only an operator assigns a ticket");
         }
     }

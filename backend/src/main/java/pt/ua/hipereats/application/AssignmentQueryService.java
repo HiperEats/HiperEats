@@ -9,6 +9,7 @@ import pt.ua.hipereats.application.port.out.UserAccountRepository;
 import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.account.UserAccount;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
+import pt.ua.hipereats.domain.maintenance.TicketStatus;
 
 /** What the operator reads to assign a maintenance ticket (HE-202): the tickets and the active technicians. */
 @Service
@@ -25,6 +26,17 @@ public class AssignmentQueryService implements MaintenanceTicketQuery, Technicia
     @Override
     public List<MaintenanceTicket> listTickets() {
         return tickets.findAll();
+    }
+
+    @Override
+    public List<MaintenanceTicket> listClosableBy(String technicianEmail) {
+        return accounts.findByEmail(UserAccount.normalizeEmail(technicianEmail))
+                .map(technician -> tickets.findAll().stream()
+                        .filter(ticket -> ticket.status() != TicketStatus.RESOLVED)
+                        .filter(ticket -> ticket.technicianId() == null
+                                || ticket.technicianId().equals(technician.id()))
+                        .toList())
+                .orElse(List.of());
     }
 
     @Override
