@@ -4,7 +4,8 @@ import { loadSession } from '../auth/session'
 import { json, loggedInAs, renderAt, stubApi } from '../test/helpers'
 
 // The page where the operator finds a scooter by its code and changes its state: activates and
-// deactivates it (HE-180, API of HE-30) and retires it (HE-181, API of HE-37).
+// deactivates it (HE-180, API of HE-30), retires it (HE-181, API of HE-37) and sends it to
+// maintenance (HE-200).
 
 const SCOOTER = '/api/v1/scooters/SC-001'
 const STORES = '/api/v1/stores'
@@ -536,6 +537,310 @@ describe('Scooters page', () => {
       const notice = await within(found).findByRole('status')
       expect(notice).toHaveTextContent('Scooter SC-001 is now Retired.')
       await vi.waitFor(() => expect(notice).toHaveFocus())
+    })
+  })
+
+  describe('sending to maintenance (HE-200)', () => {
+    const TICKETS = '/api/v1/maintenance-tickets'
+    const FAILED = 'The scooter could not be sent to maintenance. Try again.'
+
+    function ticket(dueAt = '2026-12-10T21:00:00Z') {
+      return {
+        id: 12,
+        scooterCode: 'SC-001',
+        reason: 'OPERATOR_REPORT',
+        description: 'Brake lever is loose',
+        status: 'OPEN',
+        openedAt: '2026-12-10T14:30:00Z',
+        dueAt,
+      }
+    }
+
+    function ticketsSent() {
+      return fetch.mock.calls.filter(([url]) => url === TICKETS)
+    }
+
+    function scooterReads() {
+      return fetch.mock.calls.filter(([url]) => url === SCOOTER)
+    }
+
+    /** Finds an available scooter and opens the form; POST answers what `send` returns. */
+    async function openForm(send = () => json(500, null), responses = scooterApi('AVAILABLE')) {
+      openAsOperator({ ...responses, [TICKETS]: send })
+      find()
+      const found = await screen.findByTestId('scooter')
+      fireEvent.click(within(found).getByRole('button', { name: 'Send to maintenance' }))
+      return { found, form: screen.getByTestId('maintenance-form'), reason: screen.getByLabelText('Reason') }
+    }
+
+    function submit(reason, text) {
+      fireEvent.change(reason, { target: { value: text } })
+      const send = screen.getByRole('button', { name: 'Send' })
+      // A real click moves the focus to the button; fireEvent does not.
+      send.focus()
+      fireEvent.click(send)
+    }
+
+    /** Answers the first read with an available scooter and the next ones with what `again` returns. */
+    function readAgain(again) {
+      let reads = 0
+      return {
+        [SCOOTER]: () => {
+          reads += 1
+          return reads === 1 ? json(200, scooter('AVAILABLE')) : again()
+        },
+      }
+    }
+
+    const refused = () => json(409, { status: 409, detail: 'Scooter SC-001 cannot go from RESERVED to MAINTENANCE' })
+
+    it('when the scooter is available, Send to maintenance is enabled and has no hint', async () => {
+      const found = await findScooter('AVAILABLE')
+
+      const send = within(found).getByRole('button', { name: 'Send to maintenance' })
+      expect(send).toBeEnabled()
+      expect(send).toHaveAccessibleDescription('')
+    })
+
+    it.each(['INACTIVE', 'RESERVED', 'IN_USE', 'MAINTENANCE'])(
+      'when the scooter is %s, Send to maintenance is disabled and says why',
+      async (state) => {
+        const found = await findScooter(state)
+
+        const send = within(found).getByRole('button', { name: 'Send to maintenance' })
+        expect(send).toBeDisabled()
+        expect(send).toHaveAccessibleDescription('Only an available scooter can be sent to maintenance.')
+      },
+    )
+
+    it('when Send to maintenance is clicked, asks for the reason, with the focus on it, and calls nothing yet', async () => {
+      const { form, reason } = await openForm()
+
+      expect(form).toContainElement(reason)
+      expect(reason).toHaveValue('')
+      expect(reason).toHaveFocus()
+      expect(ticketsSent()).toHaveLength(0)
+    })
+
+    it('when the form is open, the state buttons of the page cannot be used', async () => {
+      const { found } = await openForm()
+
+      for (const name of ['Activate', 'Deactivate', 'Retire', 'Send to maintenance']) {
+        expect(within(found).getByRole('button', { name }), name).toBeDisabled()
+      }
+    })
+
+    it.each([
+      { way: 'Cancel', close: () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' })) },
+      { way: 'Escape', close: () => fireEvent.keyDown(screen.getByLabelText('Reason'), { key: 'Escape' }) },
+    ])('when $way closes the form, calls nothing and the focus goes back to its button', async ({ close }) => {
+      const { found, reason } = await openForm()
+      fireEvent.change(reason, { target: { value: 'Brake lever is loose' } })
+
+      close()
+
+      expect(screen.queryByTestId('maintenance-form')).not.toBeInTheDocument()
+      expect(ticketsSent()).toHaveLength(0)
+      await vi.waitFor(() => expect(within(found).getByRole('button', { name: 'Send to maintenance' })).toHaveFocus())
+    })
+
+    it('when the form is opened again after a cancel, it has neither the old reason nor its error', async () => {
+      const { found, reason } = await openForm()
+      submit(reason, 'a'.repeat(501))
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      fireEvent.click(within(found).getByRole('button', { name: 'Send to maintenance' }))
+
+      expect(screen.getByLabelText('Reason')).toHaveValue('')
+      expect(screen.queryByTestId('maintenance-reason-error')).not.toBeInTheDocument()
+    })
+
+    it.each([
+      { problem: 'empty', text: '', error: 'Enter the reason.' },
+      { problem: 'blank', text: ' \n ', error: 'Enter the reason.' },
+      { problem: 'longer than 500 characters', text: 'a'.repeat(501), error: 'Use at most 500 characters.' },
+    ])('when the reason is $problem, says so on the field and calls nothing', async ({ text, error }) => {
+      const { reason } = await openForm()
+
+      submit(reason, text)
+
+      expect(screen.getByTestId('maintenance-reason-error')).toHaveTextContent(error)
+      expect(reason).toBeInvalid()
+      expect(reason).toHaveAccessibleDescription(error)
+      await vi.waitFor(() => expect(reason).toHaveFocus())
+      expect(ticketsSent()).toHaveLength(0)
+    })
+
+    it.each([
+      { what: 'a reason with spaces around it', sent: 'Brake lever is loose' },
+      { what: 'a reason of exactly 500 characters without the spaces around it', sent: 'a'.repeat(500) },
+    ])('when $what is sent, posts it trimmed, with the code of the scooter and the token', async ({ sent }) => {
+      const { reason } = await openForm(() => json(201, ticket()))
+
+      submit(reason, `  ${sent}\n`)
+
+      await screen.findByTestId('scooter-notice')
+      const [, request] = ticketsSent()[0]
+      expect(request.method).toBe('POST')
+      expect(JSON.parse(request.body)).toEqual({ scooterCode: 'SC-001', reason: sent })
+      expect(request.headers.get('Authorization')).toBe('Bearer token-of-OPERATOR')
+    })
+
+    it('when the form is submitted twice while sending, sends it only once', async () => {
+      let answer
+      const { reason } = await openForm(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve
+          }),
+      )
+
+      submit(reason, 'Brake lever is loose')
+      fireEvent.submit(reason.form)
+      await act(async () => answer(json(201, ticket())))
+
+      expect(ticketsSent()).toHaveLength(1)
+    })
+
+    it('when the reason is being sent, neither Cancel nor Escape closes the form', async () => {
+      const { form, reason } = await openForm(() => new Promise(() => {}))
+
+      submit(reason, 'Brake lever is loose')
+      fireEvent.keyDown(reason, { key: 'Escape' })
+
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+      expect(form).toBeInTheDocument()
+    })
+
+    it('when the ticket is created, closes the form and shows the state Maintenance without reading it again', async () => {
+      const { found, reason } = await openForm(() => json(201, ticket()))
+
+      submit(reason, 'Brake lever is loose')
+
+      await vi.waitFor(() => expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Maintenance'))
+      expect(screen.queryByTestId('maintenance-form')).not.toBeInTheDocument()
+      expect(scooterReads()).toHaveLength(1)
+    })
+
+    it.each([
+      { season: 'winter (Lisbon is UTC)', dueAt: '2026-12-10T21:00:00Z', shown: '10 Dec, 21:00' },
+      { season: 'summer (Lisbon is UTC+1)', dueAt: '2026-07-10T20:00:00Z', shown: '10 Jul, 21:00' },
+    ])('when the ticket is due in $season, says its deadline in Lisbon time', async ({ dueAt, shown }) => {
+      const { found, reason } = await openForm(() => json(201, ticket(dueAt)))
+
+      submit(reason, 'Brake lever is loose')
+
+      const notice = await within(found).findByRole('status')
+      expect(notice).toHaveTextContent(`Scooter SC-001 is now in maintenance. Ticket 12 is due ${shown}.`)
+    })
+
+    it('when the ticket is created, moves the focus to the message that says so', async () => {
+      const { found, reason } = await openForm(() => json(201, ticket()))
+
+      submit(reason, 'Brake lever is loose')
+
+      const notice = await within(found).findByTestId('scooter-notice')
+      await vi.waitFor(() => expect(notice).toHaveFocus())
+    })
+
+    it('when the scooter is no longer available (409), closes the form, says why and reads the state again', async () => {
+      const { found, reason } = await openForm(
+        refused,
+        readAgain(() => json(200, scooter('RESERVED'))),
+      )
+
+      submit(reason, 'Brake lever is loose')
+
+      const message = await screen.findByTestId('scooter-message')
+      expect(message).toHaveTextContent('Scooter SC-001 cannot go from RESERVED to MAINTENANCE')
+      await vi.waitFor(() => expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Reserved'))
+      expect(screen.queryByTestId('maintenance-form')).not.toBeInTheDocument()
+      await vi.waitFor(() => expect(message).toHaveFocus())
+    })
+
+    it('when the API refuses it (409) but the scooter is still available, keeps the form open with its reason', async () => {
+      const { reason } = await openForm(() =>
+        json(409, { status: 409, detail: 'Another change of the same resource is in progress; try again' }),
+      )
+
+      submit(reason, 'Brake lever is loose')
+
+      const message = await screen.findByTestId('scooter-message')
+      expect(message).toHaveTextContent('Another change of the same resource is in progress; try again')
+      await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled())
+      expect(screen.getByLabelText('Reason')).toHaveValue('Brake lever is loose')
+    })
+
+    it('when the form is cancelled after a failure, the message of the failure goes away', async () => {
+      const { reason } = await openForm()
+      submit(reason, 'Brake lever is loose')
+      await screen.findByTestId('scooter-message')
+      await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled())
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      expect(screen.queryByTestId('scooter-message')).not.toBeInTheDocument()
+    })
+
+    it('when the API refuses it (409) and the scooter cannot be read again, says its state is unknown', async () => {
+      const { reason } = await openForm(
+        refused,
+        readAgain(() => Promise.reject(new TypeError('Failed to fetch'))),
+      )
+
+      submit(reason, 'Brake lever is loose')
+
+      const message = await screen.findByTestId('scooter-message')
+      await vi.waitFor(() =>
+        expect(message).toHaveTextContent('The current state could not be read. Find the scooter again.'),
+      )
+      expect(message).toHaveTextContent('Scooter SC-001 cannot go from RESERVED to MAINTENANCE')
+    })
+
+    it('when the scooter no longer exists (404), says "Scooter not found"', async () => {
+      const { reason } = await openForm(() => json(404, { status: 404, detail: 'Scooter SC-001 does not exist' }))
+
+      submit(reason, 'Brake lever is loose')
+
+      expect(await screen.findByTestId('scooter-message')).toHaveTextContent('Scooter not found')
+      expect(screen.queryByTestId('scooter')).not.toBeInTheDocument()
+    })
+
+    it.each([
+      {
+        failure: 'the API refuses the reason (400)',
+        send: () => json(400, { status: 400, detail: 'The reason is not valid' }),
+        says: 'The reason is not valid',
+      },
+      { failure: 'the API fails with no message (500)', send: () => json(500, null), says: FAILED },
+      {
+        failure: 'the backend cannot be reached',
+        send: () => Promise.reject(new TypeError('Failed to fetch')),
+        says: FAILED,
+      },
+    ])('when $failure, says so and keeps the form open with its reason', async ({ send, says }) => {
+      const { found, reason } = await openForm(send)
+
+      submit(reason, 'Brake lever is loose')
+
+      const message = await screen.findByTestId('scooter-message')
+      expect(message).toHaveTextContent(says)
+      await vi.waitFor(() => expect(message).toHaveFocus())
+      expect(screen.getByLabelText('Reason')).toHaveValue('Brake lever is loose')
+      await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled())
+      expect(within(found).getByTestId('scooter-state')).toHaveTextContent('Available')
+    })
+
+    it('when another scooter is found, closes the form', async () => {
+      await openForm(undefined, {
+        ...scooterApi('AVAILABLE'),
+        '/api/v1/scooters/SC-002': json(200, { ...scooter('AVAILABLE'), code: 'SC-002' }),
+      })
+
+      find('SC-002')
+
+      await vi.waitFor(() => expect(screen.getByTestId('scooter-code')).toHaveTextContent('SC-002'))
+      expect(screen.queryByTestId('maintenance-form')).not.toBeInTheDocument()
     })
   })
 })

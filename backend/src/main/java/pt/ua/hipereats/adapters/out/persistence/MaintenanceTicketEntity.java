@@ -13,7 +13,7 @@ import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 import pt.ua.hipereats.domain.maintenance.TicketReason;
 import pt.ua.hipereats.domain.maintenance.TicketStatus;
 
-/** A row of {@code maintenance_tickets} (HE-34, BR8). */
+/** A row of {@code maintenance_tickets} (HE-34, BR8; the technician of HE-202). */
 @Entity
 @Table(name = "maintenance_tickets")
 class MaintenanceTicketEntity {
@@ -32,6 +32,8 @@ class MaintenanceTicketEntity {
     @Column(name = "fault_code")
     private String faultCode;
 
+    private String description;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private TicketStatus status;
@@ -39,8 +41,14 @@ class MaintenanceTicketEntity {
     @Column(name = "opened_at", nullable = false)
     private Instant openedAt;
 
+    @Column(name = "due_at", nullable = false)
+    private Instant dueAt;
+
     @Column(name = "booking_id")
     private Long bookingId;
+
+    @Column(name = "technician_id")
+    private Long technicianId;
 
     protected MaintenanceTicketEntity() {
         // for JPA
@@ -52,13 +60,17 @@ class MaintenanceTicketEntity {
         entity.scooterCode = ticket.scooterCode();
         entity.reason = ticket.reason();
         entity.faultCode = ticket.faultCode();
+        entity.description = ticket.description();
         entity.status = ticket.status();
         entity.openedAt = ticket.openedAt();
+        entity.dueAt = ticket.dueAt();
         entity.bookingId = ticket.bookingId();
+        entity.technicianId = ticket.technicianId();
         return entity;
     }
 
     MaintenanceTicket toDomain() {
-        return new MaintenanceTicket(id, scooterCode, reason, faultCode, status, openedAt, bookingId);
+        return new MaintenanceTicket(
+                id, scooterCode, reason, faultCode, description, status, openedAt, dueAt, bookingId, technicianId);
     }
 }

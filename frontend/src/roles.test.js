@@ -19,11 +19,19 @@ describe('roles', () => {
       { id: 'scooter-details', path: '/scooters/:code', title: 'Scooter', roles: ['OPERATOR'], inMenu: false },
     ]
 
-    expect(menuOf('OPERATOR', pages).map((page) => page.id)).toEqual(['scooters', 'register-scooter', 'fleet'])
+    expect(menuOf('OPERATOR', pages).map((page) => page.id)).toEqual([
+      'scooters',
+      'register-scooter',
+      'fleet',
+      'maintenance-tickets',
+      'tickets',
+    ])
     expect(pagesOf('OPERATOR', pages).map((page) => page.id)).toEqual([
       'scooters',
       'register-scooter',
       'fleet',
+      'maintenance-tickets',
+      'tickets',
       'scooter-details',
     ])
   })

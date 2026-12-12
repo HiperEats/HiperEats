@@ -17,4 +17,6 @@ interface BookingJpaRepository extends JpaRepository<BookingEntity, Long> {
     Optional<BookingEntity> findFirstByCourierIdAndStatusIn(long courierId, Collection<BookingStatus> statuses);
 
     List<BookingEntity> findByStatus(BookingStatus status);
+
+    Optional<BookingEntity> findFirstByScooterCodeAndStatus(String scooterCode, BookingStatus status);
 }

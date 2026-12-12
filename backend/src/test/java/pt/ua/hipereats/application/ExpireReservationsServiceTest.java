@@ -181,6 +181,11 @@ class ExpireReservationsServiceTest {
         }
 
         @Override
+        public Optional<Booking> findInUseByScooter(String scooterCode) {
+            return Optional.empty();
+        }
+
+        @Override
         public List<Booking> findReservations() {
             if (listed != null) {
                 return new ArrayList<>(listed);

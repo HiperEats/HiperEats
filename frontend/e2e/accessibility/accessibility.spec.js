@@ -5,11 +5,14 @@ import {
   AVAILABLE_SCOOTERS,
   FLEET_STATE,
   logInAs,
+  MAINTENANCE_TICKETS,
+  OPEN_TICKETS,
   reply,
   scooter,
   shiftToday,
   STORES,
   stubApi,
+  TECHNICIANS,
   USE_IN_PROGRESS,
 } from './api'
 
@@ -86,6 +89,25 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expectNoSeriousViolations(page, testInfo, 'retire confirmation')
   })
 
+  test('whenTheOperatorSendsAScooterToMaintenance_thenTheFormAndItsErrorHaveNoSeriousViolations', async ({
+    page,
+  }, testInfo) => {
+    await stubApi(page, { '/api/v1/scooters/AV-01': scooter('AVAILABLE'), '/api/v1/stores': STORES })
+    await logInAs(page, 'OPERATOR')
+    await page.goto('/scooters')
+    await page.getByLabel('Scooter code').fill('AV-01')
+    await page.getByTestId('find-submit').click()
+    await expect(page.getByTestId('scooter')).toBeVisible()
+
+    await page.getByTestId('scooter-maintenance').click()
+    await expect(page.getByTestId('maintenance-form')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'maintenance form')
+
+    await page.getByTestId('maintenance-submit').click()
+    await expect(page.getByTestId('maintenance-reason-error')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'maintenance form without a reason')
+  })
+
   test('whenTheOperatorRegistersAScooter_thenTheFormHasNoSeriousViolations', async ({ page }, testInfo) => {
     await stubApi(page, { '/api/v1/stores': STORES })
     await logInAs(page, 'OPERATOR')
@@ -104,6 +126,16 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await page.goto('/fleet')
     await expect(page.getByRole('region', { name: 'Aveiro' })).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'fleet of two stores')
+  })
+
+  test('whenTheOperatorOpensTheMaintenanceTickets_thenTheTableAndTheChoicesHaveNoSeriousViolations', async ({
+    page,
+  }, testInfo) => {
+    await stubApi(page, { '/api/v1/maintenance-tickets': MAINTENANCE_TICKETS, '/api/v1/technicians': TECHNICIANS })
+    await logInAs(page, 'OPERATOR')
+    await page.goto('/maintenance-tickets')
+    await expect(page.getByRole('table')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'open, assigned and resolved tickets')
   })
 
   test('whenTheCourierSearchesAvailableScooters_thenTheResultsHaveNoSeriousViolations', async ({ page }, testInfo) => {
@@ -169,14 +201,25 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expectNoSeriousViolations(page, testInfo, 'shift not loaded')
   })
 
-  /** The technician's home page (tickets, not built yet) with the menu of the role. */
-  test('whenTheTechnicianLogsIn_thenTheHomePageAndMenuHaveNoSeriousViolations', async ({ page }, testInfo) => {
-    await stubApi(page)
+  /** The technician's home page: the open tickets (HE-62), with the menu of the role. */
+  test('whenTheTechnicianLogsIn_thenTheTicketsAndMenuHaveNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/maintenance-tickets': OPEN_TICKETS })
     await logInAs(page, 'TECHNICIAN')
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'Tickets' })).toBeVisible()
+    await expect(page.getByTestId('ticket-mark')).toHaveCount(2)
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'technician home')
+  })
+
+  test('whenTheTicketsCannotBeLoaded_thenTheErrorHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, {
+      '/api/v1/maintenance-tickets': reply(500, { title: 'Internal Server Error', status: 500 }),
+    })
+    await logInAs(page, 'TECHNICIAN')
+    await page.goto('/tickets')
+    await expect(page.getByTestId('tickets-error')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'tickets not loaded')
   })
 
   /** The chain manager's home page (reports, not built yet) with the menu of the role. */

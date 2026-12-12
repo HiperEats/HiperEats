@@ -2,19 +2,24 @@ import { useEffect, useRef, useState } from 'react'
 import { problemMessage, sendJson, apiFetch } from '../api/client'
 import ScooterDetails from '../components/ScooterDetails'
 import { stateLabel } from '../scooters'
+import MaintenanceForm from './MaintenanceForm'
+import { dueTime } from '../tickets'
 
 // The operator finds a scooter by its code and changes its state: activates and deactivates it
-// (HE-180, API of HE-30) and retires it (HE-181, API of HE-37). There is no endpoint that lists
-// the scooters of a store, so the page works on one scooter at a time.
+// (HE-180, API of HE-30), retires it (HE-181, API of HE-37) and sends it to maintenance with a
+// ticket (HE-200). There is no endpoint that lists the scooters of a store, so the page works on one
+// scooter at a time.
 
 const NOT_FOUND = 'Scooter not found'
 const READ_FAILED = 'The scooter could not be read. Try again.'
 const CHANGE_FAILED = 'The state could not be changed. Try again.'
+const MAINTENANCE_FAILED = 'The scooter could not be sent to maintenance. Try again.'
 const STATE_UNKNOWN = 'The current state could not be read. Find the scooter again.'
 
 // The state changes of the operator: the state each one sets, the states it starts from (Product
 // Specification, 3.3; the backend checks them again) and what its button says when it is disabled.
-// Retiring cannot be undone, so it is confirmed first.
+// The ones with `asks` ask the operator something first: retiring cannot be undone, so it is
+// confirmed; a scooter goes to maintenance with a reason.
 const STATE_ACTIONS = [
   {
     label: 'Activate',
@@ -35,8 +40,16 @@ const STATE_ACTIONS = [
     target: 'RETIRED',
     from: ['INACTIVE'],
     testId: 'scooter-retire',
-    confirm: true,
+    asks: true,
     hint: 'Only an inactive scooter can be retired.',
+  },
+  {
+    label: 'Send to maintenance',
+    target: 'MAINTENANCE',
+    from: ['AVAILABLE'],
+    testId: 'scooter-maintenance',
+    asks: true,
+    hint: 'Only an available scooter can be sent to maintenance.',
   },
 ]
 
@@ -93,11 +106,13 @@ export default function ScootersPage({ title }) {
   const [scooter, setScooter] = useState(null)
   const [message, setMessage] = useState(null)
   const [busy, setBusy] = useState(false)
-  const [confirmingRetire, setConfirmingRetire] = useState(false)
-  // Counts the times the operator closed the retire confirmation without retiring: the focus then
-  // goes back to Retire, where it was before the confirmation opened.
-  const [retireCancelled, setRetireCancelled] = useState(0)
-  const retireRef = useRef(null)
+  // The target of the state change that is asking the operator something, if any: RETIRED (the
+  // confirmation is open) or MAINTENANCE (the form is open).
+  const [asking, setAsking] = useState(null)
+  // Counts the times the operator cancelled what was asked: the focus then goes back to the button
+  // that opened it.
+  const [cancelled, setCancelled] = useState(0)
+  const openerRef = useRef(null)
   const [notice, setNotice] = useState(null)
   // Counts the finished changes: after each one the focus moves to its result (the notice or the
   // error), since the button that was clicked is disabled while the change runs.
@@ -113,10 +128,10 @@ export default function ScootersPage({ title }) {
   }, [changes])
 
   useEffect(() => {
-    if (retireCancelled > 0) {
-      retireRef.current?.focus()
+    if (cancelled > 0) {
+      openerRef.current?.focus()
     }
-  }, [retireCancelled])
+  }, [cancelled])
 
   async function find(event) {
     event.preventDefault()
@@ -127,7 +142,7 @@ export default function ScootersPage({ title }) {
     }
     setCodeError(null)
     setMessage(null)
-    setConfirmingRetire(false)
+    setAsking(null)
     setNotice(null)
     setBusy(true)
     const result = await readScooter(wanted)
@@ -136,26 +151,29 @@ export default function ScootersPage({ title }) {
     setBusy(false)
   }
 
-  /** Asks the API for the new state; a refused change shows why and reads the scooter again. */
-  async function changeState(state) {
+  /**
+   * Asks the API for a change of the scooter: `send` makes the request and `done` shows its answer.
+   * A refused change (409) shows why and reads the scooter again. A failure that can be tried again,
+   * such as a 409 that finds the scooter in the same state, leaves the maintenance form open.
+   */
+  async function change(send, done, failed) {
     if (busy) {
       return
     }
     setMessage(null)
-    setConfirmingRetire(false)
     setNotice(null)
     setBusy(true)
     try {
-      const response = await sendJson(scooterPath(scooter.code), 'PATCH', { state })
+      const response = await send()
       if (response.ok) {
-        const changed = await response.json()
-        setScooter(changed)
-        setNotice(`Scooter ${changed.code} is now ${stateLabel(changed.state)}.`)
+        done(await response.json())
+        setAsking(null)
       } else if (response.status === 404) {
         setScooter(null)
         setMessage(NOT_FOUND)
+        setAsking(null)
       } else {
-        const refused = await problemMessage(response, CHANGE_FAILED)
+        const refused = await problemMessage(response, failed)
         setMessage(refused)
         if (response.status === 409) {
           const current = await readScooter(scooter.code)
@@ -164,27 +182,61 @@ export default function ScootersPage({ title }) {
           } else {
             setMessage(`${refused} ${STATE_UNKNOWN}`)
           }
+          if (current.scooter?.state !== scooter.state) {
+            setAsking(null)
+          }
         }
       }
     } catch {
-      setMessage(CHANGE_FAILED)
+      setMessage(failed)
     } finally {
       setBusy(false)
       setChanges((count) => count + 1)
     }
   }
 
+  function changeState(state) {
+    setAsking(null)
+    return change(
+      () => sendJson(scooterPath(scooter.code), 'PATCH', { state }),
+      (changed) => {
+        setScooter(changed)
+        setNotice(`Scooter ${changed.code} is now ${stateLabel(changed.state)}.`)
+      },
+      CHANGE_FAILED,
+    )
+  }
+
+  function sendToMaintenance(reason) {
+    return change(
+      () => sendJson('/api/v1/maintenance-tickets', 'POST', { scooterCode: scooter.code, reason }),
+      ({ id, scooterCode, dueAt }) => {
+        // The answer is the ticket, not the scooter: creating it is what changes the state.
+        setScooter({ ...scooter, state: 'MAINTENANCE' })
+        const due = dueTime(dueAt)
+        setNotice(`Scooter ${scooterCode} is now in maintenance. Ticket ${id} is due ${due}.`)
+      },
+      MAINTENANCE_FAILED,
+    )
+  }
+
   const canRetire = scooter?.state === 'INACTIVE'
 
-  function cancelRetire() {
-    setConfirmingRetire(false)
-    setRetireCancelled((count) => count + 1)
+  function ask(event, target) {
+    openerRef.current = event.currentTarget
+    setAsking(target)
+  }
+
+  function cancel() {
+    setAsking(null)
+    setMessage(null)
+    setCancelled((count) => count + 1)
   }
 
   /** Escape cancels; Tab and Shift+Tab stay on the buttons of the confirmation, which is modal. */
   function confirmationKeyDown(event) {
     if (event.key === 'Escape') {
-      cancelRetire()
+      cancel()
     } else if (event.key === 'Tab') {
       const buttons = [...event.currentTarget.querySelectorAll('button:not(:disabled)')]
       const [edge, next] = event.shiftKey ? [buttons[0], buttons.at(-1)] : [buttons.at(-1), buttons[0]]
@@ -237,14 +289,13 @@ export default function ScootersPage({ title }) {
             // A button the current state does not allow is disabled and says why, in a hint below the
             // buttons tied to it with aria-describedby.
             <div className="actions">
-              {STATE_ACTIONS.map(({ label, target, from, testId, confirm }) => (
+              {STATE_ACTIONS.map(({ label, target, from, testId, asks }) => (
                 <button
                   key={target}
                   type="button"
-                  ref={confirm ? retireRef : undefined}
-                  disabled={busy || confirmingRetire || !from.includes(scooter.state)}
+                  disabled={busy || asking !== null || !from.includes(scooter.state)}
                   aria-describedby={from.includes(scooter.state) ? undefined : `${testId}-hint`}
-                  onClick={() => (confirm ? setConfirmingRetire(true) : changeState(target))}
+                  onClick={(event) => (asks ? ask(event, target) : changeState(target))}
                   data-testid={testId}
                 >
                   {label}
@@ -257,7 +308,7 @@ export default function ScootersPage({ title }) {
               ))}
             </div>
           )}
-          {confirmingRetire && canRetire && (
+          {asking === 'RETIRED' && canRetire && (
             // Retiring cannot be undone, so the operator confirms it with the scooter's code in view.
             // It is modal: the state buttons are disabled while it is open and the focus stays in it.
             // The focus starts on Cancel, the safe choice; Escape cancels too, and the focus goes
@@ -282,12 +333,13 @@ export default function ScootersPage({ title }) {
                 >
                   Yes, retire {scooter.code}
                 </button>
-                <button type="button" autoFocus onClick={cancelRetire} data-testid="retire-cancel">
+                <button type="button" autoFocus onClick={cancel} data-testid="retire-cancel">
                   Cancel
                 </button>
               </div>
             </div>
           )}
+          {asking === 'MAINTENANCE' && <MaintenanceForm busy={busy} onSend={sendToMaintenance} onCancel={cancel} />}
         </section>
       )}
     </section>

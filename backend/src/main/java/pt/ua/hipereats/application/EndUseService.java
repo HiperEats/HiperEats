@@ -6,14 +6,17 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
 import pt.ua.hipereats.application.port.in.ActiveBookingQuery;
 import pt.ua.hipereats.application.port.in.EndUseUseCase;
 import pt.ua.hipereats.application.port.out.BookingRepository;
+import pt.ua.hipereats.application.port.out.ChargeRepository;
 import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
-import pt.ua.hipereats.application.port.out.ScooterFaultRepository;
+import pt.ua.hipereats.application.port.out.PaymentGateway;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
 import pt.ua.hipereats.application.port.out.ShiftRepository;
 import pt.ua.hipereats.application.port.out.StoreLocation;
@@ -25,11 +28,14 @@ import pt.ua.hipereats.domain.booking.Booking;
 import pt.ua.hipereats.domain.booking.BookingRefusedException;
 import pt.ua.hipereats.domain.booking.BookingStatus;
 import pt.ua.hipereats.domain.booking.OvertimeRule;
+import pt.ua.hipereats.domain.charge.Charge;
+import pt.ua.hipereats.domain.charge.PaymentFailedException;
 import pt.ua.hipereats.domain.fleet.GeoPosition;
 import pt.ua.hipereats.domain.fleet.LowBatteryRule;
 import pt.ua.hipereats.domain.fleet.ParkingAreaRule;
 import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
+import pt.ua.hipereats.domain.maintenance.SlaRule;
 import pt.ua.hipereats.domain.shift.Shift;
 import pt.ua.hipereats.domain.telemetry.TelemetryReading;
 
@@ -40,12 +46,16 @@ import pt.ua.hipereats.domain.telemetry.TelemetryReading;
  * exists and is in progress, it is this courier's, the scooter reports that it is locked (BR12) within
  * the parking area of its own store (BR12), and not at another store (BR6). Then the overtime is
  * charged to the chain (BR7), and the scooter is available again, or in maintenance with an open
- * ticket when its battery is at or below the alert level or it reported a fault during the use (BR8).
+ * ticket when its battery is at or below the alert level or it reported a fault during the use (BR8);
+ * the ticket is due by the SLA (BR9). The charge is recorded with the end, and paid through the payment
+ * gateway once the end is stored (HE-204): a refused payment leaves the charge FAILED, and the use still ends.
  */
 @Service
 public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
 
     /** Shifts of the platform last a few hours; the one a use started in began less than a day before. */
+    private static final Logger log = LoggerFactory.getLogger(EndUseService.class);
+
     private static final Duration LONGEST_SHIFT = Duration.ofDays(1);
 
     private final UserAccountRepository accounts;
@@ -54,13 +64,15 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
     private final ShiftRepository shifts;
     private final StoreLocationRepository stores;
     private final TelemetryRepository telemetry;
-    private final ScooterFaultRepository faults;
     private final MaintenanceTicketRepository tickets;
     private final ParkingAreaRule parkingArea;
     private final OvertimeRule overtimeRule;
     private final LowBatteryRule lowBattery;
+    private final SlaRule sla;
     private final Clock clock;
     private final TransactionOperations transaction;
+    private final ChargeRepository charges;
+    private final PaymentGateway payments;
 
     @SuppressWarnings("java:S107") // one port or rule per dependency
     public EndUseService(
@@ -70,31 +82,37 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
             ShiftRepository shifts,
             StoreLocationRepository stores,
             TelemetryRepository telemetry,
-            ScooterFaultRepository faults,
             MaintenanceTicketRepository tickets,
             ParkingAreaRule parkingArea,
             OvertimeRule overtimeRule,
             LowBatteryRule lowBattery,
+            SlaRule sla,
             Clock clock,
-            TransactionOperations transaction) {
+            TransactionOperations transaction,
+            ChargeRepository charges,
+            PaymentGateway payments) {
         this.accounts = accounts;
         this.bookings = bookings;
         this.scooters = scooters;
         this.shifts = shifts;
         this.stores = stores;
         this.telemetry = telemetry;
-        this.faults = faults;
         this.tickets = tickets;
         this.parkingArea = parkingArea;
         this.overtimeRule = overtimeRule;
         this.lowBattery = lowBattery;
+        this.sla = sla;
         this.clock = clock;
         this.transaction = transaction;
+        this.charges = charges;
+        this.payments = payments;
     }
 
     @Override
     public Booking end(String courierEmail, long bookingId) {
-        return transaction.execute(status -> endInTransaction(courierEmail, bookingId));
+        Ending ending = transaction.execute(status -> endInTransaction(courierEmail, bookingId));
+        ending.pendingCharge().ifPresent(this::payOvertime);
+        return ending.booking();
     }
 
     @Override
@@ -104,7 +122,10 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
                 .flatMap(courier -> bookings.findActiveByCourier(courier.id()));
     }
 
-    private Booking endInTransaction(String courierEmail, long bookingId) {
+    /** The ended use, and its overtime charge still to pay, if the use had overtime after the grace (BR7). */
+    private record Ending(Booking booking, Optional<Charge> pendingCharge) {}
+
+    private Ending endInTransaction(String courierEmail, long bookingId) {
         Instant now = clock.instant();
         UserAccount courier = accounts.findByEmail(UserAccount.normalizeEmail(courierEmail))
                 .orElseThrow(() -> new NoActiveUseException(bookingId));
@@ -135,18 +156,44 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
         }
         checkParkedAtItsStore(scooter, new GeoPosition(reading.latitude(), reading.longitude()));
 
-        BigDecimal charge = overtimeRule.charge(overtimeRule.overtime(use.startedAt(), shiftEnd(use), now));
-        Booking ended = bookings.save(use.end(now, charge));
+        BigDecimal overtimeCharge = overtimeRule.charge(overtimeRule.overtime(use.startedAt(), shiftEnd(use), now));
+        Booking ended = bookings.save(use.end(now, overtimeCharge));
+        // Recorded in the same transaction as the end; paid once the end is stored (see end).
+        Optional<Charge> pendingCharge = overtimeCharge.signum() > 0
+                ? Optional.of(charges.save(Charge.overtime(bookingId, overtimeCharge, now)))
+                : Optional.empty();
 
         Optional<String> fault = faultDuring(use, reading);
         if (fault.isPresent() || lowBattery.isLow(reading.batteryPercent())) {
             scooters.update(scooter.endUseInMaintenance(), scooter.state());
-            tickets.save(fault.map(code -> MaintenanceTicket.fault(scooter.code(), code, now, bookingId))
-                    .orElseGet(() -> MaintenanceTicket.lowBattery(scooter.code(), now, bookingId)));
+            Instant dueAt = sla.deadlineFor(now);
+            tickets.save(fault.map(code -> MaintenanceTicket.fault(scooter.code(), code, now, dueAt, bookingId))
+                    .orElseGet(() -> MaintenanceTicket.lowBattery(scooter.code(), now, dueAt, bookingId)));
         } else {
             scooters.update(scooter.endUse(), scooter.state());
         }
-        return ended;
+        return new Ending(ended, pendingCharge);
+    }
+
+    /**
+     * BR7: the charge is paid after the end is stored, outside the transaction, so that a slow payment does
+     * not hold the scooter. A refusal or no answer leaves the charge FAILED; it is not retried in the MVP.
+     */
+    private void payOvertime(Charge pending) {
+        String reference;
+        try {
+            reference = payments.charge(pending);
+        } catch (PaymentFailedException refusedOrSilent) {
+            // The reason has the Stripe error code, never the key; it is what the chain's staff follow up on.
+            log.warn(
+                    "Charge {} of use {} was not paid: {}",
+                    pending.id(),
+                    pending.bookingId(),
+                    refusedOrSilent.getMessage());
+            charges.save(pending.failed());
+            return;
+        }
+        charges.save(pending.paid(reference));
     }
 
     /** BR12 and BR6: the scooter is locked within the parking area of its own store, not of another. */
@@ -195,13 +242,14 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
                         new IllegalStateException("Shift " + use.shiftId() + " of use " + use.id() + " not found"));
     }
 
-    /** The fault the scooter reported during the use (BR8), if any: in its latest reading or before it. */
+    /**
+     * The fault the scooter reported during the use (BR8), if any: in its latest reading, or the one
+     * stored on the use (HE-197), even if later readings report none.
+     */
     private Optional<String> faultDuring(Booking use, TelemetryReading latest) {
         if (latest.fault() != null) {
             return Optional.of(latest.fault());
         }
-        return faults.findLatestFault(use.scooterCode())
-                .filter(reading -> !reading.timestamp().toInstant().isBefore(use.startedAt()))
-                .map(TelemetryReading::fault);
+        return Optional.ofNullable(use.faultCode());
     }
 }

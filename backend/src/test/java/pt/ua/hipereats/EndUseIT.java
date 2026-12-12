@@ -19,6 +19,7 @@ import java.util.concurrent.Future;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -34,7 +35,8 @@ import pt.ua.hipereats.domain.telemetry.TelemetryReading;
 /**
  * Ending a use through the REST API, on the whole application and a real PostgreSQL (HE-34): two
  * requests that end the same use at once. Only the row lock of the database orders them, so a test
- * with in-memory ports cannot show it.
+ * with in-memory ports cannot show it. Also the deadline stored with the ticket of a use that ends
+ * with low battery (HE-200), with the rule values of {@code application.properties}.
  */
 @IntegrationTest
 class EndUseIT {
@@ -99,10 +101,14 @@ class EndUseIT {
 
     /** A use started at 11:30 of a scooter that has just reported that it is locked at the store. */
     private long useOfALockedScooter() {
+        return useOfALockedScooter(60);
+    }
+
+    private long useOfALockedScooter(int battery) {
         String code = FleetTestData.uniqueCode();
         data.addScooter(store, code, ScooterType.STANDARD, ScooterState.IN_USE);
         telemetry.record(new TelemetryReading(
-                code, clock.instant().atOffset(ZoneOffset.UTC), 60, LATITUDE, LONGITUDE, true, null));
+                code, clock.instant().atOffset(ZoneOffset.UTC), battery, LATITUDE, LONGITUDE, true, null));
         return jdbc.sql("INSERT INTO bookings (courier_id, scooter_code, status, delivery_address,"
                         + " delivery_distance_km, shift_id, started_at)"
                         + " VALUES (:courier, :code, 'IN_USE', 'Rua Direita 10, Aveiro', 1, :shift, :started)"
@@ -117,6 +123,10 @@ class EndUseIT {
 
     private int end(CountDownLatch go, long useId) throws InterruptedException {
         go.await();
+        return end(useId);
+    }
+
+    private int end(long useId) {
         return client.patch()
                 .uri("/api/v1/bookings/{id}", useId)
                 .header("Authorization", "Bearer " + token)
@@ -155,5 +165,22 @@ class EndUseIT {
         } finally {
             pool.shutdown();
         }
+    }
+
+    @Test
+    @Requirement("HE-200")
+    @DisplayName("BR9: the ticket of a use that ends off-peak with low battery is stored with its deadline")
+    void whenAUseEndsOffPeakWithLowBattery_thenTheStoredTicketIsDueTwoHoursAfterTheNextPeakStarts() {
+        clock.setTimeOfToday(LocalTime.of(14, 30));
+        long useId = useOfALockedScooter(15);
+
+        int status = end(useId);
+
+        assertThat(status).isEqualTo(200);
+        assertThat(jdbc.sql("SELECT due_at FROM maintenance_tickets WHERE booking_id = :use")
+                        .param("use", useId)
+                        .query(Instant.class)
+                        .single())
+                .isEqualTo(at(LocalTime.of(21, 0)));
     }
 }
