@@ -48,7 +48,7 @@ public class PrometheusPlatformMetrics implements PlatformMetricsSource {
     private static final String API_REQUESTS = "uri!~\"/actuator.*|/healthz|/api/v1/reports/performance\"";
 
     private final RestClient http;
-    private final Duration deadline;
+    private final Duration timeLimit;
 
     @Autowired
     public PrometheusPlatformMetrics(@Value("${hipereats.metrics.prometheus-url:}") String prometheusUrl) {
@@ -56,7 +56,7 @@ public class PrometheusPlatformMetrics implements PlatformMetricsSource {
     }
 
     PrometheusPlatformMetrics(String prometheusUrl, Duration deadline) {
-        this.deadline = deadline;
+        this.timeLimit = deadline;
         if (prometheusUrl == null || prometheusUrl.isBlank()) {
             this.http = null;
             return;
@@ -76,32 +76,33 @@ public class PrometheusPlatformMetrics implements PlatformMetricsSource {
             throw new PlatformMetricsUnavailableException(
                     "No Prometheus is configured: set PROMETHEUS_URL (only production has one)", null);
         }
-        long deadlineNanos = System.nanoTime() + deadline.toNanos();
-        ExecutorService queries = Executors.newVirtualThreadPerTaskExecutor();
-        try {
-            Map<PlatformSlo, Future<OptionalDouble>> pending = new EnumMap<>(PlatformSlo.class);
-            for (PlatformSlo slo : slos) {
-                pending.put(slo, queries.submit(() -> read(slo)));
+        long deadlineNanos = System.nanoTime() + timeLimit.toNanos();
+        try (ExecutorService queries = Executors.newVirtualThreadPerTaskExecutor()) {
+            try {
+                Map<PlatformSlo, Future<OptionalDouble>> pending = new EnumMap<>(PlatformSlo.class);
+                for (PlatformSlo slo : slos) {
+                    pending.put(slo, queries.submit(() -> read(slo)));
+                }
+                Map<PlatformSlo, OptionalDouble> values = new EnumMap<>(PlatformSlo.class);
+                for (Map.Entry<PlatformSlo, Future<OptionalDouble>> entry : pending.entrySet()) {
+                    long left = Math.max(0, deadlineNanos - System.nanoTime());
+                    values.put(entry.getKey(), entry.getValue().get(left, TimeUnit.NANOSECONDS));
+                }
+                return values;
+            } finally {
+                // Interrupts the queries still running, so close() does not wait for their answers.
+                queries.shutdownNow();
             }
-            Map<PlatformSlo, OptionalDouble> values = new EnumMap<>(PlatformSlo.class);
-            for (Map.Entry<PlatformSlo, Future<OptionalDouble>> entry : pending.entrySet()) {
-                long left = Math.max(0, deadlineNanos - System.nanoTime());
-                values.put(entry.getKey(), entry.getValue().get(left, TimeUnit.NANOSECONDS));
-            }
-            return values;
         } catch (ExecutionException e) {
             if (e.getCause() instanceof PlatformMetricsUnavailableException unavailable) {
                 throw unavailable;
             }
             throw new PlatformMetricsUnavailableException("Prometheus could not be read", e.getCause());
         } catch (TimeoutException e) {
-            throw new PlatformMetricsUnavailableException("Prometheus did not answer within " + deadline, e);
+            throw new PlatformMetricsUnavailableException("Prometheus did not answer within " + timeLimit, e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new PlatformMetricsUnavailableException("Interrupted while reading Prometheus", e);
-        } finally {
-            // Does not wait for the queries still running: they stop at their read timeout.
-            queries.shutdownNow();
         }
     }
 
