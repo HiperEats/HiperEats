@@ -36,6 +36,52 @@ export const FLEET_STATE = [
   },
 ]
 
+/** The open tickets by deadline (HE-62), one of each mark and reason. */
+export const OPEN_TICKETS = [
+  {
+    id: 1,
+    scooterCode: 'AV-02',
+    storeName: 'Aveiro',
+    reason: 'FAULT',
+    faultCode: 'BRAKE',
+    description: null,
+    status: 'ASSIGNED',
+    openedAt: '2026-12-10T11:00:00Z',
+    dueAt: '2026-12-10T13:00:00Z',
+    slaStatus: 'BREACHED',
+    technicianId: 8,
+    technicianName: 'Tiago',
+  },
+  {
+    id: 2,
+    scooterCode: 'IL-01',
+    storeName: 'Ílhavo',
+    reason: 'OPERATOR_REPORT',
+    faultCode: null,
+    description: 'Brake lever is loose',
+    status: 'OPEN',
+    openedAt: '2026-12-10T12:00:00Z',
+    dueAt: '2026-12-10T14:00:00Z',
+    slaStatus: 'AT_RISK',
+    technicianId: null,
+    technicianName: null,
+  },
+  {
+    id: 3,
+    scooterCode: 'AV-05',
+    storeName: 'Aveiro',
+    reason: 'LOW_BATTERY',
+    faultCode: null,
+    description: null,
+    status: 'OPEN',
+    openedAt: '2026-12-10T14:30:00Z',
+    dueAt: '2026-12-10T21:00:00Z',
+    slaStatus: 'ON_TIME',
+    technicianId: null,
+    technicianName: null,
+  },
+]
+
 export const AVAILABLE_SCOOTERS = [
   { code: 'AV-01', type: 'STANDARD', batteryPercent: 80 },
   { code: 'AV-08', type: 'LONG_RANGE', batteryPercent: 35 },

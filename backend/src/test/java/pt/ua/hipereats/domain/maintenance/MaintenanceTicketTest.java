@@ -61,6 +61,18 @@ class MaintenanceTicketTest {
 
     @Test
     @Requirement("HE-202")
+    void whenAnOperatorsReportIsAssigned_thenItKeepsItsDescriptionAndDeadline() {
+        MaintenanceTicket ticket = MaintenanceTicket.reportedByOperator("AV-01", "Brake lever is loose", NOW, DUE)
+                .withId(5L);
+
+        MaintenanceTicket assigned = ticket.assignTo(42L);
+
+        assertThat(assigned.description()).isEqualTo("Brake lever is loose");
+        assertThat(assigned.dueAt()).isEqualTo(DUE);
+    }
+
+    @Test
+    @Requirement("HE-202")
     void whenAnAssignedTicketIsAssignedToAnotherTechnician_thenTheNewTechnicianHasIt() {
         MaintenanceTicket ticket = new MaintenanceTicket(
                 5L, "AV-01", TicketReason.LOW_BATTERY, null, null, TicketStatus.ASSIGNED, NOW, DUE, 7L, 42L);
