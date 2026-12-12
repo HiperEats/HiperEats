@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -123,9 +124,12 @@ class SloAlertsAgreementTest {
         assertThat(compact(PrometheusPlatformMetrics.query(slo)))
                 .contains(compact(selector.substring(0, selector.length() - 1)) + ",status=~\"5..\"}")
                 .contains(compact(selector) + "[5m]");
-        assertThat(expressionOf("FlowServerErrors"))
-                .matches(".*/api/v1/\\([^)]*(?<=[(|])" + Pattern.quote(uri) + "(?=[|)]).*")
-                .contains(">" + measuredLimit(slo));
+        String alert = expressionOf("FlowServerErrors");
+        Matcher flows = Pattern.compile("/api/v1/\\(([^)]*)\\)").matcher(alert);
+
+        assertThat(flows.find()).isTrue();
+        assertThat(flows.group(1).split("\\|")).contains(uri);
+        assertThat(alert).contains(">" + measuredLimit(slo));
     }
 
     @ParameterizedTest
