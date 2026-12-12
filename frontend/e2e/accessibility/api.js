@@ -49,6 +49,32 @@ export const MAINTENANCE_TICKETS = [
   { id: 3, scooterCode: 'AV-06', reason: 'LOW_BATTERY', status: 'RESOLVED', technicianId: 21 },
 ]
 
+/** The business KPIs of two stores in November 2026 (HE-484); Ílhavo has no data, so its KPIs are zero. */
+export const BUSINESS_KPIS = [
+  {
+    storeId: 1,
+    storeName: 'Aveiro',
+    from: '2026-11-01',
+    to: '2026-11-30',
+    uses: 45,
+    usesPerDay: 1.5,
+    utilizationPercent: 3.13,
+    slaCompliancePercent: 87.5,
+    averageTimeToRepairMinutes: 95,
+  },
+  {
+    storeId: 2,
+    storeName: 'Ílhavo',
+    from: '2026-11-01',
+    to: '2026-11-30',
+    uses: 0,
+    usesPerDay: 0,
+    utilizationPercent: 0,
+    slaCompliancePercent: null,
+    averageTimeToRepairMinutes: 0,
+  },
+]
+
 /** The active technicians an operator can assign a ticket to (HE-202). */
 export const TECHNICIANS = [
   { id: 21, name: 'Ana Costa', email: 'ana@example.test' },

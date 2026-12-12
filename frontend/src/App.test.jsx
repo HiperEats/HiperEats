@@ -9,7 +9,7 @@ import { IN_ONE_HOUR, json, loggedInAs, renderAt, stubApi } from './test/helpers
  * fleet state of HE-61 is shared by two roles; the courier's shift, HE-214; the courier's use, HE-34).
  */
 const ROLES = [
-  { role: 'ADMIN', page: 'Accounts', menu: ['Accounts'] },
+  { role: 'ADMIN', page: 'Accounts', menu: ['Accounts', 'Reports'] },
   {
     role: 'OPERATOR',
     page: 'Scooters',
