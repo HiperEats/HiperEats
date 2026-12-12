@@ -20,6 +20,7 @@ import pt.ua.hipereats.application.InvalidCredentialsException;
 import pt.ua.hipereats.application.NoActiveUseException;
 import pt.ua.hipereats.application.NotAnActiveTechnicianException;
 import pt.ua.hipereats.application.PasswordRejectedException;
+import pt.ua.hipereats.application.PlatformMetricsUnavailableException;
 import pt.ua.hipereats.application.ReservationExpiredException;
 import pt.ua.hipereats.domain.account.InvalidAccountException;
 import pt.ua.hipereats.domain.booking.BookingNotFoundException;
@@ -64,6 +65,15 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 : "Logging in is not available";
         return ProblemDetail.forStatusAndDetail(
                 HttpStatus.SERVICE_UNAVAILABLE, what + " right now. Try again in a few seconds.");
+    }
+
+    /** Prometheus could not be read (HE-485): nobody did anything wrong, so 503. */
+    @ExceptionHandler(PlatformMetricsUnavailableException.class)
+    ProblemDetail platformMetricsUnavailable(PlatformMetricsUnavailableException exception) {
+        logger.warn("Platform metrics unavailable: " + exception.getMessage());
+        return ProblemDetail.forStatusAndDetail(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "The platform metrics cannot be read right now. Try again in a few seconds.");
     }
 
     /** The email is the login name, so two accounts cannot share it (HE-35). */

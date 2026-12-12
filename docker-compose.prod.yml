@@ -6,6 +6,9 @@ services:
     restart: unless-stopped
   backend:
     restart: unless-stopped
+    environment:
+      # The technology metrics of the chain manager (HE-485) are read from the Prometheus below.
+      PROMETHEUS_URL: http://prometheus:9090
   frontend:
     restart: unless-stopped
   keycloak:

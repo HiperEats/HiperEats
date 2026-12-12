@@ -127,8 +127,9 @@ source of Grafana, read only when it starts (`docker compose restart grafana`).
 | `EndUseSlow` | SLO1 | p95 of ending a use > 500 ms |
 | `TelemetryLagHigh` | SLO2 | p95 of the telemetry lag > 5 s |
 | `OperatorDashboardSlow` | SLO4 | p95 of the operator dashboard > 1 s |
+| `ReportsSlow` | SLO4 | p95 of the reports of the chain manager (`/api/v1/reports/...`) > 1 s |
 | `FlowServerErrors` | SLO5 to SLO7 | more than 1 % of the requests of one flow fail with 5xx (at least 2) |
-| `ApiServerErrors` | SLO5 | the same for the whole API |
+| `ApiServerErrors` | SLO5 | the same for the whole API, except the page of the technology metrics (it fails itself while Prometheus is down) |
 | `LoginSlow` | SLO6 | p95 of logging in > 1 s |
 | `CourierQuerySlow` | SLO7 | p95 of the available scooters or of the shift > 500 ms |
 | `BackendDown` | SLO8 | the backend has not answered for 2 minutes |
@@ -138,6 +139,18 @@ Latency, errors and lag are measured over the last 5 minutes. The alerts are onl
 dashboard and in Prometheus: no email or message is sent. SLO3 (no double booking) is checked by tests.
 The first days after the installation have little history, so a short stop can already fire
 `BackendAvailabilityLow`. An outage of the whole VM leaves no data and does not count.
+
+### Technology metrics page (HE-485)
+
+The chain manager and the admin see the same values in the web UI, on the page *Technology metrics*. The backend
+reads them from this Prometheus, at `PROMETHEUS_URL` (`http://prometheus:9090`, set only in
+`docker-compose.prod.yml`). Everywhere else the variable is empty, so the page says the metrics cannot be read:
+
+- **Staging** has no Prometheus of its own, and the one of production reads only the production backend. Adding
+  staging there would mix its requests into the alerts of production. Check the page on production, or locally
+  with the command below.
+- **Development** (`docker compose up` or `./mvnw spring-boot:run`): set `PROMETHEUS_URL` to a Prometheus that
+  reads your backend, or use the production file as below.
 
 To see it on your machine, add the production file to the usual one, then open
 <http://localhost:3002>:

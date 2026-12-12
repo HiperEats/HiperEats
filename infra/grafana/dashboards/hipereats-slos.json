@@ -498,7 +498,7 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "(sum(rate(http_server_requests_seconds_count{uri!~\"/actuator.*|/healthz\", status=~\"5..\"}[5m])) or vector(0)) / sum(rate(http_server_requests_seconds_count{uri!~\"/actuator.*|/healthz\"}[5m]))",
+          "expr": "(sum(rate(http_server_requests_seconds_count{uri!~\"/actuator.*|/healthz|/api/v1/reports/performance\", status=~\"5..\"}[5m])) or vector(0)) / sum(rate(http_server_requests_seconds_count{uri!~\"/actuator.*|/healthz|/api/v1/reports/performance\"}[5m]))",
           "legendFormat": "Whole API",
           "instant": false,
           "range": true
