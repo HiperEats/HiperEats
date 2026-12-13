@@ -60,7 +60,7 @@ class PlatformHealthServiceTest {
 
     @Test
     @Requirement("HE-486")
-    void every_component_is_up_when_every_check_passes() {
+    void whenEveryCheckPasses_thenEveryComponentIsUp() {
         PlatformHealth health = service(new FakeComponents(), List.of()).check();
 
         assertThat(up(health, "backend")).isTrue();
@@ -71,7 +71,7 @@ class PlatformHealthServiceTest {
 
     @Test
     @Requirement("HE-486")
-    void the_database_is_down_when_its_check_fails_and_the_others_stay_up() {
+    void whenTheDatabaseCheckFails_thenOnlyTheDatabaseIsDown() {
         FakeComponents components = new FakeComponents();
         components.databaseUp = false;
 
@@ -84,7 +84,7 @@ class PlatformHealthServiceTest {
 
     @Test
     @Requirement("HE-486")
-    void the_broker_is_down_when_the_telemetry_subscriber_is_not_subscribed() {
+    void whenTheTelemetrySubscriberIsNotSubscribed_thenTheBrokerIsDown() {
         FakeComponents components = new FakeComponents();
         components.brokerSubscribed = false;
 
@@ -96,7 +96,7 @@ class PlatformHealthServiceTest {
 
     @Test
     @Requirement("HE-486")
-    void the_simulator_is_down_when_no_telemetry_has_arrived() {
+    void whenNoTelemetryHasArrived_thenTheSimulatorIsDown() {
         FakeComponents components = new FakeComponents();
         components.lastTelemetryAt = Optional.empty();
 
@@ -107,7 +107,7 @@ class PlatformHealthServiceTest {
 
     @Test
     @Requirement("HE-486")
-    void the_simulator_is_up_when_its_last_telemetry_is_less_than_a_minute_old() {
+    void whenTheLastTelemetryIsLessThanAMinuteOld_thenTheSimulatorIsUp() {
         FakeComponents components = new FakeComponents();
         components.lastTelemetryAt = Optional.of(NOW.minusSeconds(59));
 
@@ -118,7 +118,7 @@ class PlatformHealthServiceTest {
 
     @Test
     @Requirement("HE-486")
-    void the_simulator_is_down_when_its_last_telemetry_is_exactly_a_minute_old() {
+    void whenTheLastTelemetryIsExactlyAMinuteOld_thenTheSimulatorIsDown() {
         FakeComponents components = new FakeComponents();
         components.lastTelemetryAt = Optional.of(NOW.minusSeconds(60));
 
@@ -129,7 +129,7 @@ class PlatformHealthServiceTest {
 
     @Test
     @Requirement("HE-486")
-    void counts_the_accounts_of_each_role_and_shows_zero_for_a_role_without_accounts() {
+    void whenAccountsExistForSomeRoles_thenEachRoleIsCountedAndTheEmptyRoleShowsZero() {
         List<UserAccount> accounts =
                 List.of(account(1L, Role.COURIER), account(2L, Role.COURIER), account(3L, Role.ADMIN));
 
