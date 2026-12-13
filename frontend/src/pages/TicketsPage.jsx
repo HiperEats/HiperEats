@@ -147,7 +147,12 @@ export default function TicketsPage({ title }) {
       const response = await sendJson(`${TICKETS}/${ticket.id}`, 'PATCH', { status: 'RESOLVED', damage })
       if (response.ok) {
         setTickets((list) => list.filter((item) => item.id !== ticket.id))
-        setNotice(`Ticket ${ticket.id} is closed.`)
+        // A missing scooter is inactive after the closing (HE-205): say what happens to it next.
+        setNotice(
+          damage === 'MISSING'
+            ? `Ticket ${ticket.id} is closed. Scooter ${ticket.scooterCode} is inactive until an operator reactivates it, if it is found, or retires it.`
+            : `Ticket ${ticket.id} is closed.`,
+        )
       } else {
         setMessage(await problemMessage(response, CLOSE_FAILED))
       }

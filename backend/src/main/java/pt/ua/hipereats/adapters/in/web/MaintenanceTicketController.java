@@ -180,7 +180,7 @@ public class MaintenanceTicketController {
             TicketStatus status,
 
             @Schema(
-                    description = "HE-203, BR11: what the technician recorded about the scooter when closing it. NONE"
+                    description = "HE-205, BR11: what the technician recorded about the scooter when closing it. NONE"
                             + " (the default) when it is not damaged; NEGLIGENCE for a scooter damaged by negligence,"
                             + " MISSING for a missing one. Both are charged to the chain at the contract value. Only"
                             + " with status RESOLVED.",

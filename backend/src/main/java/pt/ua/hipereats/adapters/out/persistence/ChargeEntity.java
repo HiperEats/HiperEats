@@ -15,7 +15,7 @@ import pt.ua.hipereats.domain.charge.ChargeStatus;
 import pt.ua.hipereats.domain.charge.ChargeType;
 
 /**
- * A row of {@code charges} (HE-204, BR7; the damage charges of HE-203, BR11). The currency is always EUR, a
+ * A row of {@code charges} (HE-204, BR7; the damage charges of HE-205, BR11). The currency is always EUR, a
  * column default.
  */
 @Entity

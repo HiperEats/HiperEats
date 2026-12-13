@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import pt.ua.hipereats.domain.charge.DamageRule;
 
-/** The contract values charged to the chain for damage (BR11, HE-203), read from configuration (Product Specification, 3.2). */
+/** The contract values charged to the chain for damage (BR11, HE-205), read from configuration (Product Specification, 3.2). */
 @Configuration
 public class ChargeRulesConfiguration {
 
