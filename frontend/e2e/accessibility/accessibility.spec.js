@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import {
   ACCOUNTS,
   AVAILABLE_SCOOTERS,
+  CHARGES,
   FLEET_STATE,
   logInAs,
   MAINTENANCE_TICKETS,
@@ -230,6 +231,23 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible()
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'chain manager home')
+  })
+
+  /** The charges to the chain (HE-205), with each status mark, and the page with none. */
+  test('whenTheChainManagerListsTheCharges_thenTheListHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/charges': reply(200, CHARGES) })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/charges')
+    await expect(page.getByTestId('charge-3')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'charges')
+  })
+
+  test('whenThereAreNoCharges_thenTheEmptyListHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/charges': reply(200, []) })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/charges')
+    await expect(page.getByText('There are no charges to the chain.')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'no charges')
   })
 
   test('whenARoleOpensAPageOfAnotherRole_thenTheForbiddenPageHasNoSeriousViolations', async ({ page }, testInfo) => {

@@ -96,6 +96,43 @@ export const MAINTENANCE_TICKETS = [
 ]
 
 /** The active technicians an operator can assign a ticket to (HE-202). */
+/** The charges to the chain (HE-205): a damage charge paid, an overtime one Stripe refused, one pending. */
+export const CHARGES = [
+  {
+    id: 3,
+    bookingId: null,
+    maintenanceTicketId: 1,
+    type: 'DAMAGE',
+    amount: 900,
+    currency: 'EUR',
+    status: 'PAID',
+    chargedTo: 'CHAIN',
+    createdAt: '2026-12-13T15:05:00Z',
+  },
+  {
+    id: 2,
+    bookingId: 7,
+    maintenanceTicketId: null,
+    type: 'OVERTIME',
+    amount: 2.5,
+    currency: 'EUR',
+    status: 'FAILED',
+    chargedTo: 'CHAIN',
+    createdAt: '2026-12-12T18:40:00Z',
+  },
+  {
+    id: 1,
+    bookingId: 5,
+    maintenanceTicketId: null,
+    type: 'OVERTIME',
+    amount: 0.5,
+    currency: 'EUR',
+    status: 'PENDING',
+    chargedTo: 'CHAIN',
+    createdAt: '2026-12-12T10:15:00Z',
+  },
+]
+
 export const TECHNICIANS = [
   { id: 21, name: 'Ana Costa', email: 'ana@example.test' },
   { id: 22, name: null, email: 'bruno@example.test' },
