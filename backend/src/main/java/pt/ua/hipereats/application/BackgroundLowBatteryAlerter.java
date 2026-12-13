@@ -87,14 +87,15 @@ public class BackgroundLowBatteryAlerter implements LowBatteryAlertUseCase {
     }
 
     private void handle(String scooterCode) {
+        // The quiet period starts before the reading is handled, so that a low reading that arrives
+        // once it is handled is already dropped.
+        lastHandled.put(scooterCode, clock.instant());
         // Removed before it is handled: a low reading from now on has its own turn.
         LowReading reading = waiting.remove(scooterCode);
         try {
             alerts.alert(scooterCode, reading.batteryPercent(), reading.readAt());
         } catch (RuntimeException e) {
             log.error("Low battery of scooter {} could not be handled", scooterCode, e);
-        } finally {
-            lastHandled.put(scooterCode, clock.instant());
         }
     }
 
