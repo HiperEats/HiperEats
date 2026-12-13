@@ -17,7 +17,7 @@ import pt.ua.hipereats.application.port.in.TechnologyMetricsQuery;
 import pt.ua.hipereats.domain.metrics.MetricReading;
 import pt.ua.hipereats.domain.metrics.PlatformSlo;
 
-/** The technology-facing metrics of the platform against their SLOs (HE-485), at {@code /reports/performance}. */
+/** The technology-facing metrics of the platform against their SLOs (HE-485), at {@code /api/v1/reports/performance}. */
 @RestController
 @RequestMapping("/api/v1/reports/performance")
 @Tag(name = "Reports", description = "Usage reports, business KPIs and the technology metrics of the platform")
@@ -98,6 +98,13 @@ public class PerformanceReportController {
                         "AVAILABLE_SCOOTERS",
                         "MY_SHIFT",
                         "OPERATOR_DASHBOARD",
+                        "REPORTS",
+                        "START_USE_ERRORS",
+                        "RESERVE_ERRORS",
+                        "END_USE_ERRORS",
+                        "LOG_IN_ERRORS",
+                        "AVAILABLE_SCOOTERS_ERRORS",
+                        "MY_SHIFT_ERRORS",
                         "API_SERVER_ERRORS",
                         "TELEMETRY_LAG"
                     })

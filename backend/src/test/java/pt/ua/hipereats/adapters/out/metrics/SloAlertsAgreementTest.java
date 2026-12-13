@@ -82,6 +82,12 @@ class SloAlertsAgreementTest {
         return query.substring(start, query.indexOf("\"}", start) + 2);
     }
 
+    /** The uri of a {method="...", uri="..."} selector. */
+    private static String uriOf(String selector) {
+        int start = selector.indexOf("uri=\"") + "uri=\"".length();
+        return selector.substring(start, selector.indexOf('"', start));
+    }
+
     @ParameterizedTest
     @EnumSource(
             value = PlatformSlo.class,
@@ -99,7 +105,7 @@ class SloAlertsAgreementTest {
             names = {"AVAILABLE_SCOOTERS", "MY_SHIFT"})
     @Requirement("HE-485")
     void whenTheLatencyOfACourierQueryIsShown_thenTheAlertOfTheCourierQueriesCoversItWithTheSameLimit(PlatformSlo slo) {
-        String uri = selectorOf(slo).replaceAll(".*uri=\"([^\"]+)\".*", "$1");
+        String uri = uriOf(selectorOf(slo));
 
         assertThat(expressionOf("CourierQuerySlow")).contains(uri).endsWith(">" + measuredLimit(slo));
     }
@@ -119,7 +125,7 @@ class SloAlertsAgreementTest {
     void whenTheServerErrorsOfAFlowAreShown_thenTheyAreThoseOfTheFlowAndItsAlertHasTheSameLimit(PlatformSlo slo) {
         PlatformSlo flow = FLOW_OF_ERRORS.get(slo);
         String selector = selectorOf(flow);
-        String uri = selector.replaceAll(".*uri=\"/api/v1/([^\"]+)\".*", "$1").replace("{id}", "[{]id[}]");
+        String uri = uriOf(selector).substring("/api/v1/".length()).replace("{id}", "[{]id[}]");
 
         assertThat(compact(PrometheusPlatformMetrics.query(slo)))
                 .contains(compact(selector.substring(0, selector.length() - 1)) + ",status=~\"5..\"}")

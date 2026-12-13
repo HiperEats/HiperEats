@@ -6,7 +6,9 @@ import static org.mockito.BDDMockito.then;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.OptionalDouble;
 import org.junit.jupiter.api.Test;
@@ -97,6 +99,19 @@ class PerformanceReportControllerTest {
         assertThat(PerformanceReportController.nameOf(slo))
                 .as("name of %s", slo)
                 .isNotBlank();
+    }
+
+    /** The OpenAPI document lists every id the page can answer, so a new SLO cannot be left out of it. */
+    @Test
+    @Requirement("HE-485")
+    void whenTheMetricIdsAreDocumented_thenTheyAreEverySloOfThePage() throws NoSuchFieldException {
+        Schema id = PerformanceReportController.MetricResponse.class
+                .getDeclaredField("id")
+                .getAnnotation(Schema.class);
+
+        assertThat(id.allowableValues())
+                .containsExactly(
+                        Arrays.stream(PlatformSlo.values()).map(Enum::name).toArray(String[]::new));
     }
 
     @ParameterizedTest
