@@ -1,6 +1,7 @@
 package pt.ua.hipereats.domain.fleet;
 
 import java.time.Instant;
+import java.util.Objects;
 
 /**
  * An unlock command sent to a scooter (BR12, HE-196). A resend keeps the same {@code commandId}, so
@@ -19,23 +20,38 @@ public record UnlockCommand(
         int attempts,
         UnlockCommandStatus status) {
 
+    public UnlockCommand {
+        Objects.requireNonNull(commandId, "commandId");
+        Objects.requireNonNull(scooterCode, "scooterCode");
+        Objects.requireNonNull(firstSentAt, "firstSentAt");
+        Objects.requireNonNull(lastSentAt, "lastSentAt");
+        Objects.requireNonNull(status, "status");
+        if (attempts < 1) {
+            throw new IllegalArgumentException("a command is sent at least once");
+        }
+    }
+
     /** A command just sent for the first time. */
     public static UnlockCommand sent(String commandId, String scooterCode, Instant sentAt) {
-        throw new UnsupportedOperationException("HE-196: not implemented yet");
+        return new UnlockCommand(commandId, scooterCode, sentAt, sentAt, 1, UnlockCommandStatus.PENDING);
     }
 
     /** The same command sent once more at {@code sentAt}. */
     public UnlockCommand resentAt(Instant sentAt) {
-        throw new UnsupportedOperationException("HE-196: not implemented yet");
+        return new UnlockCommand(commandId, scooterCode, firstSentAt, sentAt, attempts + 1, status);
     }
 
     /** The command, acknowledged by the scooter. */
     public UnlockCommand acknowledged() {
-        throw new UnsupportedOperationException("HE-196: not implemented yet");
+        return withStatus(UnlockCommandStatus.ACKNOWLEDGED);
     }
 
     /** The command, given up after its last attempt. */
     public UnlockCommand unacknowledged() {
-        throw new UnsupportedOperationException("HE-196: not implemented yet");
+        return withStatus(UnlockCommandStatus.UNACKNOWLEDGED);
+    }
+
+    private UnlockCommand withStatus(UnlockCommandStatus newStatus) {
+        return new UnlockCommand(commandId, scooterCode, firstSentAt, lastSentAt, attempts, newStatus);
     }
 }
