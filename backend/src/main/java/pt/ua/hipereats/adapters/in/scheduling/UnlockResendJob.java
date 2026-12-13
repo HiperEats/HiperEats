@@ -25,6 +25,6 @@ class UnlockResendJob {
 
     @Scheduled(fixedDelayString = "${hipereats.unlock.resend-job.interval:PT1S}")
     void run() {
-        // HE-196: not implemented yet
+        resend.resendDue();
     }
 }
