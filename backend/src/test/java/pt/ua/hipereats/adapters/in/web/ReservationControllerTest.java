@@ -103,7 +103,7 @@ class ReservationControllerTest {
         assertThat(result).bodyJson().isStrictlyEqualTo("""
                 {"id": 42, "scooterCode": "AV-01", "status": "RESERVED",
                  "deliveryAddress": "Rua Direita 10, Aveiro", "deliveryDistanceKm": 1.5, "shiftId": 9,
-                 "reservedAt": "2026-12-07T19:00:00Z", "startedAt": null}
+                 "reservedAt": "2026-12-07T19:00:00Z", "startedAt": null, "lowBattery": false}
                 """);
     }
 

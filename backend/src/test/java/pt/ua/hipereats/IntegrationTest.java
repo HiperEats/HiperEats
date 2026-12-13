@@ -26,8 +26,8 @@ import org.springframework.context.annotation.Import;
  * <p>The reservation expiry job is off here (HE-33): it would run every minute on the shared test clock
  * and expire the reservations that a scenario is checking. The scenarios expire them through the use case.
  *
- * <p>The faults of the telemetry are handled when the reading is recorded, not in the background (HE-197),
- * so that a test can check the result right away.
+ * <p>The faults (HE-197) and the low-battery alerts (HE-199) of the telemetry are handled when the
+ * reading is recorded, not in the background, so that a test can check the result right away.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
@@ -36,7 +36,8 @@ import org.springframework.context.annotation.Import;
         webEnvironment = WebEnvironment.RANDOM_PORT,
         properties = {
             "hipereats.reservations.expiry-job.enabled=false",
-            "hipereats.telemetry.faults-in-background=false"
+            "hipereats.telemetry.faults-in-background=false",
+            "hipereats.telemetry.low-battery-alerts-in-background=false"
         })
 @AutoConfigureRestTestClient
 @AutoConfigureMetrics

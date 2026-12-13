@@ -14,6 +14,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -114,7 +115,7 @@ class BookingControllerTest {
         assertThat(result).bodyJson().isStrictlyEqualTo("""
                 {"id": 42, "scooterCode": "AV-01", "status": "IN_USE",
                  "deliveryAddress": "Rua Direita 10, Aveiro", "deliveryDistanceKm": 1.5, "shiftId": 9,
-                 "reservedAt": null, "startedAt": "2026-12-07T19:40:00Z"}
+                 "reservedAt": null, "startedAt": "2026-12-07T19:40:00Z", "lowBattery": false}
                 """);
     }
 
@@ -247,6 +248,32 @@ class BookingControllerTest {
                 .bodyJson()
                 .extractingPath("$.scooterCode")
                 .isEqualTo("AV-01");
+    }
+
+    @Test
+    @Requirement("HE-199")
+    @DisplayName("BR8: the courier's use shows its low-battery alert")
+    void whenTheCouriersUseHasALowBatteryAlert_thenItShowsLowBattery() {
+        given(bookings.findForCourier(RITA, 42L))
+                .willReturn(Optional.of(USE.alertLowBattery(Instant.parse("2026-12-07T19:50:00Z"))));
+
+        assertThat(mvc.get().uri(BOOKINGS + "/42").with(courier()).exchange())
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.lowBattery")
+                .isEqualTo(true);
+    }
+
+    @Test
+    @Requirement("HE-199")
+    void whenTheCouriersUseHasNoLowBatteryAlert_thenItShowsNoLowBattery() {
+        given(bookings.findForCourier(RITA, 42L)).willReturn(Optional.of(USE));
+
+        assertThat(mvc.get().uri(BOOKINGS + "/42").with(courier()).exchange())
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.lowBattery")
+                .isEqualTo(false);
     }
 
     @Test
