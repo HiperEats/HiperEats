@@ -3,6 +3,7 @@ package pt.ua.hipereats.adapters.out.telemetry;
 import jakarta.annotation.PreDestroy;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
@@ -77,7 +78,8 @@ public class MqttScooterCommandSender implements ScooterCommandSender {
     }
 
     @Override
-    public void unlock(String scooterCode) {
+    public void unlock(String scooterCode, String commandId, Instant sentAt) {
+        // HE-196: not implemented yet (the given id and time are not used)
         ScooterCommandMessage command =
                 ScooterCommandMessage.unlock(UUID.randomUUID().toString(), clock.instant());
         submit(() -> attempt(scooterCode, command, 1), Duration.ZERO);

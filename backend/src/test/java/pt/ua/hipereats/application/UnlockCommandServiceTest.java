@@ -32,17 +32,8 @@ class UnlockCommandServiceTest {
     private final MovableClock clock = new MovableClock(START);
     private final List<Sent> sent = new ArrayList<>();
     private final InMemoryUnlockCommands commands = new InMemoryUnlockCommands();
-    private final ScooterCommandSender sender = new ScooterCommandSender() {
-        @Override
-        public void unlock(String scooterCode) {
-            throw new AssertionError("the unlock command must carry its id (HE-196)");
-        }
-
-        @Override
-        public void unlock(String scooterCode, String commandId, Instant sentAt) {
-            sent.add(new Sent(scooterCode, commandId, sentAt));
-        }
-    };
+    private final ScooterCommandSender sender =
+            (scooterCode, commandId, sentAt) -> sent.add(new Sent(scooterCode, commandId, sentAt));
     private final UnlockCommandService service =
             new UnlockCommandService(commands, sender, new UnlockRetryRule(Duration.ofSeconds(10), 3), clock);
 

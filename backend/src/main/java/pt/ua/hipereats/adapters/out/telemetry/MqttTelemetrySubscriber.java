@@ -18,6 +18,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
+import pt.ua.hipereats.application.port.in.AcknowledgeUnlockUseCase;
 import pt.ua.hipereats.application.port.in.RecordTelemetryUseCase;
 import pt.ua.hipereats.domain.telemetry.TelemetryReading;
 
@@ -44,12 +45,17 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
 
     private final TelemetryProperties properties;
     private final RecordTelemetryUseCase recordTelemetry;
+    private final AcknowledgeUnlockUseCase acknowledgeUnlock;
     /** The current run, or null when stopped. */
     private Session session;
 
-    public MqttTelemetrySubscriber(TelemetryProperties properties, RecordTelemetryUseCase recordTelemetry) {
+    public MqttTelemetrySubscriber(
+            TelemetryProperties properties,
+            RecordTelemetryUseCase recordTelemetry,
+            AcknowledgeUnlockUseCase acknowledgeUnlock) {
         this.properties = properties;
         this.recordTelemetry = recordTelemetry;
+        this.acknowledgeUnlock = acknowledgeUnlock;
     }
 
     /** Can run again after {@link #stop()}: Spring stops and restarts the beans of a paused test context. */

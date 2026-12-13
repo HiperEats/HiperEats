@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
 import pt.ua.hipereats.application.port.in.AcknowledgeUnlockUseCase;
 import pt.ua.hipereats.application.port.in.ResendUnlockCommandsUseCase;
 import pt.ua.hipereats.application.port.in.UnlockScooterUseCase;
@@ -21,6 +22,7 @@ import pt.ua.hipereats.domain.fleet.UnlockRetryRule;
  * scooter that acknowledges after the last attempt did unlock: the command is then acknowledged and
  * leaves the operator's list (HE-63). This is an assumption: the specification does not say it.
  */
+@Service
 public class UnlockCommandService
         implements UnlockScooterUseCase, AcknowledgeUnlockUseCase, ResendUnlockCommandsUseCase {
 
