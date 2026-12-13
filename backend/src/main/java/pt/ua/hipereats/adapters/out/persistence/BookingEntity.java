@@ -56,6 +56,9 @@ class BookingEntity {
     @Column(name = "fault_code")
     private String faultCode;
 
+    @Column(name = "low_battery_at")
+    private Instant lowBatteryAt;
+
     protected BookingEntity() {
         // for JPA
     }
@@ -74,6 +77,7 @@ class BookingEntity {
         entity.endedAt = booking.endedAt();
         entity.overtimeCharge = booking.overtimeCharge();
         entity.faultCode = booking.faultCode();
+        entity.lowBatteryAt = booking.lowBatteryAt();
         return entity;
     }
 
@@ -90,6 +94,7 @@ class BookingEntity {
                 startedAt,
                 endedAt,
                 overtimeCharge,
-                faultCode);
+                faultCode,
+                lowBatteryAt);
     }
 }
