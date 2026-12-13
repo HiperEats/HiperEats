@@ -3,7 +3,11 @@ package pt.ua.hipereats.application;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -38,7 +42,33 @@ class BackgroundLowBatteryAlerterTest {
                 }
                 handled.add(scooter + " " + battery + " " + at);
             },
-            RULE);
+            RULE,
+            Clock.systemUTC(),
+            Duration.ZERO);
+
+    /** A clock that only moves when the test moves it. */
+    private static final class MovableClock extends Clock {
+        private Instant now = T0;
+
+        void advance(Duration duration) {
+            now = now.plus(duration);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    }
 
     private static void await(CountDownLatch latch) {
         try {
@@ -115,9 +145,35 @@ class BackgroundLowBatteryAlerterTest {
         assertThat(nextHandled()).isEqualTo("AV-02 10 2026-12-13T19:00:00Z");
     }
 
+    @Test
+    @Requirement("HE-199")
+    void whenAScooterWasJustHandled_thenItsLowReadingsAreDroppedFor30Seconds() throws Exception {
+        MovableClock clock = new MovableClock();
+        BackgroundLowBatteryAlerter quiet = new BackgroundLowBatteryAlerter(
+                (scooter, battery, at) -> handled.add(scooter + " " + battery + " " + at),
+                RULE,
+                clock,
+                Duration.ofSeconds(30));
+        quiet.alert("AV-02", 15, T0);
+        assertThat(nextHandled()).isEqualTo("AV-02 15 2026-12-13T19:00:00Z");
+
+        clock.advance(Duration.ofSeconds(29));
+        quiet.alert("AV-02", 14, T0.plusSeconds(29));
+        quiet.alert("AV-03", 14, T0.plusSeconds(29));
+        assertThat(nextHandled()).isEqualTo("AV-03 14 2026-12-13T19:00:29Z");
+
+        clock.advance(Duration.ofSeconds(1));
+        quiet.alert("AV-02", 13, T0.plusSeconds(30));
+
+        assertThat(nextHandled()).isEqualTo("AV-02 13 2026-12-13T19:00:30Z");
+        assertThat(nextHandledSoon()).isNull();
+        quiet.stop();
+    }
+
     private final ApplicationContextRunner context = new ApplicationContextRunner()
             .withBean("lowBatteryAlertService", LowBatteryAlertUseCase.class, () -> (scooter, battery, at) -> {})
             .withBean(LowBatteryRule.class, () -> RULE)
+            .withBean(Clock.class, Clock::systemUTC)
             .withUserConfiguration(BackgroundLowBatteryAlerter.class);
 
     @Test

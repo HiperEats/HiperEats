@@ -67,9 +67,9 @@ function EndedUse({ ended }) {
  * fault to maintenance (BR8); a refusal shows the reason the API gives.
  *
  * HE-199: while the use is in progress the page reads it again every 30 s (not while the tab is
- * hidden) and, once the battery of
- * the scooter reaches the low-battery level of BR8 (15 %), alerts the courier to return it to the
- * store. The API says so in `lowBattery`, which stays true for the rest of the use.
+ * hidden) and, once the battery of the scooter reaches the low-battery level of BR8 (15 %), alerts
+ * the courier to return it to the store. The API says so in `lowBattery`, which stays true for the
+ * rest of the use.
  */
 export default function MyUsePage({ title }) {
   const [booking, setBooking] = useState(undefined)
