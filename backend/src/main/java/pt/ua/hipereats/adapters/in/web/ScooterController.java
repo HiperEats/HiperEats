@@ -201,7 +201,8 @@ public class ScooterController {
                     "true lists the scooters with an unacknowledged unlock command (HE-63, operators and technicians), and then available and deliveryDistanceKm are not sent; left out by the available scooters listing (HE-31). Exactly one of available=true or unlockPending=true selects the listing.",
             schema = @Schema(type = "boolean", allowableValues = "true"))
     public List<UnacknowledgedUnlockResponse> unlockPending() {
-        // HE-63: not implemented yet
-        return List.of();
+        return unacknowledgedUnlocks.unacknowledgedUnlocks().stream()
+                .map(UnacknowledgedUnlockResponse::from)
+                .toList();
     }
 }

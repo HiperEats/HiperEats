@@ -69,8 +69,22 @@ class JdbcUnlockCommandRepository implements UnlockCommandRepository, Unacknowle
 
     @Override
     public List<UnacknowledgedUnlock> findUnacknowledged() {
-        // HE-63: not implemented yet
-        return List.of();
+        // The latest command of each scooter; the scooter is listed only if that one is unacknowledged
+        // (HE-63). Ties are ordered by code, byte by byte, so that the order never depends on the locale.
+        return jdbc.sql("SELECT latest.scooter_code, scooters.store_id, stores.name, latest.first_sent_at"
+                        + " FROM (SELECT DISTINCT ON (scooter_code) scooter_code, first_sent_at, status"
+                        + "       FROM unlock_commands"
+                        + "       ORDER BY scooter_code, first_sent_at DESC, command_id DESC) AS latest"
+                        + " JOIN scooters ON scooters.code = latest.scooter_code"
+                        + " JOIN stores ON stores.id = scooters.store_id"
+                        + " WHERE latest.status = 'UNACKNOWLEDGED'"
+                        + " ORDER BY latest.first_sent_at, latest.scooter_code COLLATE \"C\"")
+                .query((row, number) -> new UnacknowledgedUnlock(
+                        row.getString("scooter_code"),
+                        row.getLong("store_id"),
+                        row.getString("name"),
+                        row.getObject("first_sent_at", OffsetDateTime.class).toInstant()))
+                .list();
     }
 
     private static OffsetDateTime atUtc(Instant instant) {
