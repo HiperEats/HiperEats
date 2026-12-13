@@ -46,8 +46,8 @@ class PlatformHealthServiceTest {
     }
 
     private static UserAccount account(long id, Role role) {
-        return new UserAccount(id, "user" + id + "@example.test", "User " + id, role,
-                role.belongsToStore() ? 1L : null, true, null);
+        return new UserAccount(
+                id, "user" + id + "@example.test", "User " + id, role, role.belongsToStore() ? 1L : null, true, null);
     }
 
     private static boolean up(PlatformHealth health, String component) {
@@ -130,8 +130,8 @@ class PlatformHealthServiceTest {
     @Test
     @Requirement("HE-486")
     void counts_the_accounts_of_each_role_and_shows_zero_for_a_role_without_accounts() {
-        List<UserAccount> accounts = List.of(
-                account(1L, Role.COURIER), account(2L, Role.COURIER), account(3L, Role.ADMIN));
+        List<UserAccount> accounts =
+                List.of(account(1L, Role.COURIER), account(2L, Role.COURIER), account(3L, Role.ADMIN));
 
         PlatformHealth health = service(new FakeComponents(), accounts).check();
 

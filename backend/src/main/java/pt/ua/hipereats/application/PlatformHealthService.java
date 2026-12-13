@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.stereotype.Service;
 import pt.ua.hipereats.application.PlatformHealth.ComponentStatus;
 import pt.ua.hipereats.application.port.in.ListAccountsQuery;
 import pt.ua.hipereats.application.port.in.PlatformHealthQuery;
@@ -17,6 +18,7 @@ import pt.ua.hipereats.domain.account.Role;
  * and the broker are checked; the simulator is up when its telemetry arrived less than a minute ago,
  * since the simulator publishes it all the time.
  */
+@Service
 public class PlatformHealthService implements PlatformHealthQuery {
 
     /** A simulator whose last telemetry is this old or older is down. */
@@ -44,7 +46,8 @@ public class PlatformHealthService implements PlatformHealthQuery {
 
     private boolean simulatorUp() {
         Instant now = clock.instant();
-        return components.lastTelemetryAt()
+        return components
+                .lastTelemetryAt()
                 .map(at -> Duration.between(at, now).compareTo(TELEMETRY_MAX_AGE) < 0)
                 .orElse(false);
     }
