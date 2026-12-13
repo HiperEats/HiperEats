@@ -345,6 +345,62 @@ jobs:
       - name: Scan the dependencies
         uses: ./.github/actions/dependency-scan
 
+  # Container image scanning (HE-864, Q6): the images of the backend, the frontend and the simulator
+  # are built from their Dockerfiles and scanned with Trivy, like the dependencies above: the job
+  # fails on a HIGH or CRITICAL vulnerability that already has a fixed version. Exceptions go to
+  # .trivyignore, each with its reason and an expiry date. The Trivy version and action pin are the
+  # same as in the dependency scan.
+  images:
+    name: Container images (vulnerability scan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the images
+        run: |
+          docker build --tag hipereats-backend:scan backend
+          docker build --tag hipereats-frontend:scan frontend
+          docker build --tag hipereats-simulator:scan simulator
+
+      - name: Scan the backend image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.76.2
+          scan-type: image
+          scan-ref: hipereats-backend:scan
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          exit-code: "1"
+
+      - name: Scan the frontend image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          skip-setup-trivy: true
+          cache: "false"
+          scan-type: image
+          scan-ref: hipereats-frontend:scan
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          exit-code: "1"
+
+      - name: Scan the simulator image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          skip-setup-trivy: true
+          cache: "false"
+          scan-type: image
+          scan-ref: hipereats-simulator:scan
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          exit-code: "1"
+
   # Xray traceability (HE-41): the backend tests linked to a story (@Requirement, or the @HE-n tag
   # of a Gherkin feature) become one Test Execution in Xray, in the Test Plan of the current
   # iteration. Tests that do not exist in Xray yet are created and linked to their story; tests
