@@ -4,8 +4,8 @@ import FleetStatePage from './pages/FleetStatePage'
 import MaintenanceTicketsPage from './pages/MaintenanceTicketsPage'
 import MyShiftPage from './pages/MyShiftPage'
 import MyUsePage from './pages/MyUsePage'
-import PlaceholderPage from './pages/PlaceholderPage'
 import RegisterScooterPage from './pages/RegisterScooterPage'
+import ReportsPage from './pages/ReportsPage'
 import ScootersPage from './pages/ScootersPage'
 import TicketsPage from './pages/TicketsPage'
 
@@ -55,7 +55,7 @@ export const PAGES = [
     roles: ['OPERATOR', 'TECHNICIAN'],
     component: TicketsPage,
   },
-  { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER'], component: PlaceholderPage },
+  { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER', 'ADMIN'], component: ReportsPage },
 ]
 
 export const HOME = {
