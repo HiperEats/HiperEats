@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import pt.ua.hipereats.application.port.in.UnacknowledgedUnlock;
+import pt.ua.hipereats.application.port.out.UnacknowledgedUnlockRepository;
 import pt.ua.hipereats.application.port.out.UnlockCommandRepository;
 import pt.ua.hipereats.domain.fleet.UnlockCommand;
 import pt.ua.hipereats.domain.fleet.UnlockCommandStatus;
@@ -21,7 +23,7 @@ import pt.ua.hipereats.domain.fleet.UnlockCommandStatus;
  * cannot undo it. One statement, so that this holds without a lock.
  */
 @Component
-class JdbcUnlockCommandRepository implements UnlockCommandRepository {
+class JdbcUnlockCommandRepository implements UnlockCommandRepository, UnacknowledgedUnlockRepository {
 
     private static final String COLUMNS = "scooter_code, command_id, first_sent_at, last_sent_at, attempts, status";
 
@@ -63,6 +65,12 @@ class JdbcUnlockCommandRepository implements UnlockCommandRepository {
         return jdbc.sql("SELECT " + COLUMNS + " FROM unlock_commands WHERE status = 'PENDING' ORDER BY last_sent_at")
                 .query(JdbcUnlockCommandRepository::toCommand)
                 .list();
+    }
+
+    @Override
+    public List<UnacknowledgedUnlock> findUnacknowledged() {
+        // HE-63: not implemented yet
+        return List.of();
     }
 
     private static OffsetDateTime atUtc(Instant instant) {

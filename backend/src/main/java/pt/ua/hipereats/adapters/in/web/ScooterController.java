@@ -28,6 +28,7 @@ import pt.ua.hipereats.application.port.in.ChangeScooterStateUseCase;
 import pt.ua.hipereats.application.port.in.RegisterScooterUseCase;
 import pt.ua.hipereats.application.port.in.RetireScooterUseCase;
 import pt.ua.hipereats.application.port.in.ScooterQuery;
+import pt.ua.hipereats.application.port.in.UnacknowledgedUnlocksQuery;
 import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
 
@@ -45,18 +46,21 @@ public class ScooterController {
     private final ChangeScooterStateUseCase changeScooterState;
     private final RetireScooterUseCase retireScooter;
     private final AvailableScootersQuery availableScooters;
+    private final UnacknowledgedUnlocksQuery unacknowledgedUnlocks;
 
     public ScooterController(
             RegisterScooterUseCase registerScooter,
             ScooterQuery scooterQuery,
             ChangeScooterStateUseCase changeScooterState,
             RetireScooterUseCase retireScooter,
-            AvailableScootersQuery availableScooters) {
+            AvailableScootersQuery availableScooters,
+            UnacknowledgedUnlocksQuery unacknowledgedUnlocks) {
         this.registerScooter = registerScooter;
         this.scooterQuery = scooterQuery;
         this.changeScooterState = changeScooterState;
         this.retireScooter = retireScooter;
         this.availableScooters = availableScooters;
+        this.unacknowledgedUnlocks = unacknowledgedUnlocks;
     }
 
     /** The operator registers a scooter at a store (HE-29); it starts inactive. */
@@ -173,5 +177,31 @@ public class ScooterController {
         return availableScooters.availableFor(courier.getName(), deliveryDistanceKm).stream()
                 .map(AvailableScooterResponse::from)
                 .toList();
+    }
+
+    /**
+     * The operator and the technicians see the scooters whose unlock command the scooter never
+     * acknowledged, so that they can act before a courier is left waiting (HE-63, BR12).
+     */
+    @GetMapping(params = "unlockPending=true")
+    @PreAuthorize("hasAnyRole('OPERATOR', 'TECHNICIAN')")
+    @Operation(
+            summary = "Scooters with an unlock command still unacknowledged (operator, technician)",
+            description =
+                    "HE-63: lists the scooters whose latest unlock command got no acknowledgement after its last attempt (BR12, HE-196), with their store and when the command was first sent, the longest waiting first. A command acknowledged later leaves the list.")
+    @ApiResponse(responseCode = "200", description = "The scooters, or an empty list when there are none")
+    @ApiResponse(responseCode = "403", description = "Not an operator or a technician")
+    @Parameter(
+            name = "unlockPending",
+            in = ParameterIn.QUERY,
+            // Not required: GET /api/v1/scooters is one operation in the API description, and the
+            // couriers' listing (available=true, HE-31) leaves this filter out.
+            required = false,
+            description =
+                    "true lists the scooters with an unacknowledged unlock command (HE-63, operators and technicians), and then available and deliveryDistanceKm are not sent; left out by the available scooters listing (HE-31). Exactly one of available=true or unlockPending=true selects the listing.",
+            schema = @Schema(type = "boolean", allowableValues = "true"))
+    public List<UnacknowledgedUnlockResponse> unlockPending() {
+        // HE-63: not implemented yet
+        return List.of();
     }
 }
