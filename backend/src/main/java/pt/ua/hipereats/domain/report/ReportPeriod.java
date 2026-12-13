@@ -42,14 +42,9 @@ public record ReportPeriod(LocalDate from, LocalDate to, ZoneId zone) {
         return to.plusDays(1).atStartOfDay(zone).toInstant();
     }
 
-    /** How many days the period has, at least 1. */
-    public long days() {
-        return ChronoUnit.DAYS.between(from, to) + 1;
-    }
-
     /**
      * How many days of the period have begun by this moment, the day it is in included: 0 before the period
-     * starts, {@link #days()} once it has ended.
+     * starts, every day of the period once it has ended.
      */
     public long daysBegunBy(Instant moment) {
         if (moment.isBefore(start())) {

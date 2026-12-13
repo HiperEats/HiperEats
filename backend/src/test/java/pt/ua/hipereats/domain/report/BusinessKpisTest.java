@@ -294,6 +294,6 @@ class BusinessKpisTest {
 
         assertThat(day.start()).isEqualTo(at("2026-03-29T00:00:00Z"));
         assertThat(day.end()).isEqualTo(at("2026-03-29T23:00:00Z"));
-        assertThat(day.days()).isEqualTo(1);
+        assertThat(day.daysBegunBy(at("2026-03-30T12:00:00Z"))).isEqualTo(1);
     }
 }
