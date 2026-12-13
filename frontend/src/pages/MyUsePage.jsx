@@ -134,7 +134,7 @@ export default function MyUsePage({ title }) {
     }
     function readWhenShown() {
       if (!document.hidden && refresh === null && !reading) {
-        read()
+        void read()
       }
     }
     document.addEventListener('visibilitychange', readWhenShown)
