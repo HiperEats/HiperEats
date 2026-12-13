@@ -1,6 +1,5 @@
 package pt.ua.hipereats.application.port.out;
 
-import java.util.List;
 import java.util.Optional;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 
@@ -18,7 +17,4 @@ public interface MaintenanceTicketRepository {
      * for it (HE-202, a concurrent close must not be overwritten).
      */
     Optional<MaintenanceTicket> findAndLock(long id);
-
-    /** Every ticket, in order of id (HE-202: the operator chooses the one to assign). */
-    List<MaintenanceTicket> findAll();
 }

@@ -2,14 +2,18 @@ package pt.ua.hipereats.adapters.out.persistence;
 
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
+import pt.ua.hipereats.application.port.out.OpenTicketRepository;
+import pt.ua.hipereats.application.port.out.TicketAtStore;
+import pt.ua.hipereats.application.port.out.UnresolvedFaultQuery;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
+import pt.ua.hipereats.domain.maintenance.TicketStatus;
 
-/** The maintenance tickets in PostgreSQL (HE-34, HE-202). */
+/** The maintenance tickets in PostgreSQL (HE-34, HE-62, HE-197, HE-202). */
 @Component
-class JpaMaintenanceTicketRepository implements MaintenanceTicketRepository {
+class JpaMaintenanceTicketRepository
+        implements MaintenanceTicketRepository, OpenTicketRepository, UnresolvedFaultQuery {
 
     private final MaintenanceTicketJpaRepository tickets;
 
@@ -33,9 +37,14 @@ class JpaMaintenanceTicketRepository implements MaintenanceTicketRepository {
     }
 
     @Override
-    public List<MaintenanceTicket> findAll() {
-        return tickets.findAll(Sort.by("id")).stream()
-                .map(MaintenanceTicketEntity::toDomain)
+    public List<TicketAtStore> findNotResolved() {
+        return tickets.findByStatusNot(TicketStatus.RESOLVED).stream()
+                .map(row -> new TicketAtStore(row.ticket().toDomain(), row.storeName(), row.technicianName()))
                 .toList();
+    }
+
+    @Override
+    public boolean hasUnresolvedTicket(String scooterCode, String faultCode) {
+        return tickets.existsByScooterCodeAndFaultCodeAndStatusNot(scooterCode, faultCode, TicketStatus.RESOLVED);
     }
 }

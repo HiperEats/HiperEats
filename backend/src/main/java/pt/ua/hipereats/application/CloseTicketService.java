@@ -13,7 +13,6 @@ import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
 import pt.ua.hipereats.application.port.out.PaymentGateway;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
 import pt.ua.hipereats.application.port.out.UserAccountRepository;
-import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.account.UserAccount;
 import pt.ua.hipereats.domain.charge.Charge;
 import pt.ua.hipereats.domain.charge.DamageRule;
@@ -81,7 +80,7 @@ public class CloseTicketService implements CloseTicketUseCase {
                 tickets.findAndLock(ticketId).orElseThrow(() -> new MaintenanceTicketNotFoundException(ticketId));
         UserAccount actor = accounts.findByEmail(UserAccount.normalizeEmail(actorEmail))
                 .orElseThrow(() -> new TicketClosingForbiddenException(ticketId));
-        if (!mayClose(actor, ticket)) {
+        if (!ticket.isClosableBy(actor)) {
             throw new TicketClosingForbiddenException(ticketId);
         }
         Instant now = clock.instant();
@@ -114,20 +113,6 @@ public class CloseTicketService implements CloseTicketUseCase {
             return;
         }
         charges.save(pending.paid(reference));
-    }
-
-    /**
-     * HE-203: an operator may close any ticket. A technician may close a ticket that no technician is assigned to, or
-     * one assigned to them; a ticket assigned to another technician is theirs to close only if they are that one.
-     */
-    private static boolean mayClose(UserAccount actor, MaintenanceTicket ticket) {
-        if (!actor.active()) {
-            return false;
-        }
-        return actor.role() == Role.OPERATOR
-                || (actor.role() == Role.TECHNICIAN
-                        && (ticket.technicianId() == null
-                                || (actor.id() != null && actor.id().equals(ticket.technicianId()))));
     }
 
     /** The closed ticket, and the damage charge to pay once the closing is stored, if there is one. */

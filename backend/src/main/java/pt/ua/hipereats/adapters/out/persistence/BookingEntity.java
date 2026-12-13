@@ -53,6 +53,9 @@ class BookingEntity {
     @Column(name = "overtime_charge", precision = 8, scale = 2)
     private BigDecimal overtimeCharge;
 
+    @Column(name = "fault_code")
+    private String faultCode;
+
     protected BookingEntity() {
         // for JPA
     }
@@ -70,6 +73,7 @@ class BookingEntity {
         entity.startedAt = booking.startedAt();
         entity.endedAt = booking.endedAt();
         entity.overtimeCharge = booking.overtimeCharge();
+        entity.faultCode = booking.faultCode();
         return entity;
     }
 
@@ -85,6 +89,7 @@ class BookingEntity {
                 reservedAt,
                 startedAt,
                 endedAt,
-                overtimeCharge);
+                overtimeCharge,
+                faultCode);
     }
 }

@@ -1,0 +1,197 @@
+import { useEffect, useId, useState } from 'react'
+import { apiFetch, problemMessage, sendJson } from '../api/client'
+import { dueTime, reasonText } from '../tickets'
+import './TicketsPage.css'
+
+const TICKETS = '/api/v1/maintenance-tickets'
+const LOAD_FAILED = 'The tickets could not be loaded. Try again.'
+const CLOSE_FAILED = 'The ticket could not be closed. Try again.'
+
+/** How long after a read the open page reads the tickets again: the marks change with time (BR16). */
+const REFRESH_MS = 60_000
+
+/** The tickets that are marked (BR16); one that is on time has no mark. */
+const MARKS = {
+  AT_RISK: { text: 'At risk', className: 'ticket-at-risk' },
+  BREACHED: { text: 'SLA breached', className: 'ticket-breached' },
+}
+
+/** What the technician records about a scooter when closing its ticket (BR11). */
+const DAMAGES = [
+  { value: 'NONE', label: 'No damage' },
+  { value: 'NEGLIGENCE', label: 'Damaged by negligence' },
+  { value: 'MISSING', label: 'Missing' },
+]
+
+function Ticket({ ticket, damage, busy, onDamage, onClose }) {
+  const mark = MARKS[ticket.slaStatus]
+  return (
+    <li className={mark ? `ticket ${mark.className}` : 'ticket'}>
+      <div className="ticket-header">
+        <span className="ticket-scooter" data-testid="ticket-scooter">
+          {ticket.scooterCode}
+        </span>
+        {mark && (
+          <span className="ticket-mark" data-testid="ticket-mark">
+            {mark.text}
+          </span>
+        )}
+        <span className="ticket-due" data-testid="ticket-due">
+          Due <time dateTime={ticket.dueAt}>{dueTime(ticket.dueAt)}</time>
+        </span>
+      </div>
+      <dl className="ticket-details">
+        <div>
+          <dt>Store</dt>
+          <dd>{ticket.storeName}</dd>
+        </div>
+        <div>
+          <dt>Reason</dt>
+          <dd data-testid="ticket-reason">{reasonText(ticket)}</dd>
+        </div>
+        <div>
+          <dt>Technician</dt>
+          <dd>{ticket.technicianName ?? 'Not assigned'}</dd>
+        </div>
+      </dl>
+      {ticket.closable && (
+        <div className="ticket-close">
+          <select
+            aria-label={`Damage of ticket ${ticket.id}`}
+            value={damage}
+            disabled={busy}
+            onChange={(event) => onDamage(ticket.id, event.target.value)}
+            data-testid={`ticket-${ticket.id}-damage`}
+          >
+            {DAMAGES.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onClose(ticket)}
+            data-testid={`ticket-${ticket.id}-close`}
+          >
+            {`Close ticket ${ticket.id}`}
+          </button>
+        </div>
+      )}
+    </li>
+  )
+}
+
+/**
+ * The open tickets of every store, for operators and technicians (HE-62): the earliest SLA deadline
+ * first (BR9), with the ones at risk or breached marked (BR16). The tickets the caller can close (HE-203)
+ * have the damage picker and the close button; the backend says which those are.
+ */
+export default function TicketsPage({ title }) {
+  const titleId = useId()
+  const [tickets, setTickets] = useState(null)
+  const [error, setError] = useState(null)
+  // The damage picked for each ticket, by ticket id, until the ticket is closed (BR11).
+  const [damages, setDamages] = useState({})
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState(null)
+  const [notice, setNotice] = useState(null)
+
+  useEffect(() => {
+    let current = true
+    let refresh
+    async function load() {
+      try {
+        const response = await apiFetch(TICKETS)
+        if (response.status === 401) {
+          return
+        }
+        if (!response.ok) {
+          throw new Error(LOAD_FAILED)
+        }
+        const list = await response.json()
+        if (current) {
+          setTickets(list)
+          setError(null)
+        }
+      } catch {
+        if (current) {
+          setError(LOAD_FAILED)
+        }
+      } finally {
+        // Only after this read ends, so that a slow one never replaces the answer of a newer one.
+        if (current) {
+          refresh = setTimeout(load, REFRESH_MS)
+        }
+      }
+    }
+    void load()
+    return () => {
+      current = false
+      clearTimeout(refresh)
+    }
+  }, [])
+
+  function chooseDamage(ticketId, damage) {
+    setDamages((previous) => ({ ...previous, [ticketId]: damage }))
+  }
+
+  /** Closes the ticket with the damage picked: a closed ticket leaves the list; a refusal is shown and the ticket kept. */
+  async function close(ticket) {
+    const damage = damages[ticket.id] ?? 'NONE'
+    setBusy(true)
+    setMessage(null)
+    setNotice(null)
+    try {
+      const response = await sendJson(`${TICKETS}/${ticket.id}`, 'PATCH', { status: 'RESOLVED', damage })
+      if (response.ok) {
+        setTickets((list) => list.filter((item) => item.id !== ticket.id))
+        setNotice(`Ticket ${ticket.id} is closed.`)
+      } else {
+        setMessage(await problemMessage(response, CLOSE_FAILED))
+      }
+    } catch {
+      setMessage(CLOSE_FAILED)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="tickets-page">
+      <h2 id={titleId}>{title}</h2>
+      {error && (
+        <p role="alert" className="error" data-testid="tickets-error">
+          {error}
+        </p>
+      )}
+      {message && (
+        <p role="alert" className="error" data-testid="tickets-message">
+          {message}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="notice" data-testid="tickets-notice">
+          {notice}
+        </p>
+      )}
+      {tickets === null && !error && <p>Loading the tickets…</p>}
+      {tickets?.length === 0 && <p>There are no open tickets.</p>}
+      {tickets?.length > 0 && (
+        <ol className="tickets" aria-labelledby={titleId}>
+          {tickets.map((ticket) => (
+            <Ticket
+              key={ticket.id}
+              ticket={ticket}
+              damage={damages[ticket.id] ?? 'NONE'}
+              busy={busy}
+              onDamage={chooseDamage}
+              onClose={close}
+            />
+          ))}
+        </ol>
+      )}
+    </section>
+  )
+}

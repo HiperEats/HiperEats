@@ -3,6 +3,7 @@ import { problemMessage, sendJson, apiFetch } from '../api/client'
 import ScooterDetails from '../components/ScooterDetails'
 import { stateLabel } from '../scooters'
 import MaintenanceForm from './MaintenanceForm'
+import { dueTime } from '../tickets'
 
 // The operator finds a scooter by its code and changes its state: activates and deactivates it
 // (HE-180, API of HE-30), retires it (HE-181, API of HE-37) and sends it to maintenance with a
@@ -51,16 +52,6 @@ const STATE_ACTIONS = [
     hint: 'Only an available scooter can be sent to maintenance.',
   },
 ]
-
-/** "10 Dec, 21:00": when a ticket is due, in Europe/Lisbon, whatever the zone of the browser. */
-const DUE_TIME = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Lisbon',
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
 
 function scooterPath(code) {
   return `/api/v1/scooters/${encodeURIComponent(code)}`
@@ -222,7 +213,7 @@ export default function ScootersPage({ title }) {
       ({ id, scooterCode, dueAt }) => {
         // The answer is the ticket, not the scooter: creating it is what changes the state.
         setScooter({ ...scooter, state: 'MAINTENANCE' })
-        const due = DUE_TIME.format(new Date(dueAt))
+        const due = dueTime(dueAt)
         setNotice(`Scooter ${scooterCode} is now in maintenance. Ticket ${id} is due ${due}.`)
       },
       MAINTENANCE_FAILED,
