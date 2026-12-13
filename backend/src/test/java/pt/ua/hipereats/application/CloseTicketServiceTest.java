@@ -1,0 +1,256 @@
+package pt.ua.hipereats.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.transaction.support.TransactionOperations;
+import pt.ua.hipereats.FakePaymentGateway;
+import pt.ua.hipereats.application.port.out.ChargeRepository;
+import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
+import pt.ua.hipereats.application.port.out.ScooterRepository;
+import pt.ua.hipereats.application.port.out.UserAccountRepository;
+import pt.ua.hipereats.domain.account.Role;
+import pt.ua.hipereats.domain.account.UserAccount;
+import pt.ua.hipereats.domain.charge.Charge;
+import pt.ua.hipereats.domain.charge.ChargeStatus;
+import pt.ua.hipereats.domain.charge.ChargeType;
+import pt.ua.hipereats.domain.charge.DamageRule;
+import pt.ua.hipereats.domain.fleet.Scooter;
+import pt.ua.hipereats.domain.fleet.ScooterState;
+import pt.ua.hipereats.domain.fleet.ScooterType;
+import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
+import pt.ua.hipereats.domain.maintenance.TicketAlreadyResolvedException;
+import pt.ua.hipereats.domain.maintenance.TicketDamage;
+import pt.ua.hipereats.domain.maintenance.TicketStatus;
+
+/**
+ * Closing a ticket charges a damaged or missing scooter to the chain at its contract value, once per ticket
+ * (HE-205, BR11). The ports are in memory and the payment gateway is the fake of the tests.
+ */
+class CloseTicketServiceTest {
+
+    private static final Instant OPENED = Instant.parse("2026-12-13T10:00:00Z");
+    private static final Instant DUE = Instant.parse("2026-12-13T12:00:00Z");
+    private static final Instant NOW = Instant.parse("2026-12-13T11:00:00Z");
+    private static final String OPERATOR = "operator@example.test";
+
+    private final Map<Long, MaintenanceTicket> tickets = new HashMap<>();
+    private final Map<String, Scooter> scooters = new HashMap<>();
+    private final List<Charge> charges = new ArrayList<>();
+    private final FakePaymentGateway payments = new FakePaymentGateway();
+
+    @Test
+    @Requirement("HE-205")
+    @DisplayName("BR11: a standard scooter damaged by negligence is charged to the chain at € 600, and paid")
+    void whenAStandardScooterIsDamagedByNegligence_thenTheChainIsCharged600() {
+        openTicketFor(ScooterType.STANDARD);
+
+        service().close(1L, OPERATOR, TicketDamage.NEGLIGENCE);
+
+        assertThat(charges).singleElement().satisfies(charge -> {
+            assertThat(charge.type()).isEqualTo(ChargeType.DAMAGE);
+            assertThat(charge.maintenanceTicketId()).isEqualTo(1L);
+            assertThat(charge.bookingId()).isNull();
+            assertThat(charge.amount()).isEqualByComparingTo("600.00");
+            assertThat(charge.status()).isEqualTo(ChargeStatus.PAID);
+        });
+        assertThat(payments.requests())
+                .singleElement()
+                .satisfies(sent -> assertThat(sent.amount()).isEqualByComparingTo("600.00"));
+    }
+
+    @Test
+    @Requirement("HE-205")
+    @DisplayName("BR11: a missing long-range scooter is charged to the chain at € 900")
+    void whenALongRangeScooterIsMissing_thenTheChainIsCharged900() {
+        openTicketFor(ScooterType.LONG_RANGE);
+
+        service().close(1L, OPERATOR, TicketDamage.MISSING);
+
+        assertThat(charges)
+                .singleElement()
+                .satisfies(charge -> assertThat(charge.amount()).isEqualByComparingTo("900.00"));
+    }
+
+    @Test
+    @Requirement("HE-205")
+    @DisplayName("BR11: a ticket closed without damage charges nothing")
+    void whenTheTicketIsClosedWithoutDamage_thenNothingIsCharged() {
+        openTicketFor(ScooterType.STANDARD);
+
+        MaintenanceTicket closed = service().close(1L, OPERATOR, TicketDamage.NONE);
+
+        assertThat(closed.status()).isEqualTo(TicketStatus.RESOLVED);
+        assertThat(charges).isEmpty();
+        assertThat(payments.requests()).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-205")
+    @DisplayName("BR11: the same ticket never creates a second damage charge")
+    void whenTheTicketIsClosedAgain_thenNoSecondChargeIsCreated() {
+        openTicketFor(ScooterType.STANDARD);
+        CloseTicketService service = service();
+        service.close(1L, OPERATOR, TicketDamage.NEGLIGENCE);
+
+        assertThatThrownBy(() -> service.close(1L, OPERATOR, TicketDamage.MISSING))
+                .isInstanceOf(TicketAlreadyResolvedException.class);
+
+        assertThat(charges).hasSize(1);
+        assertThat(payments.requests()).hasSize(1);
+    }
+
+    @Test
+    @Requirement("HE-205")
+    @DisplayName("BR11: a payment refused by Stripe leaves the damage charge FAILED and the ticket closed")
+    void whenStripeRefusesTheDamageCharge_thenItIsFailedAndTheTicketStaysClosed() {
+        openTicketFor(ScooterType.STANDARD);
+        payments.refuseCharges();
+
+        MaintenanceTicket closed = service().close(1L, OPERATOR, TicketDamage.NEGLIGENCE);
+
+        assertThat(closed.status()).isEqualTo(TicketStatus.RESOLVED);
+        assertThat(tickets.get(1L).status()).isEqualTo(TicketStatus.RESOLVED);
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.AVAILABLE);
+        assertThat(charges).singleElement().satisfies(charge -> {
+            assertThat(charge.status()).isEqualTo(ChargeStatus.FAILED);
+            assertThat(charge.stripeReference()).isNull();
+        });
+    }
+
+    private void openTicketFor(ScooterType type) {
+        scooters.put("AV-01", new Scooter("AV-01", type, ScooterState.MAINTENANCE, 1L));
+        tickets.put(1L, MaintenanceTicket.lowBattery("AV-01", OPENED, DUE, 7L).withId(1L));
+    }
+
+    private CloseTicketService service() {
+        return new CloseTicketService(
+                new InMemoryTickets(),
+                new InMemoryScooters(),
+                new OneOperator(),
+                new InMemoryCharges(),
+                payments,
+                new DamageRule(new BigDecimal("600.00"), new BigDecimal("900.00")),
+                TransactionOperations.withoutTransaction(),
+                Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    private final class InMemoryTickets implements MaintenanceTicketRepository {
+        @Override
+        public MaintenanceTicket save(MaintenanceTicket ticket) {
+            tickets.put(ticket.id(), ticket);
+            return ticket;
+        }
+
+        @Override
+        public Optional<MaintenanceTicket> findById(long id) {
+            return Optional.ofNullable(tickets.get(id));
+        }
+
+        @Override
+        public Optional<MaintenanceTicket> findAndLock(long id) {
+            return findById(id);
+        }
+    }
+
+    private final class InMemoryScooters implements ScooterRepository {
+        @Override
+        public void add(Scooter scooter) {
+            scooters.put(scooter.code(), scooter);
+        }
+
+        @Override
+        public Optional<Scooter> findByCode(String code) {
+            return Optional.ofNullable(scooters.get(code));
+        }
+
+        @Override
+        public List<Scooter> findByStore(long storeId) {
+            return List.copyOf(scooters.values());
+        }
+
+        @Override
+        public List<Scooter> findByStoreAndState(long storeId, ScooterState state) {
+            return scooters.values().stream().filter(s -> s.state() == state).toList();
+        }
+
+        @Override
+        public Optional<Scooter> findAndLock(String code) {
+            return findByCode(code);
+        }
+
+        @Override
+        public void update(Scooter scooter, ScooterState from) {
+            scooters.put(scooter.code(), scooter);
+        }
+    }
+
+    /** The only account: an active operator, who may close any ticket. */
+    private static final class OneOperator implements UserAccountRepository {
+        private final UserAccount operator = new UserAccount(9L, OPERATOR, "Olga", Role.OPERATOR, null, true, null);
+
+        @Override
+        public Optional<UserAccount> findByEmail(String email) {
+            return OPERATOR.equals(email) ? Optional.of(operator) : Optional.empty();
+        }
+
+        @Override
+        public Optional<UserAccount> findById(long id) {
+            return id == 9L ? Optional.of(operator) : Optional.empty();
+        }
+
+        @Override
+        public UserAccount save(UserAccount account) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<UserAccount> lockActiveAdmins() {
+            return List.of();
+        }
+
+        @Override
+        public List<UserAccount> findAll() {
+            return List.of(operator);
+        }
+
+        @Override
+        public boolean anyAdmin() {
+            return false;
+        }
+    }
+
+    private final class InMemoryCharges implements ChargeRepository {
+        @Override
+        public Charge save(Charge charge) {
+            Charge stored = charge.id() == null ? charge.withId(charges.size() + 1L) : charge;
+            charges.removeIf(existing -> existing.id().equals(stored.id()));
+            charges.add(stored);
+            return stored;
+        }
+
+        @Override
+        public List<Charge> findAllNewestFirst() {
+            return List.copyOf(charges);
+        }
+
+        @Override
+        public List<Charge> findAllPending() {
+            return charges.stream()
+                    .filter(charge -> charge.status() == ChargeStatus.PENDING)
+                    .toList();
+        }
+    }
+}

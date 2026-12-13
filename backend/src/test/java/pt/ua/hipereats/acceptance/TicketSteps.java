@@ -20,7 +20,8 @@ import pt.ua.hipereats.domain.fleet.ScooterState;
 
 /**
  * The maintenance ticket of the scenario: an operator assigns it to a technician (steps of
- * {@code HE-202_assign_ticket.feature}), and it is closed (steps of {@code HE-203_close_ticket.feature}).
+ * {@code HE-202_assign_ticket.feature}), and it is closed (steps of {@code HE-203_close_ticket.feature}), with the
+ * damage found charged to the chain (steps of {@code HE-205_charge_damage.feature}).
  */
 public class TicketSteps {
 
@@ -197,6 +198,16 @@ public class TicketSteps {
     @When("the logged-in user closes the ticket with damage {string}")
     public void theLoggedInUserClosesTheTicketWithDamage(String damage) {
         response = closeWithDamage(accounts.accessToken(), damage);
+    }
+
+    @When("the logged-in user closes the ticket again with damage {string}")
+    public void theLoggedInUserClosesTheTicketAgainWithDamage(String damage) {
+        response = closeWithDamage(accounts.accessToken(), damage);
+    }
+
+    /** The ticket of the scenario, for the steps of the charges (HE-205). */
+    long ticketId() {
+        return ticketId;
     }
 
     @Then("a charge of € {int} for the damage is recorded as {word}")
