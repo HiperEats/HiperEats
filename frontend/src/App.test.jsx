@@ -10,7 +10,7 @@ import { IN_ONE_HOUR, json, loggedInAs, renderAt, stubApi } from './test/helpers
  * the courier's use, HE-34).
  */
 const ROLES = [
-  { role: 'ADMIN', page: 'Accounts', menu: ['Accounts'] },
+  { role: 'ADMIN', page: 'Accounts', menu: ['Accounts', 'Platform health'] },
   {
     role: 'OPERATOR',
     page: 'Scooters',

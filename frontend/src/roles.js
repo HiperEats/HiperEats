@@ -5,6 +5,7 @@ import MaintenanceTicketsPage from './pages/MaintenanceTicketsPage'
 import MyShiftPage from './pages/MyShiftPage'
 import MyUsePage from './pages/MyUsePage'
 import PlaceholderPage from './pages/PlaceholderPage'
+import PlatformHealthPage from './pages/PlatformHealthPage'
 import RegisterScooterPage from './pages/RegisterScooterPage'
 import ScootersPage from './pages/ScootersPage'
 import TicketsPage from './pages/TicketsPage'
@@ -17,6 +18,13 @@ import TicketsPage from './pages/TicketsPage'
 
 export const PAGES = [
   { id: 'accounts', path: '/accounts', title: 'Accounts', roles: ['ADMIN'], component: AccountsPage },
+  {
+    id: 'platform-health',
+    path: '/platform-health',
+    title: 'Platform health',
+    roles: ['ADMIN'],
+    component: PlatformHealthPage,
+  },
   { id: 'scooters', path: '/scooters', title: 'Scooters', roles: ['OPERATOR'], component: ScootersPage },
   {
     id: 'register-scooter',
