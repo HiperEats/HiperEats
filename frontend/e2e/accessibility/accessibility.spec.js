@@ -156,7 +156,9 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expectNoSeriousViolations(page, testInfo, 'on shift')
   })
 
-  test('whenTheCourierOpensMyUse_thenTheUseAndTheRefusalHaveNoSeriousViolations', async ({ page }, testInfo) => {
+  test('whenTheCourierOpensMyUse_thenTheUseTheLowBatteryAlertAndTheRefusalHaveNoSeriousViolations', async ({
+    page,
+  }, testInfo) => {
     await stubApi(page, {
       '/api/v1/bookings?active=true': [USE_IN_PROGRESS],
       '/api/v1/bookings/7': reply(422, {
@@ -169,9 +171,10 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await logInAs(page, 'COURIER')
     await page.goto('/my-use')
     await expect(page.getByRole('button', { name: 'End use' })).toBeVisible()
+    await expect(page.getByTestId('low-battery')).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'use in progress')
     await page.getByRole('button', { name: 'End use' }).click()
-    await expect(page.getByRole('alert')).toBeVisible()
+    await expect(page.getByTestId('end-error')).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'end refused')
   })
 

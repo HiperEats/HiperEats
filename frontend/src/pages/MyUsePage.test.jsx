@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { json, loggedInAs, renderAt, stubApi } from '../test/helpers'
 
@@ -38,6 +38,7 @@ async function openMyUse(answers) {
 
 describe('MyUsePage (HE-34)', () => {
   afterEach(() => {
+    vi.useRealTimers()
     vi.unstubAllGlobals()
     sessionStorage.clear()
   })
@@ -158,5 +159,97 @@ describe('MyUsePage (HE-34)', () => {
     await openMyUse({ [ACTIVE]: json(500, {}) })
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Your use could not be loaded. Try again.')
+  })
+})
+
+describe('MyUsePage low battery (HE-199, BR8)', () => {
+  const LOW_BATTERY = 'Battery low: return the scooter to your store.'
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+  })
+
+  it('whenTheUseHasLowBattery_thenShowsTheAlertAboveTheUse', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [{ ...IN_USE, lowBattery: true }]) })
+
+    const alert = await screen.findByTestId('low-battery')
+    expect(alert).toHaveRole('alert')
+    expect(alert.tagName).toBe('P')
+    expect(alert).toHaveTextContent(LOW_BATTERY)
+    expect(alert.compareDocumentPosition(screen.getByTestId('use-scooter'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('whenTheUseDoesNotHaveLowBattery_thenShowsNoAlert', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [{ ...IN_USE, lowBattery: false }]) })
+
+    await screen.findByTestId('use-scooter')
+    expect(screen.queryByTestId('low-battery')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('whenTheBatteryGetsLowDuringTheUse_thenShowsTheAlertAfterTheNextReadIn30Seconds', async () => {
+    vi.useFakeTimers()
+    let answer = json(200, [{ ...IN_USE, lowBattery: false }])
+    stubApi({ [ACTIVE]: () => answer })
+    loggedInAs('COURIER')
+    renderAt('/my-use')
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(screen.getByTestId('use-scooter')).toHaveTextContent('AV-01')
+    expect(screen.queryByTestId('low-battery')).not.toBeInTheDocument()
+
+    answer = json(200, [{ ...IN_USE, lowBattery: true }])
+    await act(() => vi.advanceTimersByTimeAsync(29_000))
+    expect(screen.queryByTestId('low-battery')).not.toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+
+    expect(screen.getByTestId('low-battery')).toHaveTextContent(LOW_BATTERY)
+  })
+
+  it('whenTheTabIsHidden_thenPausesTheReadsAndReadsAtOnceWhenShownAgain', async () => {
+    vi.useFakeTimers()
+    let hidden = false
+    vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
+    let answer = json(200, [{ ...IN_USE, lowBattery: false }])
+    const read = vi.fn(() => answer)
+    stubApi({ [ACTIVE]: read })
+    loggedInAs('COURIER')
+    renderAt('/my-use')
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    const readsBefore = read.mock.calls.length
+
+    hidden = true
+    await act(() => vi.advanceTimersByTimeAsync(120_000))
+    expect(read).toHaveBeenCalledTimes(readsBefore)
+
+    answer = json(200, [{ ...IN_USE, lowBattery: true }])
+    hidden = false
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    expect(read).toHaveBeenCalledTimes(readsBefore + 1)
+    expect(screen.getByTestId('low-battery')).toHaveTextContent(LOW_BATTERY)
+  })
+
+  it('whenTheUseEnds_thenStopsReadingTheBooking', async () => {
+    vi.useFakeTimers()
+    const read = vi.fn(() => json(200, [{ ...IN_USE, lowBattery: true }]))
+    stubApi({ [ACTIVE]: read, [USE]: json(200, ended(0)) })
+    loggedInAs('COURIER')
+    renderAt('/my-use')
+    await act(() => vi.advanceTimersByTimeAsync(0))
+
+    fireEvent.click(screen.getByRole('button', { name: 'End use' }))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(screen.getByTestId('use-ended')).toBeInTheDocument()
+    const readsBefore = read.mock.calls.length
+    await act(() => vi.advanceTimersByTimeAsync(90_000))
+
+    expect(read).toHaveBeenCalledTimes(readsBefore)
+    expect(screen.queryByTestId('low-battery')).not.toBeInTheDocument()
   })
 })
