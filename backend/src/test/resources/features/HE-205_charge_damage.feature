@@ -16,11 +16,11 @@ Feature: Charge a damaged or missing scooter to the chain
     And the ticket records the damage as NEGLIGENCE
 
   @BR11
-  Scenario: A long range scooter missing at closing charges the chain € 900 and is available again
+  Scenario: A long range scooter missing at closing charges the chain € 900 and is inactive until it is found
     Given the scooter of the ticket is a long range scooter
     When the logged-in user closes the ticket with damage "MISSING"
     Then the closing succeeds
-    And the scooter of the ticket is available again
+    And the scooter of the ticket is inactive
     And a charge of € 900 for the damage is recorded as PAID
     And the payment gateway received one charge of € 900
     And the ticket records the damage as MISSING

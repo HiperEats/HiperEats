@@ -177,6 +177,15 @@ public class TicketSteps {
         assertThat(state).isEqualTo(ScooterState.AVAILABLE.name());
     }
 
+    /** A missing scooter (HE-205): no courier sees it until an operator reactivates it, if found, or retires it. */
+    @Then("the scooter of the ticket is inactive")
+    public void theScooterOfTheTicketIsInactive() {
+        String state = jdbc.queryForObject("""
+                SELECT s.state FROM scooters s JOIN maintenance_tickets t ON t.scooter_code = s.code WHERE t.id = ?
+                """, String.class, ticketId);
+        assertThat(state).isEqualTo(ScooterState.INACTIVE.name());
+    }
+
     @Then("the ticket is marked as SLA breached")
     public void theTicketIsMarkedAsSlaBreached() {
         assertThat(closedAfterDeadline()).isTrue();

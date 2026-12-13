@@ -86,6 +86,28 @@ class CloseTicketServiceTest {
 
     @Test
     @Requirement("HE-205")
+    @DisplayName("BR11: a missing scooter is inactive after the closing, until an operator reactivates or retires it")
+    void whenTheScooterIsMissing_thenItIsInactiveAndNotAvailable() {
+        openTicketFor(ScooterType.STANDARD);
+
+        service().close(1L, OPERATOR, TicketDamage.MISSING);
+
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.INACTIVE);
+    }
+
+    @Test
+    @Requirement("HE-205")
+    @DisplayName("BR11: a scooter damaged by negligence is fixed, so it is available again after the closing")
+    void whenTheScooterIsDamagedByNegligence_thenItIsAvailableAgain() {
+        openTicketFor(ScooterType.STANDARD);
+
+        service().close(1L, OPERATOR, TicketDamage.NEGLIGENCE);
+
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.AVAILABLE);
+    }
+
+    @Test
+    @Requirement("HE-205")
     @DisplayName("BR11: a ticket closed without damage charges nothing")
     void whenTheTicketIsClosedWithoutDamage_thenNothingIsCharged() {
         openTicketFor(ScooterType.STANDARD);
