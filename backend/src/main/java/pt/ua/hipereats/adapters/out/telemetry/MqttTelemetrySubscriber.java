@@ -87,7 +87,7 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
                 throw new IllegalArgumentException(
                         "scooterCode " + reading.scooterCode() + " does not match the topic");
             }
-            lastMessageAt = Instant.now();
+            lastMessageAt = clock.instant();
             recordTelemetry.record(reading);
         } catch (RuntimeException e) {
             log.warn(
