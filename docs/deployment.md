@@ -127,9 +127,9 @@ source of Grafana, read only when it starts (`docker compose restart grafana`).
 | `EndUseSlow` | SLO1 | p95 of ending a use > 500 ms |
 | `TelemetryLagHigh` | SLO2 | p95 of the telemetry lag > 5 s |
 | `OperatorDashboardSlow` | SLO4 | p95 of the operator dashboard > 1 s |
-| `ReportsSlow` | SLO4 | p95 of the reports of the chain manager (`/api/v1/reports/...`) > 1 s |
+| `ReportsSlow` | SLO4 | p95 of the reports of the chain manager (`/api/v1/reports/...`, except the page of the technology metrics) > 1 s |
 | `FlowServerErrors` | SLO5 to SLO7 | more than 1 % of the requests of one flow fail with 5xx (at least 2) |
-| `ApiServerErrors` | SLO5 | the same for the whole API, except the page of the technology metrics (it fails itself while Prometheus is down) |
+| `ApiServerErrors` | SLO5 | the same for the whole API, except the 503 of the page of the technology metrics (it answers them itself while Prometheus is down) |
 | `LoginSlow` | SLO6 | p95 of logging in > 1 s |
 | `CourierQuerySlow` | SLO7 | p95 of the available scooters or of the shift > 500 ms |
 | `BackendDown` | SLO8 | the backend has not answered for 2 minutes |

@@ -130,7 +130,7 @@ avg_over_time(up{job="hipereats-backend"}[7d]) < 0.98
 
 The chain manager and the admin see the current values on the page *Technology metrics*
 (`GET /api/v1/reports/performance`), over the last 5 minutes: the p95 latency and the share of server errors of each
-flow above, the p95 latency of the reports (SLO4), the share of server errors of the whole API and the p95
+flow above, the p95 latency of the reports (SLO4, without the page itself, which waits for Prometheus), the share of server errors of the whole API and the p95
 telemetry lag. The backend reads them from Prometheus (`PROMETHEUS_URL`, set only in `docker-compose.prod.yml`; see
 `docs/deployment.md`) with the expressions of the alerts, all at once within 5 seconds.
 
@@ -141,8 +141,11 @@ telemetry lag. The backend reads them from Prometheus (`PROMETHEUS_URL`, set onl
 - **Differences from the alerts:** the page shows the share of errors as it is, from the first error; the alerts
   wait for a second error in the 5 minutes, so as not to fire for a single one. With no requests in the window a
   metric has no value and the page says so, instead of saying the SLO is met.
-- **Its own errors:** while Prometheus is down the page answers 503. Those answers are left out of the errors of
-  the whole API, on the page, in `ApiServerErrors` and on the dashboard.
+- **A query that fails:** if Prometheus refuses one query or does not answer it within the 5 seconds, only that
+  metric has no value (the backend logs a warning); the page answers 503 only when no query can be read.
+- **Its own errors:** while Prometheus is down the page answers 503. Those 503 are left out of the errors of the
+  whole API, on the page, in `ApiServerErrors` and on the dashboard; any other answer of the page counts, so a 500
+  of it is still an error of the API.
 
 ## Open points
 

@@ -12,6 +12,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -28,11 +30,16 @@ import pt.ua.hipereats.domain.metrics.PlatformSlo;
  * expressions of the alerts in {@code infra/prometheus/slo-alerts.yml} (HE-478), so the page and the
  * alerts agree ({@code SloAlertsAgreementTest}).
  *
+ * <p>A query that fails or does not answer in time leaves only its SLO without a value; the metrics
+ * are unavailable when none can be read.
+ *
  * <p>Prometheus runs only in production ({@code docker-compose.prod.yml} sets {@code PROMETHEUS_URL}).
  * Elsewhere the URL is empty and the metrics are unavailable at once, without asking any host.
  */
 @Component
 public class PrometheusPlatformMetrics implements PlatformMetricsSource {
+
+    private static final Logger log = LoggerFactory.getLogger(PrometheusPlatformMetrics.class);
 
     /** The longest the page waits for all the queries together. */
     static final Duration DEADLINE = Duration.ofSeconds(5);
@@ -41,11 +48,16 @@ public class PrometheusPlatformMetrics implements PlatformMetricsSource {
 
     private static final String WINDOW = "[" + WINDOW_MINUTES + "m]";
 
+    private static final String THIS_PAGE = "/api/v1/reports/performance";
+
     /**
-     * The requests of the API: not those for the metrics and the health, nor those of this page, which
-     * answers 503 itself while Prometheus is down (as in the alert ApiServerErrors).
+     * The requests of the API, in two parts: those not for the metrics, the health or this page, and
+     * those of this page except its 503, which it answers itself while Prometheus is down (as in the
+     * alert ApiServerErrors). A 500 of this page is still an error of the API.
      */
-    private static final String API_REQUESTS = "uri!~\"/actuator.*|/healthz|/api/v1/reports/performance\"";
+    private static final String API_REQUESTS = "uri!~\"/actuator.*|/healthz|" + THIS_PAGE + "\"";
+
+    private static final String THIS_PAGE_ANSWERED = "uri=\"" + THIS_PAGE + "\", status!=\"503\"";
 
     private final RestClient http;
     private final Duration timeLimit;
@@ -84,26 +96,41 @@ public class PrometheusPlatformMetrics implements PlatformMetricsSource {
                     pending.put(slo, queries.submit(() -> read(slo)));
                 }
                 Map<PlatformSlo, OptionalDouble> values = new EnumMap<>(PlatformSlo.class);
+                PlatformMetricsUnavailableException failure = null;
+                int failed = 0;
                 for (Map.Entry<PlatformSlo, Future<OptionalDouble>> entry : pending.entrySet()) {
                     long left = Math.max(0, deadlineNanos - System.nanoTime());
-                    values.put(entry.getKey(), entry.getValue().get(left, TimeUnit.NANOSECONDS));
+                    try {
+                        values.put(entry.getKey(), entry.getValue().get(left, TimeUnit.NANOSECONDS));
+                    } catch (ExecutionException | TimeoutException e) {
+                        failure = unavailable(e);
+                        failed++;
+                        log.warn("Platform metric {} not read: {}", entry.getKey(), failure.getMessage());
+                        values.put(entry.getKey(), OptionalDouble.empty());
+                    }
+                }
+                if (failure != null && failed == pending.size()) {
+                    throw failure;
                 }
                 return values;
             } finally {
                 // Interrupts the queries still running, so close() does not wait for their answers.
                 queries.shutdownNow();
             }
-        } catch (ExecutionException e) {
-            if (e.getCause() instanceof PlatformMetricsUnavailableException unavailable) {
-                throw unavailable;
-            }
-            throw new PlatformMetricsUnavailableException("Prometheus could not be read", e.getCause());
-        } catch (TimeoutException e) {
-            throw new PlatformMetricsUnavailableException("Prometheus did not answer within " + timeLimit, e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new PlatformMetricsUnavailableException("Interrupted while reading Prometheus", e);
         }
+    }
+
+    private PlatformMetricsUnavailableException unavailable(Exception failed) {
+        if (failed instanceof TimeoutException) {
+            return new PlatformMetricsUnavailableException("Prometheus did not answer within " + timeLimit, failed);
+        }
+        if (failed.getCause() instanceof PlatformMetricsUnavailableException unavailable) {
+            return unavailable;
+        }
+        return new PlatformMetricsUnavailableException("Prometheus could not be read", failed.getCause());
     }
 
     private OptionalDouble read(PlatformSlo slo) {
@@ -153,14 +180,14 @@ public class PrometheusPlatformMetrics implements PlatformMetricsSource {
             case AVAILABLE_SCOOTERS -> p95Latency(AVAILABLE_SCOOTERS_REQUESTS);
             case MY_SHIFT -> p95Latency(MY_SHIFT_REQUESTS);
             case OPERATOR_DASHBOARD -> p95Latency("method=\"GET\", uri=\"/api/v1/stores/fleet-state\"");
-            case REPORTS -> p95Latency("method=\"GET\", uri=~\"/api/v1/reports/.*\"");
+            case REPORTS -> p95Latency("method=\"GET\", uri=~\"/api/v1/reports/.*\", uri!=\"" + THIS_PAGE + "\"");
             case START_USE_ERRORS -> serverErrors(START_USE_REQUESTS);
             case RESERVE_ERRORS -> serverErrors(RESERVE_REQUESTS);
             case END_USE_ERRORS -> serverErrors(END_USE_REQUESTS);
             case LOG_IN_ERRORS -> serverErrors(LOG_IN_REQUESTS);
             case AVAILABLE_SCOOTERS_ERRORS -> serverErrors(AVAILABLE_SCOOTERS_REQUESTS);
             case MY_SHIFT_ERRORS -> serverErrors(MY_SHIFT_REQUESTS);
-            case API_SERVER_ERRORS -> serverErrors(API_REQUESTS);
+            case API_SERVER_ERRORS -> apiServerErrors();
             case TELEMETRY_LAG ->
                 "histogram_quantile(0.95, sum by (le) (rate(hipereats_telemetry_lag_seconds_bucket" + WINDOW + ")))";
         };
@@ -186,6 +213,16 @@ public class PrometheusPlatformMetrics implements PlatformMetricsSource {
     private static String serverErrors(String requests) {
         return "(sum(rate(http_server_requests_seconds_count{" + requests + ", status=~\"5..\"}" + WINDOW
                 + ")) or vector(0)) / sum(rate(http_server_requests_seconds_count{" + requests + "}" + WINDOW + "))";
+    }
+
+    /** As {@link #serverErrors}, over both parts of the requests of the API. */
+    private static String apiServerErrors() {
+        return "(sum(" + apiRequests(", status=~\"5..\"") + ") or vector(0)) / sum(" + apiRequests("") + ")";
+    }
+
+    private static String apiRequests(String status) {
+        return "rate(http_server_requests_seconds_count{" + API_REQUESTS + status + "}" + WINDOW
+                + ") or rate(http_server_requests_seconds_count{" + THIS_PAGE_ANSWERED + status + "}" + WINDOW + ")";
     }
 
     /** The answer of {@code /api/v1/query}. */
