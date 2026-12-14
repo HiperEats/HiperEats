@@ -43,6 +43,13 @@ describe('PlatformHealthPage (HE-486)', () => {
     expect(within(rowOf('MQTT broker')).getByText('Down')).toBeInTheDocument()
   })
 
+  it('each table has a name, so that a screen reader says what it lists', async () => {
+    await openPlatformHealth()
+
+    expect(screen.getByRole('table', { name: 'Components' })).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Accounts by role' })).toBeInTheDocument()
+  })
+
   it('shows the number of accounts of each role, zero included', async () => {
     await openPlatformHealth()
 
