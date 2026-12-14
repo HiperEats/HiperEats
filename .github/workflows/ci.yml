@@ -375,6 +375,9 @@ jobs:
           trivyignores: .trivyignore
           exit-code: "1"
 
+      # The backend scan above installs Trivy and its vulnerability database. The frontend and the
+      # simulator scans reuse them (skip-setup-trivy), with the cache off so that the database is not
+      # restored again over the one the first scan updated.
       - name: Scan the frontend image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
