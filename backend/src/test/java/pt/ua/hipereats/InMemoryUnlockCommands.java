@@ -23,6 +23,32 @@ public class InMemoryUnlockCommands implements UnlockCommandRepository {
     }
 
     @Override
+    public boolean saveIfPending(UnlockCommand command) {
+        boolean[] stored = {false};
+        byKey.computeIfPresent(keyOf(command.scooterCode(), command.commandId()), (key, current) -> {
+            if (current.status() != UnlockCommandStatus.PENDING) {
+                return current;
+            }
+            stored[0] = true;
+            return command;
+        });
+        return stored[0];
+    }
+
+    @Override
+    public boolean markAcknowledged(String scooterCode, String commandId) {
+        boolean[] changed = {false};
+        byKey.computeIfPresent(keyOf(scooterCode, commandId), (key, current) -> {
+            if (current.status() == UnlockCommandStatus.ACKNOWLEDGED) {
+                return current;
+            }
+            changed[0] = true;
+            return current.acknowledged();
+        });
+        return changed[0];
+    }
+
+    @Override
     public Optional<UnlockCommand> find(String scooterCode, String commandId) {
         return Optional.ofNullable(byKey.get(keyOf(scooterCode, commandId)));
     }

@@ -49,6 +49,16 @@ class JdbcUnlockCommandRepository implements UnlockCommandRepository {
     }
 
     @Override
+    public boolean saveIfPending(UnlockCommand command) {
+        throw new UnsupportedOperationException("not implemented yet");
+    }
+
+    @Override
+    public boolean markAcknowledged(String scooterCode, String commandId) {
+        throw new UnsupportedOperationException("not implemented yet");
+    }
+
+    @Override
     public Optional<UnlockCommand> find(String scooterCode, String commandId) {
         return jdbc.sql("SELECT " + COLUMNS + " FROM unlock_commands"
                         + " WHERE scooter_code = :scooter AND command_id = :id")

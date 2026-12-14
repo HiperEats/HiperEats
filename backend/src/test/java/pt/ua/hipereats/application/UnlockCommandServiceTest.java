@@ -299,6 +299,57 @@ class UnlockCommandServiceTest {
                 .isEqualTo(UnlockCommandStatus.ACKNOWLEDGED);
     }
 
+    @Test
+    @Requirement("HE-196")
+    @DisplayName("BR12: an acknowledgement handled while a resend is stored keeps the attempts of that resend")
+    void whenAResendIsStoredWhileTheAcknowledgementIsHandled_thenItsAttemptsAreKept() {
+        String id = unlockAV01();
+        commands.freezeFind();
+        clock.advance(Duration.ofSeconds(10));
+        service.resendDue();
+
+        service.acknowledge("AV-01", id);
+
+        assertThat(commands.stored("AV-01", id))
+                .extracting(UnlockCommand::status, UnlockCommand::attempts, UnlockCommand::lastSentAt)
+                .containsExactly(UnlockCommandStatus.ACKNOWLEDGED, 2, START.plusSeconds(10));
+    }
+
+    @Test
+    @Requirement("HE-196")
+    @DisplayName("BR12: a command acknowledged while the resend job runs is not sent again")
+    void whenTheAcknowledgementArrivesDuringTheResendJob_thenTheCommandIsNotSentAgain() {
+        String id = unlockAV01();
+        clock.advance(Duration.ofSeconds(10));
+        commands.afterNextFindPending(() -> service.acknowledge("AV-01", id));
+
+        service.resendDue();
+
+        assertThat(sent).hasSize(1);
+        assertThat(commands.stored("AV-01", id))
+                .extracting(UnlockCommand::status, UnlockCommand::attempts)
+                .containsExactly(UnlockCommandStatus.ACKNOWLEDGED, 1);
+    }
+
+    @Test
+    @Requirement("HE-196")
+    @DisplayName("BR12: a command acknowledged while the resend job gives it up stays acknowledged")
+    void whenTheAcknowledgementArrivesWhileTheCommandIsGivenUp_thenItStaysAcknowledged() {
+        String id = unlockAV01();
+        for (int tick = 0; tick < 2; tick++) {
+            clock.advance(Duration.ofSeconds(10));
+            service.resendDue();
+        }
+        clock.advance(Duration.ofSeconds(10));
+        commands.afterNextFindPending(() -> service.acknowledge("AV-01", id));
+
+        service.resendDue();
+
+        assertThat(commands.stored("AV-01", id))
+                .extracting(UnlockCommand::status)
+                .isEqualTo(UnlockCommandStatus.ACKNOWLEDGED);
+    }
+
     /** Unlocks AV-01 and returns the id of its command. */
     private String unlockAV01() {
         service.unlock("AV-01");
@@ -306,9 +357,29 @@ class UnlockCommandServiceTest {
         return sent.getLast().commandId();
     }
 
+    /**
+     * The commands in memory. It can also play the two races of the MQTT thread and the resend job: a
+     * read by {@link #find} that returns the commands as they were earlier, and an acknowledgement
+     * handled right after {@link #findPending}.
+     */
     private static final class InMemoryUnlockCommands implements UnlockCommandRepository {
 
         private final Map<String, UnlockCommand> byKey = new LinkedHashMap<>();
+        private Map<String, UnlockCommand> staleForFind;
+        private Runnable afterFindPending = () -> {};
+
+        /** From now on, {@link #find} returns the commands as they are now. */
+        void freezeFind() {
+            staleForFind = new LinkedHashMap<>(byKey);
+        }
+
+        /** Runs {@code action} once, right after the next {@link #findPending}. */
+        void afterNextFindPending(Runnable action) {
+            afterFindPending = () -> {
+                afterFindPending = () -> {};
+                action.run();
+            };
+        }
 
         @Override
         public void save(UnlockCommand command) {
@@ -316,15 +387,45 @@ class UnlockCommandServiceTest {
         }
 
         @Override
+        public boolean saveIfPending(UnlockCommand command) {
+            String key = command.scooterCode() + "/" + command.commandId();
+            UnlockCommand current = byKey.get(key);
+            if (current == null || current.status() != UnlockCommandStatus.PENDING) {
+                return false;
+            }
+            byKey.put(key, command);
+            return true;
+        }
+
+        @Override
+        public boolean markAcknowledged(String scooterCode, String commandId) {
+            String key = scooterCode + "/" + commandId;
+            UnlockCommand current = byKey.get(key);
+            if (current == null || current.status() == UnlockCommandStatus.ACKNOWLEDGED) {
+                return false;
+            }
+            byKey.put(key, current.acknowledged());
+            return true;
+        }
+
+        @Override
         public Optional<UnlockCommand> find(String scooterCode, String commandId) {
-            return Optional.ofNullable(byKey.get(scooterCode + "/" + commandId));
+            Map<String, UnlockCommand> source = staleForFind == null ? byKey : staleForFind;
+            return Optional.ofNullable(source.get(scooterCode + "/" + commandId));
+        }
+
+        /** The command as it is stored now, even while {@link #find} is frozen. */
+        UnlockCommand stored(String scooterCode, String commandId) {
+            return byKey.get(scooterCode + "/" + commandId);
         }
 
         @Override
         public List<UnlockCommand> findPending() {
-            return byKey.values().stream()
+            List<UnlockCommand> pending = byKey.values().stream()
                     .filter(command -> command.status() == UnlockCommandStatus.PENDING)
                     .toList();
+            afterFindPending.run();
+            return pending;
         }
     }
 
