@@ -17,6 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionOperations;
 import pt.ua.hipereats.FakePaymentGateway;
+import pt.ua.hipereats.application.port.in.ClosedTicket;
 import pt.ua.hipereats.application.port.out.ChargeRepository;
 import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
@@ -112,9 +113,10 @@ class CloseTicketServiceTest {
     void whenTheTicketIsClosedWithoutDamage_thenNothingIsCharged() {
         openTicketFor(ScooterType.STANDARD);
 
-        MaintenanceTicket closed = service().close(1L, OPERATOR, TicketDamage.NONE);
+        ClosedTicket closed = service().close(1L, OPERATOR, TicketDamage.NONE);
 
-        assertThat(closed.status()).isEqualTo(TicketStatus.RESOLVED);
+        assertThat(closed.ticket().status()).isEqualTo(TicketStatus.RESOLVED);
+        assertThat(closed.damageCharge()).isEmpty();
         assertThat(charges).isEmpty();
         assertThat(payments.requests()).isEmpty();
     }
@@ -141,15 +143,42 @@ class CloseTicketServiceTest {
         openTicketFor(ScooterType.STANDARD);
         payments.refuseCharges();
 
-        MaintenanceTicket closed = service().close(1L, OPERATOR, TicketDamage.NEGLIGENCE);
+        ClosedTicket closed = service().close(1L, OPERATOR, TicketDamage.NEGLIGENCE);
 
-        assertThat(closed.status()).isEqualTo(TicketStatus.RESOLVED);
+        assertThat(closed.ticket().status()).isEqualTo(TicketStatus.RESOLVED);
         assertThat(tickets.get(1L).status()).isEqualTo(TicketStatus.RESOLVED);
         assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.AVAILABLE);
         assertThat(charges).singleElement().satisfies(charge -> {
             assertThat(charge.status()).isEqualTo(ChargeStatus.FAILED);
             assertThat(charge.stripeReference()).isNull();
         });
+    }
+
+    @Test
+    @Requirement("HE-205")
+    @DisplayName("BR11: the closing reports the damage charge it created, with its amount and its paid status")
+    void whenTheTicketIsClosedWithDamage_thenTheClosingReportsThePaidDamageCharge() {
+        openTicketFor(ScooterType.STANDARD);
+
+        ClosedTicket closed = service().close(1L, OPERATOR, TicketDamage.NEGLIGENCE);
+
+        assertThat(closed.damageCharge()).hasValueSatisfying(charge -> {
+            assertThat(charge.amount()).isEqualByComparingTo("600.00");
+            assertThat(charge.status()).isEqualTo(ChargeStatus.PAID);
+        });
+    }
+
+    @Test
+    @Requirement("HE-205")
+    @DisplayName("BR11: a payment refused by Stripe is reported in the closing as a FAILED damage charge")
+    void whenStripeRefusesTheDamageCharge_thenTheClosingReportsTheFailedCharge() {
+        openTicketFor(ScooterType.STANDARD);
+        payments.refuseCharges();
+
+        ClosedTicket closed = service().close(1L, OPERATOR, TicketDamage.NEGLIGENCE);
+
+        assertThat(closed.damageCharge())
+                .hasValueSatisfying(charge -> assertThat(charge.status()).isEqualTo(ChargeStatus.FAILED));
     }
 
     private void openTicketFor(ScooterType type) {

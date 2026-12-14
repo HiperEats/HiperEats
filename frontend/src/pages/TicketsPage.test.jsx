@@ -284,6 +284,7 @@ describe('closing a ticket on the Tickets page (HE-203)', () => {
 
     fireEvent.change(within(cardOf('AV-07')).getByLabelText('Damage of ticket 7'), { target: { value: damage } })
     fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Close ticket 7' }))
+    fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Confirm closing ticket 7' }))
 
     expect(await screen.findByTestId('tickets-notice')).toHaveTextContent('Ticket 7 is closed.')
     expect(JSON.parse(closingRequest()[1].body)).toEqual({ status: 'RESOLVED', damage })
@@ -294,9 +295,99 @@ describe('closing a ticket on the Tickets page (HE-203)', () => {
 
     fireEvent.change(within(cardOf('AV-07')).getByLabelText('Damage of ticket 7'), { target: { value: 'MISSING' } })
     fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Close ticket 7' }))
+    fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Confirm closing ticket 7' }))
 
     expect(await screen.findByTestId('tickets-notice')).toHaveTextContent(
       'Ticket 7 is closed. Scooter AV-07 is inactive until an operator reactivates it, if it is found, or retires it.',
+    )
+  })
+
+  it('when the technician records damage and closes the ticket, asks first and sends nothing until confirmed (BR11)', async () => {
+    await openPage('TECHNICIAN', { [TICKET_7]: () => json(200, { ...MINE, status: 'RESOLVED', damage: 'NEGLIGENCE' }) })
+
+    fireEvent.change(within(cardOf('AV-07')).getByLabelText('Damage of ticket 7'), { target: { value: 'NEGLIGENCE' } })
+    fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Close ticket 7' }))
+
+    expect(screen.getByTestId('ticket-7-confirm')).toHaveTextContent(
+      'The chain is charged for the scooter at its contract value.',
+    )
+    expect(closingRequest()).toBeUndefined()
+
+    fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Confirm closing ticket 7' }))
+
+    expect(await screen.findByTestId('tickets-notice')).toHaveTextContent('Ticket 7 is closed.')
+    expect(JSON.parse(closingRequest()[1].body)).toEqual({ status: 'RESOLVED', damage: 'NEGLIGENCE' })
+  })
+
+  it('when the technician cancels the confirmation, keeps the ticket open and sends nothing (BR11)', async () => {
+    await openPage('TECHNICIAN')
+
+    fireEvent.change(within(cardOf('AV-07')).getByLabelText('Damage of ticket 7'), { target: { value: 'MISSING' } })
+    fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Close ticket 7' }))
+    fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Cancel closing ticket 7' }))
+
+    expect(screen.queryByTestId('ticket-7-confirm')).not.toBeInTheDocument()
+    expect(closingRequest()).toBeUndefined()
+    expect(screen.getByText('AV-07')).toBeInTheDocument()
+  })
+
+  it('when the damage charge is paid, says the amount charged to the chain (BR11)', async () => {
+    await openPage('TECHNICIAN', {
+      [TICKET_7]: () =>
+        json(200, {
+          ...MINE,
+          status: 'RESOLVED',
+          damage: 'NEGLIGENCE',
+          damageCharge: { amount: 600, status: 'PAID' },
+        }),
+    })
+
+    fireEvent.change(within(cardOf('AV-07')).getByLabelText('Damage of ticket 7'), { target: { value: 'NEGLIGENCE' } })
+    fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Close ticket 7' }))
+    fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Confirm closing ticket 7' }))
+
+    expect(await screen.findByTestId('tickets-notice')).toHaveTextContent(
+      'Ticket 7 is closed. The damage charge of €600.00 to the chain was paid.',
+    )
+  })
+
+  it('when Stripe refuses the damage charge, says the charge was refused and not that it was paid (BR11)', async () => {
+    await openPage('TECHNICIAN', {
+      [TICKET_7]: () =>
+        json(200, {
+          ...MINE,
+          status: 'RESOLVED',
+          damage: 'NEGLIGENCE',
+          damageCharge: { amount: 600, status: 'FAILED' },
+        }),
+    })
+
+    fireEvent.change(within(cardOf('AV-07')).getByLabelText('Damage of ticket 7'), { target: { value: 'NEGLIGENCE' } })
+    fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Close ticket 7' }))
+    fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Confirm closing ticket 7' }))
+
+    const notice = await screen.findByTestId('tickets-notice')
+    expect(notice).toHaveTextContent('Ticket 7 is closed. The damage charge of €600.00 to the chain was refused.')
+    expect(notice).not.toHaveTextContent('was paid')
+  })
+
+  it('when a missing scooter is charged, says the charge and that the scooter is inactive (BR11)', async () => {
+    await openPage('TECHNICIAN', {
+      [TICKET_7]: () =>
+        json(200, {
+          ...MINE,
+          status: 'RESOLVED',
+          damage: 'MISSING',
+          damageCharge: { amount: 900, status: 'PAID' },
+        }),
+    })
+
+    fireEvent.change(within(cardOf('AV-07')).getByLabelText('Damage of ticket 7'), { target: { value: 'MISSING' } })
+    fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Close ticket 7' }))
+    fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Confirm closing ticket 7' }))
+
+    expect(await screen.findByTestId('tickets-notice')).toHaveTextContent(
+      'Ticket 7 is closed. The damage charge of €900.00 to the chain was paid. Scooter AV-07 is inactive until an operator reactivates it, if it is found, or retires it.',
     )
   })
 
