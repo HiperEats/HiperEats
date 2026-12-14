@@ -63,6 +63,11 @@ function EndedUse({ ended }) {
   )
 }
 
+/** "“A flat tyre”." but "“A flat tyre.”": the courier's own punctuation ends the sentence, if they wrote one. */
+function quoted(text) {
+  return /[.!?…]$/.test(text) ? `“${text}”` : `“${text}”.`
+}
+
 /**
  * The courier reports a problem with the scooter of their use (HE-201): the use goes on, and the
  * scooter goes to maintenance with a ticket for it when the use ends (BR8). Nothing is charged (BR11).
@@ -98,7 +103,7 @@ function ReportProblem({ booking, onReported }) {
     <form className="report-problem" onSubmit={report}>
       {booking.problem && (
         <p role="status" className="problem-reported" data-testid="problem-reported">
-          {`Problem reported: “${booking.problem}”. The scooter goes to maintenance when you end the use. You pay nothing.`}
+          {`Problem reported: ${quoted(booking.problem)} The scooter goes to maintenance when you end the use. You pay nothing.`}
         </p>
       )}
       <label htmlFor="problem">Problem with the scooter</label>
