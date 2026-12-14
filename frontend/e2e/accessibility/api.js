@@ -233,7 +233,7 @@ export const TECHNICIANS = [
   { id: 22, name: null, email: 'bruno@example.test' },
 ]
 
-/** The courier's use in progress (HE-34). */
+/** The courier's use in progress (HE-34), with the battery of the scooter low (HE-199, BR8). */
 export const USE_IN_PROGRESS = {
   id: 7,
   scooterCode: 'AV-01',
@@ -243,6 +243,7 @@ export const USE_IN_PROGRESS = {
   shiftId: 9,
   reservedAt: null,
   startedAt: '2026-12-09T19:00:00Z',
+  lowBattery: true,
 }
 
 export function scooter(state) {
