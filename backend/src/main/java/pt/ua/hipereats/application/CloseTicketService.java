@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 import pt.ua.hipereats.application.port.in.CloseTicketUseCase;
+import pt.ua.hipereats.application.port.in.ClosedTicket;
 import pt.ua.hipereats.application.port.out.ChargeRepository;
 import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
 import pt.ua.hipereats.application.port.out.PaymentGateway;
@@ -66,10 +67,9 @@ public class CloseTicketService implements CloseTicketUseCase {
     }
 
     @Override
-    public MaintenanceTicket close(long ticketId, String actorEmail, TicketDamage damage) {
+    public ClosedTicket close(long ticketId, String actorEmail, TicketDamage damage) {
         Closing closing = transaction.execute(status -> closeInTransaction(ticketId, actorEmail, damage));
-        closing.pendingCharge().ifPresent(this::payDamage);
-        return closing.ticket();
+        return new ClosedTicket(closing.ticket(), closing.pendingCharge().map(this::payDamage));
     }
 
     /**
@@ -98,9 +98,9 @@ public class CloseTicketService implements CloseTicketUseCase {
 
     /**
      * BR11: a refusal or no answer from Stripe leaves the charge FAILED, and the ticket stays closed; the charge is
-     * not retried in the MVP (as HE-204).
+     * not retried in the MVP (as HE-204). Returns the charge as it is stored, PAID or FAILED.
      */
-    private void payDamage(Charge pending) {
+    private Charge payDamage(Charge pending) {
         String reference;
         try {
             reference = payments.charge(pending);
@@ -111,10 +111,9 @@ public class CloseTicketService implements CloseTicketUseCase {
                     pending.id(),
                     pending.maintenanceTicketId(),
                     refusedOrSilent.getMessage());
-            charges.save(pending.failed());
-            return;
+            return charges.save(pending.failed());
         }
-        charges.save(pending.paid(reference));
+        return charges.save(pending.paid(reference));
     }
 
     /** The closed ticket, and the damage charge to pay once the closing is stored, if there is one. */

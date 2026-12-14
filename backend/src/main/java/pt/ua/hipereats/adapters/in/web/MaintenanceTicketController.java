@@ -146,7 +146,7 @@ public class MaintenanceTicketController {
         }
         if (request.status() == TicketStatus.RESOLVED && request.technicianId() == null) {
             TicketDamage damage = request.damage() == null ? TicketDamage.NONE : request.damage();
-            return MaintenanceTicketResponse.from(closeTicket.close(id, user.getName(), damage));
+            return MaintenanceTicketResponse.closed(closeTicket.close(id, user.getName(), damage));
         }
         throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST, "The body names a technician to assign, or the status RESOLVED to close");

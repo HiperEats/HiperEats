@@ -47,19 +47,14 @@ class DamageChargeRetentionIT {
 
     private long resolvedTicketWithDamageCharge() {
         String code = data.addScooter(storeId, ScooterState.MAINTENANCE);
-        long ticket = jdbc.queryForObject(
-                """
+        long ticket = jdbc.queryForObject("""
                 INSERT INTO maintenance_tickets (scooter_code, reason, status, opened_at, due_at, resolved_at)
                 VALUES (?, 'LOW_BATTERY', 'RESOLVED', now(), now() + INTERVAL '2 hours', now()) RETURNING id
-                """,
-                Long.class,
-                code);
-        jdbc.update(
-                """
+                """, Long.class, code);
+        jdbc.update("""
                 INSERT INTO charges (booking_id, type, amount, status, created_at, maintenance_ticket_id)
                 VALUES (NULL, 'DAMAGE', 600.00, 'PENDING', now(), ?)
-                """,
-                ticket);
+                """, ticket);
         return ticket;
     }
 }

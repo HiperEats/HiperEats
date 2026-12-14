@@ -23,7 +23,30 @@ const DAMAGES = [
   { value: 'MISSING', label: 'Missing' },
 ]
 
-function Ticket({ ticket, damage, busy, onDamage, onClose }) {
+/** "€600.00": the amounts are in euros with 2 decimals, as on the charges page. */
+function euros(amount) {
+  return `€${Number(amount).toFixed(2)}`
+}
+
+/**
+ * What the closing says (HE-203): the ticket is closed; its damage charge (BR11) is paid or refused, as Stripe
+ * answered; a missing scooter is inactive until an operator reactivates it or retires it (HE-205).
+ */
+function closingNotice(ticket, damage, closed) {
+  const parts = [`Ticket ${ticket.id} is closed.`]
+  if (closed.damageCharge) {
+    const charge = `The damage charge of ${euros(closed.damageCharge.amount)} to the chain`
+    parts.push(closed.damageCharge.status === 'PAID' ? `${charge} was paid.` : `${charge} was refused.`)
+  }
+  if (damage === 'MISSING') {
+    parts.push(
+      `Scooter ${ticket.scooterCode} is inactive until an operator reactivates it, if it is found, or retires it.`,
+    )
+  }
+  return parts.join(' ')
+}
+
+function Ticket({ ticket, damage, busy, confirming, onDamage, onClose, onConfirm, onCancel }) {
   const mark = MARKS[ticket.slaStatus]
   return (
     <li className={mark ? `ticket ${mark.className}` : 'ticket'}>
@@ -59,7 +82,7 @@ function Ticket({ ticket, damage, busy, onDamage, onClose }) {
           <select
             aria-label={`Damage of ticket ${ticket.id}`}
             value={damage}
-            disabled={busy}
+            disabled={busy || confirming}
             onChange={(event) => onDamage(ticket.id, event.target.value)}
             data-testid={`ticket-${ticket.id}-damage`}
           >
@@ -69,14 +92,26 @@ function Ticket({ ticket, damage, busy, onDamage, onClose }) {
               </option>
             ))}
           </select>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onClose(ticket)}
-            data-testid={`ticket-${ticket.id}-close`}
-          >
-            {`Close ticket ${ticket.id}`}
-          </button>
+          {confirming ? (
+            <div className="ticket-confirm" data-testid={`ticket-${ticket.id}-confirm`}>
+              <p>The chain is charged for the scooter at its contract value.</p>
+              <button type="button" disabled={busy} onClick={() => onConfirm(ticket)}>
+                {`Confirm closing ticket ${ticket.id}`}
+              </button>
+              <button type="button" disabled={busy} onClick={onCancel}>
+                {`Cancel closing ticket ${ticket.id}`}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onClose(ticket)}
+              data-testid={`ticket-${ticket.id}-close`}
+            >
+              {`Close ticket ${ticket.id}`}
+            </button>
+          )}
         </div>
       )}
     </li>
@@ -97,6 +132,8 @@ export default function TicketsPage({ title }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(null)
   const [notice, setNotice] = useState(null)
+  // The ticket, by id, whose closing with a damage waits for the technician to confirm the charge (BR11).
+  const [confirming, setConfirming] = useState(null)
 
   useEffect(() => {
     let current = true
@@ -137,22 +174,29 @@ export default function TicketsPage({ title }) {
     setDamages((previous) => ({ ...previous, [ticketId]: damage }))
   }
 
-  /** Closes the ticket with the damage picked: a closed ticket leaves the list; a refusal is shown and the ticket kept. */
+  /** A damage is charged to the chain (BR11), so a closing with one waits for the technician to confirm it. */
+  function askToClose(ticket) {
+    const damage = damages[ticket.id] ?? 'NONE'
+    if (damage === 'NONE') {
+      void close(ticket)
+    } else {
+      setConfirming(ticket.id)
+    }
+  }
+
+  /** Closes the ticket with the damage picked: a closed ticket leaves the list and says what it charged; a refusal is shown and the ticket kept. */
   async function close(ticket) {
     const damage = damages[ticket.id] ?? 'NONE'
     setBusy(true)
     setMessage(null)
     setNotice(null)
+    setConfirming(null)
     try {
       const response = await sendJson(`${TICKETS}/${ticket.id}`, 'PATCH', { status: 'RESOLVED', damage })
       if (response.ok) {
+        const closed = await response.json().catch(() => ({}))
         setTickets((list) => list.filter((item) => item.id !== ticket.id))
-        // A missing scooter is inactive after the closing (HE-205): say what happens to it next.
-        setNotice(
-          damage === 'MISSING'
-            ? `Ticket ${ticket.id} is closed. Scooter ${ticket.scooterCode} is inactive until an operator reactivates it, if it is found, or retires it.`
-            : `Ticket ${ticket.id} is closed.`,
-        )
+        setNotice(closingNotice(ticket, damage, closed))
       } else {
         setMessage(await problemMessage(response, CLOSE_FAILED))
       }
@@ -191,8 +235,11 @@ export default function TicketsPage({ title }) {
               ticket={ticket}
               damage={damages[ticket.id] ?? 'NONE'}
               busy={busy}
+              confirming={confirming === ticket.id}
               onDamage={chooseDamage}
-              onClose={close}
+              onClose={askToClose}
+              onConfirm={close}
+              onCancel={() => setConfirming(null)}
             />
           ))}
         </ol>

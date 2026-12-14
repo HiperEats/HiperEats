@@ -32,7 +32,10 @@ class UserAccountRepositoryIT {
     @BeforeEach
     void emptyTheTable() {
         // The integration tests share one database, and a ticket assigned to a technician keeps that account.
-        // Its damage charges go with the ticket (ON DELETE CASCADE).
+        // Its damage charges keep the ticket too (RESTRICT, HE-203), so they go first.
+        jdbc.sql("DELETE FROM charges WHERE maintenance_ticket_id IN"
+                        + " (SELECT id FROM maintenance_tickets WHERE technician_id IS NOT NULL)")
+                .update();
         jdbc.sql("DELETE FROM maintenance_tickets WHERE technician_id IS NOT NULL")
                 .update();
         jdbc.sql("DELETE FROM user_accounts").update();

@@ -2,14 +2,17 @@ package pt.ua.hipereats.adapters.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,9 +30,11 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.hipereats.application.port.in.AssignTicketUseCase;
 import pt.ua.hipereats.application.port.in.CloseTicketUseCase;
+import pt.ua.hipereats.application.port.in.ClosedTicket;
 import pt.ua.hipereats.application.port.in.OpenTicket;
 import pt.ua.hipereats.application.port.in.OpenTicketsQuery;
 import pt.ua.hipereats.application.port.in.SendToMaintenanceUseCase;
+import pt.ua.hipereats.domain.charge.Charge;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
 import pt.ua.hipereats.domain.fleet.ScooterState;
 import pt.ua.hipereats.domain.fleet.ScooterStateChangeRefusedException;
@@ -212,6 +217,31 @@ class MaintenanceTicketControllerTest {
                 .bodyJson()
                 .extractingPath("$.detail")
                 .isEqualTo("Scooter AV-01 cannot go from IN_USE to MAINTENANCE");
+    }
+
+    @Test
+    @Requirement("HE-203")
+    void whenTheTicketIsClosedWithADamage_then200WithTheDamageChargeAndItsStatus() {
+        Charge charge = Charge.damage(42L, new BigDecimal("600.00"), Instant.parse("2026-12-10T11:30:00Z"))
+                .paid("pi_test_123")
+                .withId(7L);
+        given(closeTicket.close(anyLong(), any(), any()))
+                .willReturn(new ClosedTicket(ticket(REASON), Optional.of(charge)));
+
+        MvcTestResult result = patch("{\"status\": \"RESOLVED\", \"damage\": \"NEGLIGENCE\"}", "TECHNICIAN");
+
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().extractingPath("$.damageCharge.amount").isEqualTo(600.0);
+        assertThat(result).bodyJson().extractingPath("$.damageCharge.status").isEqualTo("PAID");
+    }
+
+    private MvcTestResult patch(String body, String role) {
+        return mvc.patch()
+                .uri(TICKETS + "/42")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_" + role)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .exchange();
     }
 
     private MvcTestResult list(String role) {
