@@ -225,6 +225,7 @@ const MINE = {
   technicianId: 21,
   technicianName: 'Tiago',
   closable: true,
+  chargeIfDamaged: 600,
 }
 
 /** A ticket of another technician, which the caller cannot close. */
@@ -317,6 +318,15 @@ describe('closing a ticket on the Tickets page (HE-203)', () => {
 
     expect(await screen.findByTestId('tickets-notice')).toHaveTextContent('Ticket 7 is closed.')
     expect(JSON.parse(closingRequest()[1].body)).toEqual({ status: 'RESOLVED', damage: 'NEGLIGENCE' })
+  })
+
+  it('when the damage would be charged for a long range scooter, the confirmation says the chain is charged €900.00 (BR11)', async () => {
+    await openPage('TECHNICIAN', { [TICKETS]: json(200, [{ ...MINE, chargeIfDamaged: 900 }]) })
+
+    fireEvent.change(within(cardOf('AV-07')).getByLabelText('Damage of ticket 7'), { target: { value: 'NEGLIGENCE' } })
+    fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Close ticket 7' }))
+
+    expect(screen.getByTestId('ticket-7-confirm')).toHaveTextContent('The chain is charged €900.00 for the scooter.')
   })
 
   it('when the technician cancels the confirmation, keeps the ticket open and sends nothing (BR11)', async () => {
