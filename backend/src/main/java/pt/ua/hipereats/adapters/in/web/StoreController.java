@@ -58,7 +58,7 @@ public class StoreController {
             summary = "Register a store with its address, location and fleet capacity (operator)",
             description =
                     "HE-859: the operator adds a store of the chain, so that its scooters can be registered (HE-29) up to its fleet capacity (BR13) and its couriers can get accounts (HE-35). Its location is the centre of its parking area (BR12) and of its delivery radius (BR2). The name is unique whatever the case.")
-    @ApiResponse(responseCode = "201", description = "Store registered; Location has its address")
+    @ApiResponse(responseCode = "201", description = "Store registered; Location is the URL of the store")
     @ApiResponse(
             responseCode = "400",
             description =

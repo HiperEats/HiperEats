@@ -42,11 +42,15 @@ public record RegisterStoreRequest(
         Double longitude,
 
         @Schema(
-                description = "The most scooters the store may hold (BR13), at least 1",
+                description = "The most scooters the store may hold (BR13): a whole number, at least 1",
+                type = "integer",
+                format = "int32",
                 example = "12",
                 minimum = "1",
                 requiredMode = Schema.RequiredMode.REQUIRED)
-        Integer fleetCapacity) {
+        // Read as a number of any kind, so that a decimal one is refused here instead of cut to a whole
+        // one; only this field is strict, the other endpoints keep Jackson's defaults (HE-859).
+        Double fleetCapacity) {
 
     public RegisterStoreRequest {
         if (latitude == null || longitude == null) {
@@ -55,8 +59,11 @@ public record RegisterStoreRequest(
         if (fleetCapacity == null) {
             throw new IllegalArgumentException("fleetCapacity is required");
         }
+        if (fleetCapacity % 1 != 0 || fleetCapacity < Integer.MIN_VALUE || fleetCapacity > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("fleetCapacity is a whole number");
+        }
         // Checks the rest of the store now, so that an invalid one is refused with 400 as it is read.
-        toStore(name, address, latitude, longitude, fleetCapacity);
+        toStore(name, address, latitude, longitude, fleetCapacity.intValue());
     }
 
     private static NewStore toStore(String name, String address, double latitude, double longitude, int capacity) {
@@ -64,6 +71,6 @@ public record RegisterStoreRequest(
     }
 
     NewStore toStore() {
-        return toStore(name, address, latitude, longitude, fleetCapacity);
+        return toStore(name, address, latitude, longitude, fleetCapacity.intValue());
     }
 }
