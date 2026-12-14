@@ -52,6 +52,13 @@ public class ReportProblemSteps {
                 .exchange();
     }
 
+    private String scooterOfTheUse() {
+        return jdbc.sql("SELECT scooter_code FROM bookings WHERE id = :id")
+                .param("id", uses.useId())
+                .query(String.class)
+                .single();
+    }
+
     private String problemOfTheUse() {
         return jdbc.sql("SELECT problem FROM bookings WHERE id = :id")
                 .param("id", uses.useId())
@@ -69,6 +76,8 @@ public class ReportProblemSteps {
 
     @When("the other courier reports the problem {string} on the use of scooter {string}")
     public void theOtherCourierReportsTheProblem(String problem, String code) {
+        // The use the step names is the one the request goes to: the scenario's courier's use of that scooter.
+        assertThat(scooterOfTheUse()).isEqualTo(fleet.code(code));
         accounts.lastResponse(report(uses.otherCourierToken(), uses.useId(), problem));
     }
 
