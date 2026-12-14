@@ -12,7 +12,6 @@ import pt.ua.hipereats.application.port.in.UnlockScooterUseCase;
 import pt.ua.hipereats.application.port.out.ScooterCommandSender;
 import pt.ua.hipereats.application.port.out.UnlockCommandRepository;
 import pt.ua.hipereats.domain.fleet.UnlockCommand;
-import pt.ua.hipereats.domain.fleet.UnlockCommandStatus;
 import pt.ua.hipereats.domain.fleet.UnlockRetryRule;
 
 /**
@@ -51,11 +50,10 @@ public class UnlockCommandService
 
     @Override
     public void acknowledge(String scooterCode, String commandId) {
-        commands.find(scooterCode, commandId)
-                .filter(command -> command.status() != UnlockCommandStatus.ACKNOWLEDGED)
-                .ifPresentOrElse(
-                        command -> commands.save(command.acknowledged()),
-                        () -> log.debug("Acknowledgement of {} by {} ignored", commandId, scooterCode));
+        // One statement that changes only the status, so a resend stored meanwhile keeps its attempts.
+        if (!commands.markAcknowledged(scooterCode, commandId)) {
+            log.debug("Acknowledgement of {} by {} ignored", commandId, scooterCode);
+        }
     }
 
     @Override
@@ -63,17 +61,21 @@ public class UnlockCommandService
         Instant now = clock.instant();
         for (UnlockCommand command : commands.findPending()) {
             switch (rule.next(command, now)) {
+                // Stored only while still pending: an acknowledgement that arrived after findPending wins,
+                // and the command is then neither sent again nor given up.
                 case RESEND -> {
-                    commands.save(command.resentAt(now));
-                    sender.unlock(command.scooterCode(), command.commandId(), now);
+                    if (commands.saveIfPending(command.resentAt(now))) {
+                        sender.unlock(command.scooterCode(), command.commandId(), now);
+                    }
                 }
                 case GIVE_UP -> {
-                    commands.save(command.unacknowledged());
-                    log.warn(
-                            "Unlock command {} to {} unacknowledged after {} attempts",
-                            command.commandId(),
-                            command.scooterCode(),
-                            command.attempts());
+                    if (commands.saveIfPending(command.unacknowledged())) {
+                        log.warn(
+                                "Unlock command {} to {} unacknowledged after {} attempts",
+                                command.commandId(),
+                                command.scooterCode(),
+                                command.attempts());
+                    }
                 }
                 case WAIT -> {
                     // still within its wait

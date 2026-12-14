@@ -50,12 +50,26 @@ class JdbcUnlockCommandRepository implements UnlockCommandRepository {
 
     @Override
     public boolean saveIfPending(UnlockCommand command) {
-        throw new UnsupportedOperationException("not implemented yet");
+        return jdbc.sql("UPDATE unlock_commands SET last_sent_at = :last, attempts = :attempts, status = :status"
+                                + " WHERE scooter_code = :scooter AND command_id = :id AND status = 'PENDING'")
+                        .param("scooter", command.scooterCode())
+                        .param("id", command.commandId())
+                        .param("last", atUtc(command.lastSentAt()))
+                        .param("attempts", command.attempts())
+                        .param("status", command.status().name())
+                        .update()
+                > 0;
     }
 
     @Override
     public boolean markAcknowledged(String scooterCode, String commandId) {
-        throw new UnsupportedOperationException("not implemented yet");
+        // Only the status: a resend stored after the acknowledgement was read keeps its attempts.
+        return jdbc.sql("UPDATE unlock_commands SET status = 'ACKNOWLEDGED'"
+                                + " WHERE scooter_code = :scooter AND command_id = :id AND status <> 'ACKNOWLEDGED'")
+                        .param("scooter", scooterCode)
+                        .param("id", commandId)
+                        .update()
+                > 0;
     }
 
     @Override
