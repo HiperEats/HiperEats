@@ -13,6 +13,7 @@ import pt.ua.hipereats.application.port.out.OpenTicketRepository;
 import pt.ua.hipereats.application.port.out.TicketAtStore;
 import pt.ua.hipereats.application.port.out.UserAccountRepository;
 import pt.ua.hipereats.domain.account.UserAccount;
+import pt.ua.hipereats.domain.charge.DamageRule;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 import pt.ua.hipereats.domain.maintenance.SlaWarningRule;
 
@@ -34,13 +35,19 @@ public class OpenTicketsService implements OpenTicketsQuery {
     private final SlaWarningRule warningRule;
     private final Clock clock;
     private final UserAccountRepository accounts;
+    private final DamageRule damageRule;
 
     public OpenTicketsService(
-            OpenTicketRepository tickets, SlaWarningRule warningRule, Clock clock, UserAccountRepository accounts) {
+            OpenTicketRepository tickets,
+            SlaWarningRule warningRule,
+            Clock clock,
+            UserAccountRepository accounts,
+            DamageRule damageRule) {
         this.tickets = tickets;
         this.warningRule = warningRule;
         this.clock = clock;
         this.accounts = accounts;
+        this.damageRule = damageRule;
     }
 
     @Override
@@ -55,7 +62,8 @@ public class OpenTicketsService implements OpenTicketsQuery {
                         stored.storeName(),
                         stored.technicianName(),
                         warningRule.statusAt(now, stored.ticket().dueAt()),
-                        actor.map(stored.ticket()::isClosableBy).orElse(false)))
+                        actor.map(stored.ticket()::isClosableBy).orElse(false),
+                        damageRule.chargeFor(stored.scooterType())))
                 .toList();
     }
 }

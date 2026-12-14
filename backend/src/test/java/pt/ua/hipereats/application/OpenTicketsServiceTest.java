@@ -119,8 +119,8 @@ class OpenTicketsServiceTest {
         stored.add(new TicketAtStore(assigned, "Aveiro", "Tiago", ScooterType.STANDARD));
 
         assertThat(service.openTickets(OPERATOR))
-                .containsExactly(new OpenTicket(
-                        assigned, "Aveiro", "Tiago", SlaStatus.AT_RISK, true, new BigDecimal("600.00")));
+                .containsExactly(
+                        new OpenTicket(assigned, "Aveiro", "Tiago", SlaStatus.AT_RISK, true, new BigDecimal("600.00")));
     }
 
     @Test
