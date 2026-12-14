@@ -65,6 +65,7 @@ export default function PlatformHealthPage({ title }) {
       {health !== null && (
         <>
           <table data-testid="components-table">
+            <caption>Components</caption>
             <thead>
               <tr>
                 <th scope="col">Component</th>
@@ -81,6 +82,7 @@ export default function PlatformHealthPage({ title }) {
             </tbody>
           </table>
           <table data-testid="accounts-by-role-table">
+            <caption>Accounts by role</caption>
             <thead>
               <tr>
                 <th scope="col">Role</th>
