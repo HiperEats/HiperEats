@@ -6,7 +6,7 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.support.TransactionOperations;
 import pt.ua.hipereats.application.port.in.CloseTicketUseCase;
 import pt.ua.hipereats.application.port.out.ChargeRepository;
 import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
@@ -27,8 +27,9 @@ import pt.ua.hipereats.domain.maintenance.TicketDamage;
 /**
  * An operator closes a maintenance ticket, and so does a technician, while no technician is assigned to it or while
  * it is assigned to them (HE-203): the ticket is resolved and its
- * scooter goes from maintenance to available (BR11). A damage by negligence, or a missing scooter, is charged to
- * the chain at its contract value, once. The closing is stored in a transaction; the charge is paid after it,
+ * scooter goes from maintenance to available (BR11), unless it is missing: then it goes to inactive, so that no
+ * courier books it, until an operator reactivates it, if it is found, or retires it (HE-205). A damage by negligence, or a missing scooter, is charged to
+ * the chain at its contract value, once (HE-205). The closing is stored in a transaction; the charge is paid after it,
  * outside the transaction, as the overtime charges are (HE-204), so that a slow payment does not hold the scooter.
  */
 @Service
@@ -42,7 +43,7 @@ public class CloseTicketService implements CloseTicketUseCase {
     private final ChargeRepository charges;
     private final PaymentGateway payments;
     private final DamageRule damageRule;
-    private final TransactionTemplate transaction;
+    private final TransactionOperations transaction;
     private final Clock clock;
 
     public CloseTicketService(
@@ -52,7 +53,7 @@ public class CloseTicketService implements CloseTicketUseCase {
             ChargeRepository charges,
             PaymentGateway payments,
             DamageRule damageRule,
-            TransactionTemplate transaction,
+            TransactionOperations transaction,
             Clock clock) {
         this.tickets = tickets;
         this.scooters = scooters;
@@ -87,7 +88,8 @@ public class CloseTicketService implements CloseTicketUseCase {
         MaintenanceTicket resolved = tickets.save(ticket.resolve(now, damage));
         Scooter scooter = scooters.findAndLock(ticket.scooterCode())
                 .orElseThrow(() -> new ScooterNotFoundException(ticket.scooterCode()));
-        scooters.update(scooter.returnFromMaintenance(), scooter.state());
+        Scooter closed = damage == TicketDamage.MISSING ? scooter.deactivate() : scooter.returnFromMaintenance();
+        scooters.update(closed, scooter.state());
         Optional<Charge> pending = damage == TicketDamage.NONE
                 ? Optional.empty()
                 : Optional.of(charges.save(Charge.damage(resolved.id(), damageRule.chargeFor(scooter.type()), now)));

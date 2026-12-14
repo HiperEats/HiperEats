@@ -289,6 +289,17 @@ describe('closing a ticket on the Tickets page (HE-203)', () => {
     expect(JSON.parse(closingRequest()[1].body)).toEqual({ status: 'RESOLVED', damage })
   })
 
+  it('when the technician records the scooter as missing, says it is inactive until an operator reactivates or retires it', async () => {
+    await openPage('TECHNICIAN', { [TICKET_7]: () => json(200, { ...MINE, status: 'RESOLVED', damage: 'MISSING' }) })
+
+    fireEvent.change(within(cardOf('AV-07')).getByLabelText('Damage of ticket 7'), { target: { value: 'MISSING' } })
+    fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Close ticket 7' }))
+
+    expect(await screen.findByTestId('tickets-notice')).toHaveTextContent(
+      'Ticket 7 is closed. Scooter AV-07 is inactive until an operator reactivates it, if it is found, or retires it.',
+    )
+  })
+
   it('when the backend refuses the closing, shows why and keeps the ticket in the list', async () => {
     await openPage('TECHNICIAN', {
       [TICKET_7]: () => json(403, { detail: 'Ticket 7 is assigned to another technician.' }),

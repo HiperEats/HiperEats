@@ -6,7 +6,7 @@ import java.util.Objects;
 
 /**
  * An amount billed to the hypermarket chain, never to a courier. The overtime of an ended use (BR7, HE-204)
- * and a scooter damaged or missing (BR11, HE-203) are charged through Stripe in test mode: a charge starts
+ * and a scooter damaged or missing (BR11, HE-205) are charged through Stripe in test mode: a charge starts
  * {@code PENDING}, then is {@code PAID} with the Stripe reference, or {@code FAILED} when Stripe refuses it or
  * does not answer. A failed charge is not retried in the MVP.
  *
@@ -60,7 +60,7 @@ public record Charge(
         return new Charge(null, bookingId, null, ChargeType.OVERTIME, amount, ChargeStatus.PENDING, null, at);
     }
 
-    /** The damage to the scooter of this ticket, to be paid by the chain at its contract value (BR11, HE-203). */
+    /** The damage to the scooter of this ticket, to be paid by the chain at its contract value (BR11, HE-205). */
     public static Charge damage(long maintenanceTicketId, BigDecimal amount, Instant at) {
         return new Charge(null, null, maintenanceTicketId, ChargeType.DAMAGE, amount, ChargeStatus.PENDING, null, at);
     }

@@ -64,6 +64,7 @@ pt.ua.hipereats/
   - in use to maintenance: use ended with low battery, with a fault, or with a problem reported by the courier (BR8)
   - available to maintenance: fault reported by telemetry, or sent by the operator (BR8, BR9)
   - maintenance to available: ticket closed by the technician (BR11)
+  - maintenance to inactive: ticket closed with the scooter missing; the operator later reactivates it, if found, or retires it (BR11, HE-205)
   - available or maintenance to inactive: operator deactivates the scooter
   - inactive to retired: operator retires the scooter; `RETIRED` is final
 

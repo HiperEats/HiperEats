@@ -7,7 +7,7 @@ import pt.ua.hipereats.domain.charge.ChargeStatus;
 import pt.ua.hipereats.domain.charge.ChargeType;
 
 /**
- * A charge to the hypermarket chain (HE-204, BR7; HE-203, BR11). {@code chargedTo} is always {@code CHAIN}:
+ * A charge to the hypermarket chain (HE-204, BR7; HE-205, BR11). {@code chargedTo} is always {@code CHAIN}:
  * nothing is ever charged to a courier. An overtime charge names its use, a damage charge its ticket; the other
  * one is null.
  */

@@ -126,9 +126,22 @@ class StripePaymentGatewayTest {
                         "currency=eur",
                         "payment_method=" + PAYMENT_METHOD,
                         "confirm=true",
+                        "metadata[type]=OVERTIME",
                         "metadata[booking_id]=7");
         assertThat(lastIdempotencyKey.get()).isEqualTo("hipereats-charge-5-" + AT.toEpochMilli());
         assertThat(lastAuthorization.get()).isEqualTo("Bearer " + TEST_KEY);
+    }
+
+    @Test
+    @Requirement("HE-205")
+    void whenADamageChargeIsPaid_thenStripeIsToldItsTicketAndNoUse() {
+        String reference =
+                gateway().charge(Charge.damage(3L, new BigDecimal("600.00"), AT).withId(9L));
+
+        assertThat(reference).isEqualTo("pi_test_1");
+        assertThat(URLDecoder.decode(lastBody.get(), StandardCharsets.UTF_8).split("&"))
+                .contains("amount=60000", "metadata[type]=DAMAGE", "metadata[maintenance_ticket_id]=3")
+                .noneMatch(field -> field.startsWith("metadata[booking_id]"));
     }
 
     @Test

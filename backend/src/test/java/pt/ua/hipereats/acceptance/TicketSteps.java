@@ -20,7 +20,8 @@ import pt.ua.hipereats.domain.fleet.ScooterState;
 
 /**
  * The maintenance ticket of the scenario: an operator assigns it to a technician (steps of
- * {@code HE-202_assign_ticket.feature}), and it is closed (steps of {@code HE-203_close_ticket.feature}).
+ * {@code HE-202_assign_ticket.feature}), and it is closed (steps of {@code HE-203_close_ticket.feature}), with the
+ * damage found charged to the chain (steps of {@code HE-205_charge_damage.feature}).
  */
 public class TicketSteps {
 
@@ -176,6 +177,15 @@ public class TicketSteps {
         assertThat(state).isEqualTo(ScooterState.AVAILABLE.name());
     }
 
+    /** A missing scooter (HE-205): no courier sees it until an operator reactivates it, if found, or retires it. */
+    @Then("the scooter of the ticket is inactive")
+    public void theScooterOfTheTicketIsInactive() {
+        String state = jdbc.queryForObject("""
+                SELECT s.state FROM scooters s JOIN maintenance_tickets t ON t.scooter_code = s.code WHERE t.id = ?
+                """, String.class, ticketId);
+        assertThat(state).isEqualTo(ScooterState.INACTIVE.name());
+    }
+
     @Then("the ticket is marked as SLA breached")
     public void theTicketIsMarkedAsSlaBreached() {
         assertThat(closedAfterDeadline()).isTrue();
@@ -197,6 +207,16 @@ public class TicketSteps {
     @When("the logged-in user closes the ticket with damage {string}")
     public void theLoggedInUserClosesTheTicketWithDamage(String damage) {
         response = closeWithDamage(accounts.accessToken(), damage);
+    }
+
+    @When("the logged-in user closes the ticket again with damage {string}")
+    public void theLoggedInUserClosesTheTicketAgainWithDamage(String damage) {
+        response = closeWithDamage(accounts.accessToken(), damage);
+    }
+
+    /** The ticket of the scenario, for the steps of the charges (HE-205). */
+    long ticketId() {
+        return ticketId;
     }
 
     @Then("a charge of € {int} for the damage is recorded as {word}")

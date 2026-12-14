@@ -4,6 +4,7 @@ import {
   ACCOUNTS,
   AVAILABLE_SCOOTERS,
   BUSINESS_KPIS,
+  CHARGES,
   FLEET_STATE,
   logInAs,
   MAINTENANCE_TICKETS,
@@ -244,6 +245,23 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await page.getByRole('button', { name: 'Show KPIs' }).click()
     await expect(page.getByRole('table')).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'KPIs of two stores')
+  })
+
+  /** The charges to the chain (HE-205), with each status mark, and the page with none. */
+  test('whenTheChainManagerListsTheCharges_thenTheListHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/charges': reply(200, CHARGES) })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/charges')
+    await expect(page.getByTestId('charge-3')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'charges')
+  })
+
+  test('whenThereAreNoCharges_thenTheEmptyListHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/charges': reply(200, []) })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/charges')
+    await expect(page.getByText('There are no charges to the chain.')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'no charges')
   })
 
   test('whenARoleOpensAPageOfAnotherRole_thenTheForbiddenPageHasNoSeriousViolations', async ({ page }, testInfo) => {
