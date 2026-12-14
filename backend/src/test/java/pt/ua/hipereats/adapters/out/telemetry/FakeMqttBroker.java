@@ -5,11 +5,15 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -22,13 +26,13 @@ final class FakeMqttBroker implements AutoCloseable {
     private static final int SUBSCRIBE = 8;
     private static final int PINGREQ = 12;
     private static final int DISCONNECT = 14;
-    private static final byte GRANTED_QOS_0 = 0;
     private static final byte REFUSED = (byte) 0x80;
 
     private final ServerSocket server = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
     private final Set<Socket> open = ConcurrentHashMap.newKeySet();
     private final AtomicInteger connects = new AtomicInteger();
     private final AtomicInteger subscribes = new AtomicInteger();
+    private final List<String> filters = new CopyOnWriteArrayList<>();
     private final Queue<Byte> subscribeAnswers = new ConcurrentLinkedQueue<>();
     private volatile Duration connectDelay = Duration.ZERO;
 
@@ -60,6 +64,11 @@ final class FakeMqttBroker implements AutoCloseable {
     /** Connections asked for so far (CONNECT packets). */
     int connects() {
         return connects.get();
+    }
+
+    /** The topic filters subscribed so far, each with its QoS: "hipereats/scooters/+/acks@1" (HE-196). */
+    List<String> filters() {
+        return List.copyOf(filters);
     }
 
     /** Subscriptions asked for so far (SUBSCRIBE packets). */
@@ -99,7 +108,26 @@ final class FakeMqttBroker implements AutoCloseable {
                     case SUBSCRIBE -> {
                         subscribes.incrementAndGet();
                         Byte answer = subscribeAnswers.poll();
-                        send(socket, 0x90, 3, body[0], body[1], answer == null ? GRANTED_QOS_0 : answer);
+                        // Packet id, then each topic filter (length, text) and its QoS: one return code each.
+                        List<Integer> codes = new ArrayList<>();
+                        int at = 2;
+                        while (at < body.length) {
+                            int length = ((body[at] & 0xFF) << 8) | (body[at + 1] & 0xFF);
+                            String filter = new String(body, at + 2, length, StandardCharsets.UTF_8);
+                            int qos = body[at + 2 + length];
+                            filters.add(filter + "@" + qos);
+                            codes.add(answer == null ? qos : answer & 0xFF);
+                            at += 3 + length;
+                        }
+                        int[] suback = new int[4 + codes.size()];
+                        suback[0] = 0x90;
+                        suback[1] = 2 + codes.size();
+                        suback[2] = body[0];
+                        suback[3] = body[1];
+                        for (int i = 0; i < codes.size(); i++) {
+                            suback[4 + i] = codes.get(i);
+                        }
+                        send(socket, suback);
                     }
                     case PINGREQ -> send(socket, 0xD0, 0);
                     case DISCONNECT -> {

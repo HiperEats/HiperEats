@@ -1,6 +1,7 @@
 package pt.ua.hipereats;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -32,6 +33,11 @@ public class TestClock extends Clock {
     /** The next day at this time of day in Europe/Lisbon, for a scenario that goes past midnight (HE-198). */
     public void setTimeOfTomorrow(LocalTime time) {
         fixed = today().plusDays(1).atTime(time).atZone(LISBON).toInstant();
+    }
+
+    /** Moves the clock on by {@code duration} from its current moment, and fixes it there (HE-196). */
+    public void advance(Duration duration) {
+        fixed = instant().plus(duration);
     }
 
     public void reset() {

@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import pt.ua.hipereats.application.port.in.LowBatteryAlertUseCase;
 import pt.ua.hipereats.application.port.in.RecordTelemetryUseCase;
 import pt.ua.hipereats.application.port.in.ReportFaultUseCase;
 import pt.ua.hipereats.application.port.in.ScooterTelemetryQuery;
@@ -32,7 +33,8 @@ import pt.ua.hipereats.domain.telemetry.TelemetryReading;
  * received during it: the scooter is in use now, and the earlier reading is from after the start of
  * the use. Readings of a scooter that is not in use add nothing.
  *
- * <p>The fault of a recorded reading, if any, is handed to {@link ReportFaultUseCase} (HE-197).
+ * <p>The fault of a recorded reading, if any, is handed to {@link ReportFaultUseCase} (HE-197), and its
+ * battery to {@link LowBatteryAlertUseCase} (HE-199).
  */
 @Service
 public class TelemetryService implements RecordTelemetryUseCase, ScooterTelemetryQuery {
@@ -43,6 +45,7 @@ public class TelemetryService implements RecordTelemetryUseCase, ScooterTelemetr
     private final BookingRepository bookings;
     private final UseDistanceRepository distances;
     private final ReportFaultUseCase faults;
+    private final LowBatteryAlertUseCase lowBatteryAlerts;
     private final Clock clock;
     private final Duration maxFutureSkew;
 
@@ -55,12 +58,14 @@ public class TelemetryService implements RecordTelemetryUseCase, ScooterTelemetr
             BookingRepository bookings,
             UseDistanceRepository distances,
             ReportFaultUseCase faults,
+            LowBatteryAlertUseCase lowBatteryAlerts,
             Clock clock,
             @Value("${hipereats.telemetry.max-future-skew:30s}") Duration maxFutureSkew) {
         this.repository = repository;
         this.bookings = bookings;
         this.distances = distances;
         this.faults = faults;
+        this.lowBatteryAlerts = lowBatteryAlerts;
         this.clock = clock;
         this.maxFutureSkew = maxFutureSkew;
     }
@@ -68,10 +73,28 @@ public class TelemetryService implements RecordTelemetryUseCase, ScooterTelemetr
     @Override
     public Result record(TelemetryReading reading) {
         Result result = keepIfLatest(reading);
-        if (result == Result.RECORDED && reading.hasFault()) {
-            reportFault(reading);
+        if (result == Result.RECORDED) {
+            if (reading.hasFault()) {
+                reportFault(reading);
+            }
+            alertIfLow(reading);
         }
         return result;
+    }
+
+    /**
+     * Outside the lock of {@link #keepIfLatest}, and handled in the background by {@link
+     * BackgroundLowBatteryAlerter}, like the fault. A failure does not undo the reading.
+     */
+    private void alertIfLow(TelemetryReading reading) {
+        try {
+            lowBatteryAlerts.alert(
+                    reading.scooterCode(),
+                    reading.batteryPercent(),
+                    reading.timestamp().toInstant());
+        } catch (RuntimeException e) {
+            log.error("Low-battery alert of scooter {} could not be handled", reading.scooterCode(), e);
+        }
     }
 
     /**
