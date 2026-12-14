@@ -21,6 +21,7 @@ import pt.ua.hipereats.application.NoActiveUseException;
 import pt.ua.hipereats.application.NotAnActiveTechnicianException;
 import pt.ua.hipereats.application.PasswordRejectedException;
 import pt.ua.hipereats.application.ReservationExpiredException;
+import pt.ua.hipereats.application.UseNotInProgressException;
 import pt.ua.hipereats.domain.account.InvalidAccountException;
 import pt.ua.hipereats.domain.booking.BookingNotFoundException;
 import pt.ua.hipereats.domain.booking.BookingRefusedException;
@@ -176,6 +177,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail noActiveUse(NoActiveUseException e) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
         problem.setTitle("No use in progress");
+        return problem;
+    }
+
+    /** The booking is a reservation, or a use already ended: no problem can be reported on it (HE-201). */
+    @ExceptionHandler(UseNotInProgressException.class)
+    ProblemDetail useNotInProgress(UseNotInProgressException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problem.setTitle("Use not in progress");
         return problem;
     }
 

@@ -295,7 +295,28 @@ public record Booking(
      * @throws IllegalArgumentException if the problem is blank or longer than {@link #MAX_PROBLEM_LENGTH}
      */
     public Booking reportProblem(String description) {
-        throw new UnsupportedOperationException("HE-201: not implemented yet");
+        if (status != BookingStatus.IN_USE) {
+            throw new IllegalStateException("Booking " + id + " is " + status + ", not a use in progress");
+        }
+        String reported = Objects.requireNonNull(description, "description").strip();
+        if (reported.isEmpty() || reported.length() > MAX_PROBLEM_LENGTH) {
+            throw new IllegalArgumentException(
+                    "A problem has 1 to " + MAX_PROBLEM_LENGTH + " characters and is not blank");
+        }
+        return new Booking(
+                id,
+                courierId,
+                scooterCode,
+                status,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt,
+                endedAt,
+                overtimeCharge,
+                faultCode,
+                reported);
     }
 
     /**

@@ -5,6 +5,9 @@ import './MyUsePage.css'
 const ACTIVE_BOOKING = '/api/v1/bookings?active=true'
 const LOAD_FAILED = 'Your use could not be loaded. Try again.'
 const END_FAILED = 'The use could not be ended. Try again.'
+const REPORT_FAILED = 'The problem could not be reported. Try again.'
+/** The longest problem the platform keeps (HE-201), as long as the description of a ticket. */
+const MAX_PROBLEM_LENGTH = 500
 
 /** Times of the platform, Europe/Lisbon, whatever the zone of the browser. */
 const LISBON_TIME = new Intl.DateTimeFormat('en-GB', {
@@ -54,6 +57,69 @@ function EndedUse({ ended }) {
         {charge > 0 ? `Overtime charged to the chain: ${euros(charge)}. You pay nothing.` : 'No overtime charged.'}
       </p>
     </div>
+  )
+}
+
+/**
+ * The courier reports a problem with the scooter of their use (HE-201): the use goes on, and the
+ * scooter goes to maintenance with a ticket for it when the use ends (BR8). Nothing is charged (BR11).
+ */
+function ReportProblem({ booking, onReported }) {
+  const [problem, setProblem] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState(null)
+
+  async function report(event) {
+    event.preventDefault()
+    setError(null)
+    setSending(true)
+    try {
+      const response = await sendJson(`/api/v1/bookings/${booking.id}`, 'PATCH', { problem: problem.trim() })
+      if (response.status === 401) {
+        return
+      }
+      if (!response.ok) {
+        setError(await problemMessage(response, REPORT_FAILED))
+        return
+      }
+      onReported(await response.json())
+      setProblem('')
+    } catch {
+      setError(REPORT_FAILED)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <form className="report-problem" onSubmit={report}>
+      {booking.problem && (
+        <p role="status" className="problem-reported" data-testid="problem-reported">
+          {`Problem reported: “${booking.problem}”. The scooter goes to maintenance when you end the use. You pay nothing.`}
+        </p>
+      )}
+      <label htmlFor="problem">Problem with the scooter</label>
+      <textarea
+        id="problem"
+        data-testid="problem"
+        rows={3}
+        maxLength={MAX_PROBLEM_LENGTH}
+        aria-describedby="problem-hint"
+        value={problem}
+        onChange={(event) => setProblem(event.target.value)}
+      />
+      <p id="problem-hint" className="hint">
+        Up to {MAX_PROBLEM_LENGTH} characters.
+      </p>
+      {error && (
+        <p role="alert" className="error" data-testid="report-error">
+          {error}
+        </p>
+      )}
+      <button type="submit" disabled={sending || problem.trim() === ''}>
+        {sending ? 'Reporting…' : 'Report problem'}
+      </button>
+    </form>
   )
 }
 
@@ -164,6 +230,7 @@ export default function MyUsePage({ title }) {
           <button type="button" className="end-use" disabled={ending} onClick={endUse}>
             {ending ? 'Ending…' : 'End use'}
           </button>
+          <ReportProblem booking={booking} onReported={setBooking} />
         </div>
       )}
     </section>
