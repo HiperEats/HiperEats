@@ -20,6 +20,22 @@ public record NewStore(String name, String address, GeoPosition position, int fl
     public static final int MAX_ADDRESS_LENGTH = 200;
 
     public NewStore {
-        throw new UnsupportedOperationException("HE-859: not implemented yet");
+        name = required("name", name, MAX_NAME_LENGTH);
+        address = required("address", address, MAX_ADDRESS_LENGTH);
+        if (position == null) {
+            throw new IllegalArgumentException("The location of the store is required");
+        }
+        if (fleetCapacity < 1) {
+            throw new IllegalArgumentException("The fleet capacity is at least 1 (BR13): " + fleetCapacity);
+        }
+    }
+
+    /** The text without the spaces around it, 1 to {@code max} characters. */
+    private static String required(String field, String text, int max) {
+        String stripped = text == null ? "" : text.strip();
+        if (stripped.isEmpty() || stripped.length() > max) {
+            throw new IllegalArgumentException("The " + field + " of the store has 1 to " + max + " characters");
+        }
+        return stripped;
     }
 }

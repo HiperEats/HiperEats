@@ -21,6 +21,7 @@ import pt.ua.hipereats.application.NoActiveUseException;
 import pt.ua.hipereats.application.NotAnActiveTechnicianException;
 import pt.ua.hipereats.application.PasswordRejectedException;
 import pt.ua.hipereats.application.ReservationExpiredException;
+import pt.ua.hipereats.application.StoreNameAlreadyUsedException;
 import pt.ua.hipereats.domain.account.InvalidAccountException;
 import pt.ua.hipereats.domain.booking.BookingNotFoundException;
 import pt.ua.hipereats.domain.booking.BookingRefusedException;
@@ -114,6 +115,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail storeNotFound(StoreNotFoundException e) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
         problem.setTitle("Store not found");
+        return problem;
+    }
+
+    /** Another store already has this name, whatever the case (HE-859). */
+    @ExceptionHandler(StoreNameAlreadyUsedException.class)
+    ProblemDetail storeNameAlreadyUsed(StoreNameAlreadyUsedException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problem.setTitle("Store name already used");
         return problem;
     }
 
