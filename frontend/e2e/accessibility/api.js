@@ -49,6 +49,7 @@ export const OPEN_TICKETS = [
     openedAt: '2026-12-10T11:00:00Z',
     dueAt: '2026-12-10T13:00:00Z',
     slaStatus: 'BREACHED',
+    closable: true,
     technicianId: 8,
     technicianName: 'Tiago',
   },
