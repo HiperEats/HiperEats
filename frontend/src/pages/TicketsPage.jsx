@@ -94,7 +94,7 @@ function Ticket({ ticket, damage, busy, confirming, onDamage, onClose, onConfirm
           </select>
           {confirming ? (
             <div className="ticket-confirm" data-testid={`ticket-${ticket.id}-confirm`}>
-              <p>The chain is charged for the scooter at its contract value.</p>
+              <p>{`The chain is charged ${euros(ticket.chargeIfDamaged)} for the scooter.`}</p>
               <button type="button" disabled={busy} onClick={() => onConfirm(ticket)}>
                 {`Confirm closing ticket ${ticket.id}`}
               </button>

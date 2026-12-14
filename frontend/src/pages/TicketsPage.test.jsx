@@ -309,9 +309,7 @@ describe('closing a ticket on the Tickets page (HE-203)', () => {
     fireEvent.change(within(cardOf('AV-07')).getByLabelText('Damage of ticket 7'), { target: { value: 'NEGLIGENCE' } })
     fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Close ticket 7' }))
 
-    expect(screen.getByTestId('ticket-7-confirm')).toHaveTextContent(
-      'The chain is charged for the scooter at its contract value.',
-    )
+    expect(screen.getByTestId('ticket-7-confirm')).toHaveTextContent('The chain is charged €600.00 for the scooter.')
     expect(closingRequest()).toBeUndefined()
 
     fireEvent.click(within(cardOf('AV-07')).getByRole('button', { name: 'Confirm closing ticket 7' }))
