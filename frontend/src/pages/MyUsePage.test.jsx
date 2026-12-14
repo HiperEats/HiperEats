@@ -194,11 +194,16 @@ describe('MyUsePage, report a problem (HE-201)', () => {
     expect(await screen.findByTestId('problem-reported')).toHaveTextContent('Problem reported: “A flat tyre”.')
   })
 
-  it('when the problem ends with a full stop, shows it once, in quotes', async () => {
-    await openMyUse({ [ACTIVE]: json(200, [{ ...IN_USE, problem: 'A flat tyre.' }]) })
+  it.each(['A flat tyre.', 'The brakes do not work!', 'Is the light broken?', 'It makes a noise…'])(
+    'when the problem "%s" ends with its own punctuation, adds no full stop after the quote',
+    async (problem) => {
+      await openMyUse({ [ACTIVE]: json(200, [{ ...IN_USE, problem }]) })
 
-    expect(await screen.findByTestId('problem-reported')).toHaveTextContent('Problem reported: “A flat tyre.”. The')
-  })
+      expect(await screen.findByTestId('problem-reported')).toHaveTextContent(
+        `Problem reported: “${problem}” The scooter goes to maintenance when you end the use. You pay nothing.`,
+      )
+    },
+  )
 
   it('says the problem has at most 500 characters', async () => {
     await openMyUse({ [ACTIVE]: json(200, [IN_USE]) })
