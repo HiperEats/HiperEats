@@ -101,6 +101,8 @@ class TelemetryServiceTest {
 
     private final List<String> reportedFaults = new ArrayList<>();
     private boolean faultHandlingFails;
+    private final List<String> batteryReadings = new ArrayList<>();
+    private boolean alertHandlingFails;
     private final FakeTelemetryRepository repository = new FakeTelemetryRepository();
     private final FakeBookingRepository bookings = new FakeBookingRepository();
     private final FakeUseDistanceRepository distances = new FakeUseDistanceRepository();
@@ -113,6 +115,12 @@ class TelemetryServiceTest {
             (scooterCode, fault, reportedAt) -> {
                 reportedFaults.add(scooterCode + " " + fault + " " + reportedAt);
                 if (faultHandlingFails) {
+                    throw new IllegalStateException("database down");
+                }
+            },
+            (scooterCode, batteryPercent, readAt) -> {
+                batteryReadings.add(scooterCode + " " + batteryPercent + " " + readAt);
+                if (alertHandlingFails) {
                     throw new IllegalStateException("database down");
                 }
             },
@@ -285,6 +293,39 @@ class TelemetryServiceTest {
     }
 
     @Test
+    @Requirement("HE-199")
+    @DisplayName("BR8: the battery of a recorded reading is handed over for the low-battery alert")
+    void whenAReadingIsRecorded_thenItsBatteryIsCheckedForTheLowBatteryAlert() {
+        service.record(reading("AV-01", 5, 15));
+
+        assertThat(batteryReadings).containsExactly("AV-01 15 2026-11-25T19:40:05Z");
+    }
+
+    @Test
+    @Requirement("HE-199")
+    @DisplayName("BR8: an old or future reading does not raise the low-battery alert")
+    void whenAReadingIsIgnored_thenItsBatteryIsNotChecked() {
+        service.record(reading("AV-01", 5, 80));
+        batteryReadings.clear();
+
+        service.record(reading("AV-01", 0, 15));
+        service.record(reading("AV-01", 31, 15));
+
+        assertThat(batteryReadings).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-199")
+    void whenTheLowBatteryAlertCannotBeHandled_thenTheReadingIsStillRecorded() {
+        alertHandlingFails = true;
+
+        Result result = service.record(reading("AV-01", 0, 15));
+
+        assertThat(result).isEqualTo(Result.RECORDED);
+        assertThat(service.latestFor("AV-01")).isPresent();
+    }
+
+    @Test
     @Requirement("HE-198")
     void whenAUseIsInProgress_thenTheDistanceBetweenConsecutiveReadingsIsAddedToTheUse() {
         useInProgress(7L, "AV-01", T0);
@@ -350,6 +391,7 @@ class TelemetryServiceTest {
                 bookings,
                 distances,
                 (scooterCode, fault, reportedAt) -> {},
+                (scooterCode, batteryPercent, readAt) -> {},
                 afterMidnight,
                 MAX_FUTURE_SKEW);
 

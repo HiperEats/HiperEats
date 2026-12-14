@@ -1,5 +1,6 @@
 package pt.ua.hipereats.adapters.out.telemetry;
 
+import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -14,7 +15,7 @@ class LoggingScooterCommandSender implements ScooterCommandSender {
     private static final Logger log = LoggerFactory.getLogger(LoggingScooterCommandSender.class);
 
     @Override
-    public void unlock(String scooterCode) {
-        log.warn("Telemetry is off: the unlock command to {} was not sent", scooterCode);
+    public void unlock(String scooterCode, String commandId, Instant sentAt) {
+        log.warn("Telemetry is off: the unlock command {} to {} was not sent", commandId, scooterCode);
     }
 }

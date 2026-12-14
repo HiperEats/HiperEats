@@ -27,7 +27,8 @@ class MqttTelemetrySubscriberLifecycleTest {
         broker = new FakeMqttBroker();
         subscriber = new MqttTelemetrySubscriber(
                 new TelemetryProperties(true, broker.url(), "test", Duration.ofMillis(200)),
-                reading -> Result.RECORDED);
+                reading -> Result.RECORDED,
+                (scooterCode, commandId) -> {});
     }
 
     @AfterEach
