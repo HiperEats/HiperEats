@@ -143,11 +143,14 @@ class SloAlertsAgreementTest {
             value = PlatformSlo.class,
             names = {"API_SERVER_ERRORS"})
     @Requirement("HE-485")
-    void whenTheServerErrorsOfTheApiAreShown_thenTheirAlertLeavesOutTheSameRequestsWithTheSameLimit(PlatformSlo slo) {
+    void whenTheServerErrorsOfTheApiAreShown_thenTheirAlertCountsTheSameErrorsAndRequestsWithTheSameLimit(
+            PlatformSlo slo) {
         String query = compact(PrometheusPlatformMetrics.query(slo));
-        String requests = query.substring(query.indexOf("uri!~"), query.indexOf(",status"));
+        String errors = query.substring("(sum(".length(), query.indexOf(")orvector(0))"));
+        String requests = query.substring(query.indexOf("/sum(") + "/sum(".length(), query.length() - 1);
 
         assertThat(slo.kind()).isEqualTo(MetricKind.SERVER_ERRORS);
-        assertThat(expressionOf("ApiServerErrors")).contains(requests).contains(">" + measuredLimit(slo));
+        assertThat(expressionOf("ApiServerErrors"))
+                .contains("sum(" + errors + ")/sum(" + requests + ")>" + measuredLimit(slo));
     }
 }

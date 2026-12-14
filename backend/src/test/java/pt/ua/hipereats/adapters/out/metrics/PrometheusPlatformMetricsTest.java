@@ -35,12 +35,20 @@ class PrometheusPlatformMetricsTest {
 
     private static final Duration DEADLINE = Duration.ofSeconds(2);
 
+    private static final String PARSE_ERROR = """
+            {"status": "error", "errorType": "bad_data", "error": "parse error"}
+            """;
+
     private HttpServer prometheus;
     private ExecutorService threads;
     private final List<String> queries = new CopyOnWriteArrayList<>();
     private volatile int status = 200;
     private volatile String body;
     private volatile Duration delay = Duration.ZERO;
+    /** A query that contains this is refused with 400, the others are answered as usual. */
+    private volatile String refused;
+    /** A query that contains this is answered after the deadline, the others as usual. */
+    private volatile String late;
 
     @BeforeEach
     void startTheFakePrometheus() throws IOException {
@@ -48,16 +56,18 @@ class PrometheusPlatformMetricsTest {
         threads = Executors.newCachedThreadPool();
         prometheus.setExecutor(threads);
         prometheus.createContext("/api/v1/query", exchange -> {
-            String query = exchange.getRequestURI().getRawQuery();
-            queries.add(URLDecoder.decode(query.substring(query.indexOf("query=") + 6), StandardCharsets.UTF_8));
+            String raw = exchange.getRequestURI().getRawQuery();
+            String query = URLDecoder.decode(raw.substring(raw.indexOf("query=") + 6), StandardCharsets.UTF_8);
+            queries.add(query);
+            boolean refuse = refused != null && query.contains(refused);
             try {
-                Thread.sleep(delay);
+                Thread.sleep(late != null && query.contains(late) ? DEADLINE.multipliedBy(2) : delay);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
-            byte[] answer = body.getBytes(StandardCharsets.UTF_8);
+            byte[] answer = (refuse ? PARSE_ERROR : body).getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
-            exchange.sendResponseHeaders(status, answer.length);
+            exchange.sendResponseHeaders(refuse ? 400 : status, answer.length);
             exchange.getResponseBody().write(answer);
             exchange.close();
         });
@@ -106,17 +116,20 @@ class PrometheusPlatformMetricsTest {
                         + "{method=\"POST\", uri=\"/api/v1/bookings\"}[5m])))");
     }
 
-    /** SLO4 covers the reports too: every GET of /api/v1/reports/... together. */
+    /**
+     * SLO4 covers the reports too: every GET of /api/v1/reports/... together, except this page, which
+     * waits for Prometheus (up to 5 s): opening it must not make the reports look slow.
+     */
     @Test
     @Requirement("HE-485")
-    void whenTheLatencyOfTheReportsIsRead_thenTheQueryTakesEveryReport() {
+    void whenTheLatencyOfTheReportsIsRead_thenTheQueryTakesEveryReportButThisPage() {
         body = vector("0.1");
 
         current(PlatformSlo.REPORTS);
 
         assertThat(queries)
                 .containsExactly("histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket"
-                        + "{method=\"GET\", uri=~\"/api/v1/reports/.*\"}[5m])))");
+                        + "{method=\"GET\", uri=~\"/api/v1/reports/.*\", uri!=\"/api/v1/reports/performance\"}[5m])))");
     }
 
     @Test
@@ -147,21 +160,24 @@ class PrometheusPlatformMetricsTest {
     }
 
     /**
-     * The errors of the whole API leave out the metrics, the health and the reads of this page: when
+     * The errors of the whole API leave out the metrics, the health and the 503 of this page: when
      * Prometheus is down the page answers 503 itself, and that is not an error of the platform's users.
+     * Any other answer of the page counts, so a 500 of the page is still an error of the API.
      */
     @Test
     @Requirement("HE-485")
-    void whenTheServerErrorsOfTheApiAreRead_thenTheQueryLeavesOutTheMetricsTheHealthAndThisPage() {
+    void whenTheServerErrorsOfTheApiAreRead_thenTheQueryLeavesOutTheMetricsTheHealthAndOnlyThe503OfThisPage() {
         body = vector("0");
 
         current(PlatformSlo.API_SERVER_ERRORS);
 
-        String requests = "uri!~\"/actuator.*|/healthz|/api/v1/reports/performance\"";
+        String api = "uri!~\"/actuator.*|/healthz|/api/v1/reports/performance\"";
+        String page = "uri=\"/api/v1/reports/performance\", status!=\"503\"";
         assertThat(queries)
-                .containsExactly("(sum(rate(http_server_requests_seconds_count{" + requests
-                        + ", status=~\"5..\"}[5m])) or vector(0)) / sum(rate(http_server_requests_seconds_count{"
-                        + requests + "}[5m]))");
+                .containsExactly("(sum(rate(http_server_requests_seconds_count{" + api + ", status=~\"5..\"}[5m])"
+                        + " or rate(http_server_requests_seconds_count{" + page + ", status=~\"5..\"}[5m]))"
+                        + " or vector(0)) / sum(rate(http_server_requests_seconds_count{" + api + "}[5m])"
+                        + " or rate(http_server_requests_seconds_count{" + page + "}[5m]))");
     }
 
     @Test
@@ -203,6 +219,36 @@ class PrometheusPlatformMetricsTest {
         assertThat(took).isLessThan(DEADLINE.plusSeconds(1));
     }
 
+    /** One query that fails must not hide the other 15: only its SLO has no value. */
+    @Test
+    @Requirement("HE-485")
+    void whenPrometheusRefusesOneQuery_thenOnlyThatSloHasNoValue() {
+        body = vector("0.1");
+        refused = "seconds_bucket{method=\"POST\", uri=\"/api/v1/sessions\"}";
+
+        Map<PlatformSlo, OptionalDouble> values = metrics().current(List.of(PlatformSlo.values()));
+
+        assertThat(values).containsOnlyKeys(PlatformSlo.values());
+        assertThat(values.get(PlatformSlo.LOG_IN)).isEmpty();
+        assertThat(values.get(PlatformSlo.START_USE)).hasValue(0.1);
+        assertThat(values.values().stream().filter(OptionalDouble::isEmpty)).hasSize(1);
+    }
+
+    @Test
+    @Requirement("HE-485")
+    void whenOneQueryAnswersAfterTheDeadline_thenOnlyThatSloHasNoValueWithoutWaitingForIt() {
+        body = vector("0.1");
+        late = "hipereats_telemetry_lag_seconds_bucket";
+
+        long start = System.nanoTime();
+        Map<PlatformSlo, OptionalDouble> values = metrics().current(List.of(PlatformSlo.values()));
+        Duration took = Duration.ofNanos(System.nanoTime() - start);
+
+        assertThat(values.get(PlatformSlo.TELEMETRY_LAG)).isEmpty();
+        assertThat(values.get(PlatformSlo.START_USE)).hasValue(0.1);
+        assertThat(took).isLessThan(DEADLINE.plusSeconds(1));
+    }
+
     @Test
     @Requirement("HE-485")
     void whenPrometheusHasNoSeriesForTheQuery_thenTheSloHasNoValue() {
@@ -222,13 +268,12 @@ class PrometheusPlatformMetricsTest {
         assertThat(current(PlatformSlo.LOG_IN)).isEmpty();
     }
 
+    /** When every query fails there is nothing to show: the page says the metrics cannot be read. */
     @Test
     @Requirement("HE-485")
     void whenPrometheusAnswersAnError_thenTheMetricsAreUnavailable() {
         status = 400;
-        body = """
-                {"status": "error", "errorType": "bad_data", "error": "parse error"}
-                """;
+        body = PARSE_ERROR;
 
         assertThatThrownBy(() -> current(PlatformSlo.LOG_IN)).isInstanceOf(PlatformMetricsUnavailableException.class);
     }
