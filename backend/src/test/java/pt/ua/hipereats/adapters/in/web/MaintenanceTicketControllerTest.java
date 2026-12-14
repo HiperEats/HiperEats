@@ -40,6 +40,8 @@ import pt.ua.hipereats.domain.fleet.ScooterState;
 import pt.ua.hipereats.domain.fleet.ScooterStateChangeRefusedException;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 import pt.ua.hipereats.domain.maintenance.SlaStatus;
+import pt.ua.hipereats.domain.maintenance.TicketAlreadyResolvedException;
+import pt.ua.hipereats.domain.maintenance.TicketClosingForbiddenException;
 import pt.ua.hipereats.domain.maintenance.TicketReason;
 import pt.ua.hipereats.domain.maintenance.TicketStatus;
 
@@ -233,6 +235,54 @@ class MaintenanceTicketControllerTest {
         assertThat(result).hasStatusOk();
         assertThat(result).bodyJson().extractingPath("$.damageCharge.amount").isEqualTo(600.0);
         assertThat(result).bodyJson().extractingPath("$.damageCharge.status").isEqualTo("PAID");
+    }
+
+    @Test
+    @Requirement("HE-202")
+    void whenATechnicianAssignsATicket_then403AndNothingIsAssigned() {
+        MvcTestResult result = patch("{\"technicianId\": 8}", "TECHNICIAN");
+
+        assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
+        then(assignTicket).should(never()).assign(anyLong(), anyLong());
+    }
+
+    @ParameterizedTest
+    @Requirement("HE-203")
+    @MethodSource("invalidClosings")
+    void whenTheBodyNamesNoActionOrMoreThanOne_then400AndNothingIsChanged(String body) {
+        MvcTestResult result = patch(body, "OPERATOR");
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        then(assignTicket).should(never()).assign(anyLong(), anyLong());
+        then(closeTicket).should(never()).close(anyLong(), any(), any());
+    }
+
+    static Stream<String> invalidClosings() {
+        return Stream.of(
+                "{\"technicianId\": 8, \"status\": \"RESOLVED\"}",
+                "{\"status\": \"ASSIGNED\"}",
+                "{}",
+                "{\"status\": \"RESOLVED\", \"damage\": \"STOLEN\"}");
+    }
+
+    @Test
+    @Requirement("HE-203")
+    void whenATechnicianWhoIsNotAllowedCloses_then403() {
+        given(closeTicket.close(anyLong(), any(), any())).willThrow(new TicketClosingForbiddenException(42L));
+
+        MvcTestResult result = patch("{\"status\": \"RESOLVED\"}", "TECHNICIAN");
+
+        assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    @Requirement("HE-203")
+    void whenTheTicketIsAlreadyResolved_then409() {
+        given(closeTicket.close(anyLong(), any(), any())).willThrow(new TicketAlreadyResolvedException(42L));
+
+        MvcTestResult result = patch("{\"status\": \"RESOLVED\"}", "OPERATOR");
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
     }
 
     private MvcTestResult patch(String body, String role) {

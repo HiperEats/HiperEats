@@ -33,6 +33,7 @@ import pt.ua.hipereats.domain.fleet.ScooterState;
 import pt.ua.hipereats.domain.fleet.ScooterType;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 import pt.ua.hipereats.domain.maintenance.TicketAlreadyResolvedException;
+import pt.ua.hipereats.domain.maintenance.TicketClosingForbiddenException;
 import pt.ua.hipereats.domain.maintenance.TicketDamage;
 import pt.ua.hipereats.domain.maintenance.TicketStatus;
 
@@ -46,6 +47,7 @@ class CloseTicketServiceTest {
     private static final Instant DUE = Instant.parse("2026-12-13T12:00:00Z");
     private static final Instant NOW = Instant.parse("2026-12-13T11:00:00Z");
     private static final String OPERATOR = "operator@example.test";
+    private static final String OTHER_TECHNICIAN = "rita@example.test";
 
     private final Map<Long, MaintenanceTicket> tickets = new HashMap<>();
     private final Map<String, Scooter> scooters = new HashMap<>();
@@ -227,6 +229,38 @@ class CloseTicketServiceTest {
         assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.INACTIVE);
     }
 
+    @Test
+    @Requirement("HE-203")
+    @DisplayName("BR11: a technician who is not assigned to the ticket cannot close it, and nothing changes")
+    void whenATechnicianWhoIsNotAssignedCloses_thenItIsForbiddenAndNothingChanges() {
+        openTicketFor(ScooterType.STANDARD);
+        tickets.put(1L, tickets.get(1L).assignTo(7L));
+
+        assertThatThrownBy(() -> service().close(1L, OTHER_TECHNICIAN, TicketDamage.NEGLIGENCE))
+                .isInstanceOf(TicketClosingForbiddenException.class);
+
+        assertThat(tickets.get(1L).status()).isNotEqualTo(TicketStatus.RESOLVED);
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.MAINTENANCE);
+        assertThat(charges).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-205")
+    @DisplayName(
+            "BR11: a payment that gets no answer from Stripe leaves the damage charge FAILED and the ticket closed")
+    void whenStripeDoesNotAnswerTheDamageCharge_thenItIsFailedAndTheTicketStaysClosed() {
+        openTicketFor(ScooterType.STANDARD);
+        payments.doNotAnswer();
+
+        ClosedTicket closed = service().close(1L, OPERATOR, TicketDamage.NEGLIGENCE);
+
+        assertThat(closed.ticket().status()).isEqualTo(TicketStatus.RESOLVED);
+        assertThat(closed.damageCharge()).hasValueSatisfying(charge -> {
+            assertThat(charge.status()).isEqualTo(ChargeStatus.FAILED);
+            assertThat(charge.stripeReference()).isNull();
+        });
+    }
+
     private void openTicketFor(ScooterType type) {
         openTicketFor(type, ScooterState.MAINTENANCE);
     }
@@ -240,7 +274,7 @@ class CloseTicketServiceTest {
         return new CloseTicketService(
                 new InMemoryTickets(),
                 new InMemoryScooters(),
-                new OneOperator(),
+                new Accounts(),
                 new InMemoryCharges(),
                 payments,
                 new DamageRule(new BigDecimal("600.00"), new BigDecimal("900.00")),
@@ -298,18 +332,26 @@ class CloseTicketServiceTest {
         }
     }
 
-    /** The only account: an active operator, who may close any ticket. */
-    private static final class OneOperator implements UserAccountRepository {
+    /** The accounts: an active operator, who may close any ticket, and a technician who is not assigned to the ticket. */
+    private static final class Accounts implements UserAccountRepository {
         private final UserAccount operator = new UserAccount(9L, OPERATOR, "Olga", Role.OPERATOR, null, true, null);
+        private final UserAccount otherTechnician =
+                new UserAccount(8L, OTHER_TECHNICIAN, "Rita", Role.TECHNICIAN, null, true, null);
 
         @Override
         public Optional<UserAccount> findByEmail(String email) {
-            return OPERATOR.equals(email) ? Optional.of(operator) : Optional.empty();
+            if (OPERATOR.equals(email)) {
+                return Optional.of(operator);
+            }
+            return OTHER_TECHNICIAN.equals(email) ? Optional.of(otherTechnician) : Optional.empty();
         }
 
         @Override
         public Optional<UserAccount> findById(long id) {
-            return id == 9L ? Optional.of(operator) : Optional.empty();
+            if (id == 9L) {
+                return Optional.of(operator);
+            }
+            return id == 8L ? Optional.of(otherTechnician) : Optional.empty();
         }
 
         @Override
