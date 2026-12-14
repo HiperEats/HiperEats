@@ -315,8 +315,9 @@ class MaintenanceTicketControllerTest {
                 .assignTo(8L);
         given(openTickets.openTickets(any()))
                 .willReturn(List.of(
-                        new OpenTicket(fault, "Aveiro", "Tiago", SlaStatus.AT_RISK, false),
-                        new OpenTicket(ticket(REASON), "Ílhavo", null, SlaStatus.ON_TIME, true)));
+                        new OpenTicket(fault, "Aveiro", "Tiago", SlaStatus.AT_RISK, false, new BigDecimal("600.00")),
+                        new OpenTicket(
+                                ticket(REASON), "Ílhavo", null, SlaStatus.ON_TIME, true, new BigDecimal("900.00"))));
 
         MvcTestResult result = list(role);
 
@@ -325,11 +326,11 @@ class MaintenanceTicketControllerTest {
                 [{"id": 43, "scooterCode": "AV-02", "storeName": "Aveiro", "reason": "FAULT", "faultCode": "BRAKE",
                   "description": null, "status": "ASSIGNED", "openedAt": "2026-12-10T12:00:00Z",
                   "dueAt": "2026-12-10T14:00:00Z", "slaStatus": "AT_RISK",
-                  "technicianId": 8, "technicianName": "Tiago", "closable": false},
+                  "technicianId": 8, "technicianName": "Tiago", "closable": false, "chargeIfDamaged": 600.00},
                  {"id": 42, "scooterCode": "AV-01", "storeName": "Ílhavo", "reason": "OPERATOR_REPORT",
                   "faultCode": null, "description": "Brake lever is loose", "status": "OPEN",
                   "openedAt": "2026-12-10T11:29:00Z", "dueAt": "2026-12-10T13:30:00Z", "slaStatus": "ON_TIME",
-                  "technicianId": null, "technicianName": null, "closable": true}]
+                  "technicianId": null, "technicianName": null, "closable": true, "chargeIfDamaged": 900.00}]
                 """);
     }
 

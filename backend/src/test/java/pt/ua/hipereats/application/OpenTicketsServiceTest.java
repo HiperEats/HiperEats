@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -21,6 +22,8 @@ import pt.ua.hipereats.application.port.out.TicketAtStore;
 import pt.ua.hipereats.application.port.out.UserAccountRepository;
 import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.account.UserAccount;
+import pt.ua.hipereats.domain.charge.DamageRule;
+import pt.ua.hipereats.domain.fleet.ScooterType;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 import pt.ua.hipereats.domain.maintenance.SlaStatus;
 import pt.ua.hipereats.domain.maintenance.SlaWarningRule;
@@ -42,7 +45,8 @@ class OpenTicketsServiceTest {
             () -> List.copyOf(stored),
             new SlaWarningRule(Duration.ofMinutes(30)),
             Clock.fixed(NOW, ZoneOffset.UTC),
-            accounts);
+            accounts,
+            new DamageRule(new BigDecimal("600.00"), new BigDecimal("900.00")));
 
     @BeforeEach
     void accountsExist() {
@@ -64,7 +68,7 @@ class OpenTicketsServiceTest {
     }
 
     private void store(MaintenanceTicket ticket) {
-        stored.add(new TicketAtStore(ticket, "Aveiro", null));
+        stored.add(new TicketAtStore(ticket, "Aveiro", null, ScooterType.STANDARD));
     }
 
     private List<Long> listedIds() {
@@ -112,10 +116,11 @@ class OpenTicketsServiceTest {
     @Requirement("HE-62")
     void whenATicketIsListed_thenItHasItsStoreAndItsTechnician() {
         MaintenanceTicket assigned = ticket(1, "12:00:00", "14:00:00").assignTo(42L);
-        stored.add(new TicketAtStore(assigned, "Aveiro", "Tiago"));
+        stored.add(new TicketAtStore(assigned, "Aveiro", "Tiago", ScooterType.STANDARD));
 
         assertThat(service.openTickets(OPERATOR))
-                .containsExactly(new OpenTicket(assigned, "Aveiro", "Tiago", SlaStatus.AT_RISK, true));
+                .containsExactly(new OpenTicket(
+                        assigned, "Aveiro", "Tiago", SlaStatus.AT_RISK, true, new BigDecimal("600.00")));
     }
 
     @Test
@@ -158,5 +163,17 @@ class OpenTicketsServiceTest {
         assertThat(service.openTickets("nobody@example.test"))
                 .extracting(OpenTicket::closable)
                 .containsOnly(false);
+    }
+
+    @Test
+    @Requirement("HE-203")
+    @DisplayName("BR11: an open ticket says what a damage would charge the chain: 600 euros, or 900 for long range")
+    void whenTheTicketsAreListed_thenEachSaysItsDamageCharge() {
+        stored.add(new TicketAtStore(ticket(1, "12:00:00", "14:00:00"), "Aveiro", null, ScooterType.STANDARD));
+        stored.add(new TicketAtStore(ticket(2, "12:00:00", "15:00:00"), "Aveiro", null, ScooterType.LONG_RANGE));
+
+        assertThat(service.openTickets(OPERATOR))
+                .extracting(OpenTicket::chargeIfDamaged)
+                .containsExactly(new BigDecimal("600.00"), new BigDecimal("900.00"));
     }
 }
