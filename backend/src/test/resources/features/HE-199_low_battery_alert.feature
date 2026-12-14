@@ -24,3 +24,11 @@ Feature: Low-battery alert during a use
     When scooter "AV-01" reports battery 10 % during the use
     Then the courier's use shows low battery true
     And the alert is still the one of the first low reading
+
+  @BR8
+  Scenario: A use alerted for low battery sends the scooter to maintenance, whatever its last reading
+    Given scooter "AV-01" reported battery 15 % during the use
+    And scooter "AV-01" reports that it is locked 10 m from store "Aveiro" with battery 16 %
+    When the courier ends the use
+    Then the use ends
+    And scooter "AV-01" is in maintenance with an open ticket

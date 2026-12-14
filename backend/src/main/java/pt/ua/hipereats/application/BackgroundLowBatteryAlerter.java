@@ -32,6 +32,9 @@ import pt.ua.hipereats.domain.fleet.LowBatteryRule;
  * <p>Once a scooter was handled, its low readings are dropped for a while (30 s), whether it was in use or
  * not: a scooter left low at its store would otherwise cost a query of the bookings at every reading. The
  * alert of a use can come up to that much later, the same as the 30 s in which My use reads it again.
+ * This holds too for a use that starts within the period of a scooter already low (BR1 lets a low scooter
+ * be reserved for a short delivery): its alert is not lost, because the scooter repeats its battery in
+ * every reading, and the first low reading after the period raises it.
  *
  * <p>The integration tests turn it off, so that the alert is raised when the reading is recorded.
  */
