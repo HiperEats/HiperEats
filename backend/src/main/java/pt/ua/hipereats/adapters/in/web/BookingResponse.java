@@ -8,7 +8,7 @@ import pt.ua.hipereats.domain.booking.Booking;
 import pt.ua.hipereats.domain.booking.BookingStatus;
 
 /**
- * A booking as the API shows it (HE-32).
+ * A booking as the API shows it (HE-32); with the low-battery alert of a use (HE-199).
  *
  * @param problem the problem the courier reported during the use (HE-201); left out when there is none
  */
@@ -27,7 +27,12 @@ public record BookingResponse(
                         + " they wrote it; left out when there is none",
                 example = "The brakes are loose")
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        String problem) {
+        String problem,
+
+        @Schema(
+                description =
+                        "True once the battery of the use has reached the low-battery alert level (BR8, HE-199): the courier should return the scooter. Raised once per use; false for a reservation.")
+        boolean lowBattery) {
 
     static BookingResponse from(Booking booking) {
         return new BookingResponse(
@@ -39,6 +44,7 @@ public record BookingResponse(
                 booking.shiftId(),
                 booking.reservedAt(),
                 booking.startedAt(),
-                booking.problem());
+                booking.problem(),
+                booking.hasLowBatteryAlert());
     }
 }

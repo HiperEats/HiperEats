@@ -284,7 +284,8 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery, ReportP
         if (fault.isPresent()) {
             return Optional.of(MaintenanceTicket.fault(code, fault.get(), now, dueAt, bookingId));
         }
-        if (lowBattery.isLow(reading.batteryPercent())) {
+        // BR8: the battery is low if it is now, or if the courier was alerted during the use (HE-199).
+        if (use.hasLowBatteryAlert() || lowBattery.isLow(reading.batteryPercent())) {
             return Optional.of(MaintenanceTicket.lowBattery(code, now, dueAt, bookingId));
         }
         return Optional.empty();

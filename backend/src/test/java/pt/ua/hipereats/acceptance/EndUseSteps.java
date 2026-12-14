@@ -150,6 +150,16 @@ public class EndUseSteps {
                 fault));
     }
 
+    /** The background's use, of the scenario's courier (read by the steps of HE-199 and HE-201). */
+    long useId() {
+        return useId;
+    }
+
+    /** The scooter reports, unlocked on the way, during the use (HE-199). */
+    void reportDuringTheUse(String code, int battery) {
+        report(code, Positions.north(POSITIONS.get("Aveiro"), 500), battery, false, null);
+    }
+
     private ResponseSpec end(String token, long bookingId) {
         return client.patch()
                 .uri("/api/v1/bookings/{id}", bookingId)
@@ -157,11 +167,6 @@ public class EndUseSteps {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("status", "ENDED"))
                 .exchange();
-    }
-
-    /** The use of the scenario's courier (for the steps of HE-201). */
-    long useId() {
-        return useId;
     }
 
     /** The token of the other courier logged in by a step of this class (for the steps of HE-201). */

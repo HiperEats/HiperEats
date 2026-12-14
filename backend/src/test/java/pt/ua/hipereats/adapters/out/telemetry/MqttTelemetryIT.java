@@ -29,6 +29,7 @@ import pt.ua.hipereats.IntegrationTest;
 import pt.ua.hipereats.adapters.out.persistence.InMemoryTelemetryRepository;
 import pt.ua.hipereats.application.BackgroundFaultReporter;
 import pt.ua.hipereats.application.TelemetryService;
+import pt.ua.hipereats.application.port.in.AcknowledgeUnlockUseCase;
 import pt.ua.hipereats.application.port.in.RecordTelemetryUseCase;
 import pt.ua.hipereats.application.port.in.ReportFaultUseCase;
 import pt.ua.hipereats.application.port.in.ScooterTelemetryQuery;
@@ -68,6 +69,9 @@ class MqttTelemetryIT {
     private RecordTelemetryUseCase recordTelemetry;
 
     @Autowired
+    private AcknowledgeUnlockUseCase acknowledgeUnlock;
+
+    @Autowired
     private ReportFaultUseCase reportFault;
 
     @Autowired
@@ -87,7 +91,9 @@ class MqttTelemetryIT {
     @BeforeEach
     void connect() throws Exception {
         subscriber = new MqttTelemetrySubscriber(
-                new TelemetryProperties(true, brokerUrl(), "test-backend", Duration.ofSeconds(1)), recordTelemetry);
+                new TelemetryProperties(true, brokerUrl(), "test-backend", Duration.ofSeconds(1)),
+                recordTelemetry,
+                acknowledgeUnlock);
         subscriber.start();
         simulator = new MqttClient(brokerUrl(), "test-simulator-" + UUID.randomUUID(), new MemoryPersistence());
         simulator.connect();
@@ -162,11 +168,14 @@ class MqttTelemetryIT {
                 bookings,
                 distances,
                 reporter,
+                (code, battery, readAt) -> {},
                 Clock.systemUTC(),
                 Duration.ofSeconds(30));
         subscriber.stop();
         subscriber = new MqttTelemetrySubscriber(
-                new TelemetryProperties(true, brokerUrl(), "test-backend", Duration.ofSeconds(1)), service);
+                new TelemetryProperties(true, brokerUrl(), "test-backend", Duration.ofSeconds(1)),
+                service,
+                acknowledgeUnlock);
         subscriber.start();
         waitUntil(subscriber::isSubscribed);
 

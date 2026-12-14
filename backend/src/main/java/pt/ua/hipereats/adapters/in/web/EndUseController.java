@@ -50,7 +50,9 @@ public class EndUseController {
             summary = "The logged-in courier's active booking, a reservation or a use (courier)",
             description = "HE-34: the courier's active booking, so that the My use page shows the use in progress"
                     + " and lets the courier end it. A list with at most one booking, because a courier has at"
-                    + " most one active booking (BR4); empty when there is none.")
+                    + " most one active booking (BR4); empty when there is none. HE-199: lowBattery is true once"
+                    + " the battery of the use has reached the low-battery alert level (BR8, 15 % by default);"
+                    + " it is raised once per use and stays on. My use reads this list again every 30 s.")
     @ApiResponse(responseCode = "200", description = "A list with the active booking, or empty")
     @ApiResponse(responseCode = "403", description = "Not a courier")
     public List<BookingResponse> active(

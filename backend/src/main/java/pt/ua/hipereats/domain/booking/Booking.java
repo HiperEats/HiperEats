@@ -20,6 +20,8 @@ import java.util.Objects;
  *                           the use ends (BR8); null when it reported none
  * @param problem            the latest problem the courier reported with the scooter during the use
  *                           (HE-201), handled when the use ends (BR8); null when they reported none
+ * @param lowBatteryAt       when the battery of the use first reached the low-battery alert level
+ *                           (HE-199, BR8); null while it has not
  */
 public record Booking(
         Long id,
@@ -34,12 +36,13 @@ public record Booking(
         Instant endedAt,
         BigDecimal overtimeCharge,
         String faultCode,
-        String problem) {
+        String problem,
+        Instant lowBatteryAt) {
 
     /** The longest problem a courier can report, in characters (as long as a ticket's description). */
     public static final int MAX_PROBLEM_LENGTH = 500;
 
-    /** A booking whose courier reported no problem with the scooter during the use. */
+    /** A booking whose courier reported no problem and whose battery was never low during the use. */
     public Booking(
             Long id,
             long courierId,
@@ -66,6 +69,7 @@ public record Booking(
                 endedAt,
                 overtimeCharge,
                 faultCode,
+                null,
                 null);
     }
 
@@ -258,7 +262,8 @@ public record Booking(
                 endedAt,
                 overtimeCharge,
                 faultCode,
-                problem);
+                problem,
+                lowBatteryAt);
     }
 
     /**
@@ -284,7 +289,8 @@ public record Booking(
                 endedAt,
                 overtimeCharge,
                 fault,
-                problem);
+                problem,
+                lowBatteryAt);
     }
 
     /**
@@ -316,7 +322,44 @@ public record Booking(
                 endedAt,
                 overtimeCharge,
                 faultCode,
-                reported);
+                reported,
+                lowBatteryAt);
+    }
+
+    /**
+     * The battery of the use reaches the low-battery alert level (HE-199, BR8): the courier is alerted
+     * once per use, so a use already alerted keeps the time of its first alert.
+     *
+     * @throws IllegalStateException if the booking is not a use in progress
+     */
+    public Booking alertLowBattery(Instant at) {
+        if (status != BookingStatus.IN_USE) {
+            throw new IllegalStateException("Booking " + id + " is " + status + ", not a use in progress");
+        }
+        Objects.requireNonNull(at, "at");
+        if (hasLowBatteryAlert()) {
+            return this;
+        }
+        return new Booking(
+                id,
+                courierId,
+                scooterCode,
+                status,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt,
+                endedAt,
+                overtimeCharge,
+                faultCode,
+                problem,
+                at);
+    }
+
+    /** Whether the courier was alerted that the battery of the use is low (HE-199, BR8). */
+    public boolean hasLowBatteryAlert() {
+        return lowBatteryAt != null;
     }
 
     /**
@@ -343,6 +386,7 @@ public record Booking(
                 at,
                 charge,
                 faultCode,
-                problem);
+                problem,
+                lowBatteryAt);
     }
 }

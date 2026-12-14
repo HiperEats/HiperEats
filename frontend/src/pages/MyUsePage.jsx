@@ -8,6 +8,9 @@ const END_FAILED = 'The use could not be ended. Try again.'
 const REPORT_FAILED = 'The problem could not be reported. Try again.'
 /** The longest problem the platform keeps (HE-201), as long as the description of a ticket. */
 const MAX_PROBLEM_LENGTH = 500
+const LOW_BATTERY = 'Battery low: return the scooter to your store.'
+/** How often a use in progress is read again, so that a low battery (BR8) shows while the page is open. */
+const REFRESH_MS = 30_000
 
 /** Times of the platform, Europe/Lisbon, whatever the zone of the browser. */
 const LISBON_TIME = new Intl.DateTimeFormat('en-GB', {
@@ -128,6 +131,11 @@ function ReportProblem({ booking, onReported }) {
  * scooter is locked at its store. The platform checks the lock and the position of the scooter
  * (BR6, BR12), charges any overtime to the chain (BR7), and sends a scooter with low battery or a
  * fault to maintenance (BR8); a refusal shows the reason the API gives.
+ *
+ * HE-199: while the use is in progress the page reads it again every 30 s (not while the tab is
+ * hidden) and, once the battery of the scooter reaches the low-battery level of BR8 (15 %), alerts
+ * the courier to return it to the store. The API says so in `lowBattery`, which stays true for the
+ * rest of the use.
  */
 export default function MyUsePage({ title }) {
   const [booking, setBooking] = useState(undefined)
@@ -154,6 +162,55 @@ export default function MyUsePage({ title }) {
       current = false
     }
   }, [])
+
+  // HE-199: read the use again while it is in progress, so that the low-battery alert (BR8) shows
+  // without reloading the page. Each read waits for the one before it, and none is kept once the use
+  // has ended here (the effect is cleaned up when the booking changes). While the tab is hidden the
+  // reads pause; the use is read at once when the tab is shown again.
+  const inUseId = booking?.status === 'IN_USE' ? booking.id : null
+  useEffect(() => {
+    if (inUseId === null) {
+      return undefined
+    }
+    let current = true
+    let refresh = null
+    let reading = false
+    function schedule() {
+      refresh = setTimeout(read, REFRESH_MS)
+    }
+    async function read() {
+      refresh = null
+      if (document.hidden) {
+        return
+      }
+      reading = true
+      try {
+        const active = await fetchActiveBooking()
+        if (current && active !== undefined) {
+          setBooking(active)
+        }
+      } catch {
+        // A failed read keeps the use on the page; the next one tries again.
+      } finally {
+        reading = false
+        if (current && !document.hidden) {
+          schedule()
+        }
+      }
+    }
+    function readWhenShown() {
+      if (!document.hidden && refresh === null && !reading) {
+        void read()
+      }
+    }
+    document.addEventListener('visibilitychange', readWhenShown)
+    schedule()
+    return () => {
+      current = false
+      clearTimeout(refresh)
+      document.removeEventListener('visibilitychange', readWhenShown)
+    }
+  }, [inUseId])
 
   async function endUse() {
     setError(null)
@@ -213,6 +270,11 @@ export default function MyUsePage({ title }) {
       )}
       {inUse && (
         <div className="use-card" data-testid="use-in-progress">
+          {booking.lowBattery && (
+            <p role="alert" className="low-battery" data-testid="low-battery">
+              {LOW_BATTERY}
+            </p>
+          )}
           <dl className="use-details">
             <dt>Scooter</dt>
             <dd data-testid="use-scooter">{booking.scooterCode}</dd>
