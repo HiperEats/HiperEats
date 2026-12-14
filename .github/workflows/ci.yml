@@ -357,52 +357,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Build the images
-        run: |
-          docker build --tag hipereats-backend:scan backend
-          docker build --tag hipereats-frontend:scan frontend
-          docker build --tag hipereats-simulator:scan simulator
-
-      - name: Scan the backend image
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          version: v0.76.2
-          scan-type: image
-          scan-ref: hipereats-backend:scan
-          scanners: vuln
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          trivyignores: .trivyignore
-          exit-code: "1"
-
-      # The backend scan above installs Trivy and its vulnerability database. The frontend and the
-      # simulator scans reuse them (skip-setup-trivy), with the cache off so that the database is not
-      # restored again over the one the first scan updated.
-      - name: Scan the frontend image
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          skip-setup-trivy: true
-          cache: "false"
-          scan-type: image
-          scan-ref: hipereats-frontend:scan
-          scanners: vuln
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          trivyignores: .trivyignore
-          exit-code: "1"
-
-      - name: Scan the simulator image
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          skip-setup-trivy: true
-          cache: "false"
-          scan-type: image
-          scan-ref: hipereats-simulator:scan
-          scanners: vuln
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          trivyignores: .trivyignore
-          exit-code: "1"
+      - name: Build and scan the images
+        uses: ./.github/actions/image-scan
 
   # Xray traceability (HE-41): the backend tests linked to a story (@Requirement, or the @HE-n tag
   # of a Gherkin feature) become one Test Execution in Xray, in the Test Plan of the current
