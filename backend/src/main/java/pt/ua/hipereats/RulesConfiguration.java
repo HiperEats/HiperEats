@@ -10,6 +10,7 @@ import pt.ua.hipereats.domain.fleet.DeliveryRadiusRule;
 import pt.ua.hipereats.domain.fleet.LowBatteryRule;
 import pt.ua.hipereats.domain.fleet.RangeRule;
 import pt.ua.hipereats.domain.fleet.ScooterTypeRule;
+import pt.ua.hipereats.domain.fleet.UnlockRetryRule;
 
 /** The fixed business rule values, read from configuration (Product Specification, 3.2). */
 @Configuration
@@ -42,5 +43,12 @@ public class RulesConfiguration {
     @Bean
     ReservationRule reservationRule(@Value("${hipereats.rules.reservation.validity-minutes}") long validityMinutes) {
         return new ReservationRule(Duration.ofMinutes(validityMinutes));
+    }
+
+    @Bean
+    UnlockRetryRule unlockRetryRule(
+            @Value("${hipereats.rules.unlock.ack-timeout-seconds}") long ackTimeoutSeconds,
+            @Value("${hipereats.rules.unlock.max-attempts}") int maxAttempts) {
+        return new UnlockRetryRule(Duration.ofSeconds(ackTimeoutSeconds), maxAttempts);
     }
 }

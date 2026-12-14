@@ -46,7 +46,7 @@ class MqttScooterCommandSenderTest {
                 Duration.ofMillis(10));
 
         long start = System.nanoTime();
-        sender.unlock("AV-01");
+        sender.unlock("AV-01", "cmd-1", CLOCK.instant());
 
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(500));
         release.countDown();
@@ -69,7 +69,7 @@ class MqttScooterCommandSenderTest {
                 },
                 Duration.ofMillis(10));
 
-        sender.unlock("AV-01");
+        sender.unlock("AV-01", "cmd-1", CLOCK.instant());
 
         assertThat(delivered.await(5, TimeUnit.SECONDS)).isTrue();
         assertThat(sent).hasSize(3).containsOnly(sent.get(0));
@@ -86,7 +86,7 @@ class MqttScooterCommandSenderTest {
                 },
                 Duration.ofMillis(1));
 
-        sender.unlock("AV-01");
+        sender.unlock("AV-01", "cmd-1", CLOCK.instant());
 
         long deadline = System.currentTimeMillis() + 5_000;
         while (calls.get() < MqttScooterCommandSender.MAX_ATTEMPTS && System.currentTimeMillis() < deadline) {
@@ -112,7 +112,7 @@ class MqttScooterCommandSenderTest {
         sender = new MqttScooterCommandSender(CLOCK, (topic, payload) -> calls.incrementAndGet(), Duration.ofMillis(1));
         sender.close();
 
-        sender.unlock("AV-01");
+        sender.unlock("AV-01", "cmd-1", CLOCK.instant());
 
         Thread.sleep(50);
         assertThat(calls.get()).isZero();
