@@ -4,6 +4,10 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
@@ -30,11 +34,29 @@ public class PlatformComponentsAdapter implements PlatformComponents {
         this.telemetry = telemetry;
     }
 
+    /**
+     * Answers within {@link #DATABASE_TIMEOUT_SECONDS}: when the database does not answer in time, the
+     * check is down, and the page is not held by the pool's own wait (HE-486).
+     */
     @Override
     public boolean databaseUp() {
+        CompletableFuture<Boolean> answer = new CompletableFuture<>();
+        Thread.ofVirtual().start(() -> answer.complete(databaseAnswers()));
+        try {
+            return answer.get(DATABASE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (TimeoutException | ExecutionException e) {
+            return false;
+        }
+    }
+
+    /** Runs on its own thread; any failure, even an unexpected one, is a database that is down. */
+    private boolean databaseAnswers() {
         try (Connection connection = dataSource.getConnection()) {
             return connection.isValid(DATABASE_TIMEOUT_SECONDS);
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             return false;
         }
     }
