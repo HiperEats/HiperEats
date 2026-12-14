@@ -70,7 +70,6 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
      * stream. A message about another scooter than the one in its topic is dropped.
      */
     void handle(String topic, byte[] payload) {
-        lastMessageAt = Instant.now();
         try {
             TelemetryReading reading = TelemetryMessage.parse(payload).toReading();
             String topicCode = scooterCodeOf(topic);
@@ -78,6 +77,7 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
                 throw new IllegalArgumentException(
                         "scooterCode " + reading.scooterCode() + " does not match the topic");
             }
+            lastMessageAt = Instant.now();
             recordTelemetry.record(reading);
         } catch (RuntimeException e) {
             log.warn(
