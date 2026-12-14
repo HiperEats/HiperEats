@@ -120,6 +120,18 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expectNoSeriousViolations(page, testInfo, 'invalid fields')
   })
 
+  test('whenTheOperatorRegistersAStore_thenTheFormHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, {})
+    await logInAs(page, 'OPERATOR')
+    await page.goto('/stores/new')
+    await expect(page.getByRole('heading', { name: 'Register store' })).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'empty form')
+
+    await page.getByRole('button', { name: /register/i }).click()
+    await expect(page.getByTestId('store-name-error')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'invalid fields')
+  })
+
   test('whenTheFleetStateIsShown_thenItHasNoSeriousViolations', async ({ page }, testInfo) => {
     await stubApi(page, { '/api/v1/stores/fleet-state': FLEET_STATE })
     await logInAs(page, 'OPERATOR')

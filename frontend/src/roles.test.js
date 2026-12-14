@@ -22,6 +22,7 @@ describe('roles', () => {
     expect(menuOf('OPERATOR', pages).map((page) => page.id)).toEqual([
       'scooters',
       'register-scooter',
+      'register-store',
       'fleet',
       'maintenance-tickets',
       'tickets',
@@ -29,6 +30,7 @@ describe('roles', () => {
     expect(pagesOf('OPERATOR', pages).map((page) => page.id)).toEqual([
       'scooters',
       'register-scooter',
+      'register-store',
       'fleet',
       'maintenance-tickets',
       'tickets',
@@ -42,6 +44,13 @@ describe('roles', () => {
 
   it.each(['COURIER', 'CHAIN_MANAGER', 'ADMIN'])('when %s logs in, the fleet state is not one of its pages', (role) => {
     expect(pagesOf(role).map((page) => page.path)).not.toContain('/fleet')
+  })
+
+  it('when the operator logs in, the menu has "Register store" (HE-859), and no other role has it', () => {
+    expect(menuOf('OPERATOR').map((page) => page.path)).toContain('/stores/new')
+    for (const role of ['ADMIN', 'COURIER', 'TECHNICIAN', 'CHAIN_MANAGER']) {
+      expect(pagesOf(role).map((page) => page.path)).not.toContain('/stores/new')
+    }
   })
 
   it('when the pages are listed, each has its own id and path', () => {

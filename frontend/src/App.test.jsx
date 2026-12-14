@@ -5,16 +5,16 @@ import { loadSession } from './auth/session'
 import { IN_ONE_HOUR, json, loggedInAs, renderAt, stubApi } from './test/helpers'
 
 /**
- * The home page and the menu entries of each role (HE-184; "Register scooter" from HE-179; the
- * fleet state of HE-61 and the tickets of HE-62 are shared by two roles; the courier's shift, HE-214;
- * the courier's use, HE-34).
+ * The home page and the menu entries of each role (HE-184; "Register scooter" from HE-179;
+ * "Register store" from HE-859; the fleet state of HE-61 and the tickets of HE-62 are shared by two
+ * roles; the courier's shift, HE-214; the courier's use, HE-34).
  */
 const ROLES = [
   { role: 'ADMIN', page: 'Accounts', menu: ['Accounts'] },
   {
     role: 'OPERATOR',
     page: 'Scooters',
-    menu: ['Scooters', 'Register scooter', 'Fleet state', 'Maintenance tickets', 'Tickets'],
+    menu: ['Scooters', 'Register scooter', 'Register store', 'Fleet state', 'Maintenance tickets', 'Tickets'],
   },
   { role: 'COURIER', page: 'Available scooters', menu: ['Available scooters', 'My use', 'My shift'] },
   { role: 'TECHNICIAN', page: 'Tickets', menu: ['Fleet state', 'Tickets'] },
