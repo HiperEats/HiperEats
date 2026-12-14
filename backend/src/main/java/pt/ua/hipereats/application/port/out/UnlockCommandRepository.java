@@ -10,6 +10,21 @@ public interface UnlockCommandRepository {
     /** Stores the command, new or changed. */
     void save(UnlockCommand command);
 
+    /**
+     * Stores a resend or a give-up, only while the command is still pending.
+     *
+     * @return false when the acknowledgement was stored first, and nothing was changed
+     */
+    boolean saveIfPending(UnlockCommand command);
+
+    /**
+     * Marks the command as acknowledged, changing only its status: a resend stored meanwhile keeps its
+     * attempts and the time of its last attempt.
+     *
+     * @return false when there is no such command or it was already acknowledged
+     */
+    boolean markAcknowledged(String scooterCode, String commandId);
+
     /** The command with this id sent to this scooter. */
     Optional<UnlockCommand> find(String scooterCode, String commandId);
 
