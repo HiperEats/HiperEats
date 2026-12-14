@@ -694,6 +694,24 @@ class ScooterControllerTest {
         then(unacknowledgedUnlocks).should(never()).unacknowledgedUnlocks();
     }
 
+    /**
+     * Exactly one filter selects the listing: with both, neither listing answers, whoever asks (a
+     * request that matches two listings must not end in a 500).
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"OPERATOR", "TECHNICIAN", "COURIER"})
+    @Requirement("HE-63")
+    void whenBothListingFiltersAreSent_thenBadRequestAndNoScooterIsListed(String role) {
+        MvcTestResult result = mvc.get()
+                .uri("/api/v1/scooters?available=true&unlockPending=true&deliveryDistanceKm=1")
+                .with(loggedInAs(role))
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        then(unacknowledgedUnlocks).shouldHaveNoInteractions();
+        then(availableScooters).shouldHaveNoInteractions();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"COURIER", "CHAIN_MANAGER", "ADMIN"})
     @Requirement("HE-63")
