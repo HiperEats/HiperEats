@@ -90,6 +90,15 @@ public record MaintenanceTicket(
     }
 
     /**
+     * An open ticket for a problem the courier reported during the use, opened when the use ends
+     * (HE-201, BR8).
+     */
+    public static MaintenanceTicket reportedByCourier(
+            String scooterCode, String description, Instant at, Instant dueAt, long bookingId) {
+        throw new UnsupportedOperationException("HE-201: not implemented yet");
+    }
+
+    /**
      * The same ticket assigned to this technician (HE-202). An open ticket and an assigned one can be
      * assigned, also to another technician; a resolved one cannot.
      *

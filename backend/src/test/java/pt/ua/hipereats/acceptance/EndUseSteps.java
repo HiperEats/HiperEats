@@ -159,6 +159,21 @@ public class EndUseSteps {
                 .exchange();
     }
 
+    /** The use of the scenario's courier (for the steps of HE-201). */
+    long useId() {
+        return useId;
+    }
+
+    /** The token of the other courier logged in by a step of this class (for the steps of HE-201). */
+    String otherCourierToken() {
+        return otherCourierToken;
+    }
+
+    /** The ended use of the courier with no active use (for the steps of HE-201). */
+    long otherCourierEndedUseId() {
+        return otherCourierEndedUseId;
+    }
+
     @Given("the courier has an active use of scooter {string} from store {string}")
     public void theCourierHasAnActiveUse(String code, String store) {
         clock.setTimeOfToday(NOON);

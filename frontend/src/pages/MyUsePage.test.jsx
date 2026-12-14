@@ -160,3 +160,87 @@ describe('MyUsePage (HE-34)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Your use could not be loaded. Try again.')
   })
 })
+
+describe('MyUsePage, report a problem (HE-201)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+  })
+
+  async function reportProblem(text) {
+    fireEvent.change(await screen.findByLabelText('Problem with the scooter'), { target: { value: text } })
+    fireEvent.click(screen.getByRole('button', { name: 'Report problem' }))
+  }
+
+  it('when the courier reports a problem, sends it as an update of the booking and says what happens next', async () => {
+    const patch = vi.fn(() => json(200, { ...IN_USE, problem: 'The brakes are loose' }))
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]), [USE]: patch })
+
+    await reportProblem('The brakes are loose')
+
+    expect(await screen.findByTestId('problem-reported')).toHaveTextContent(
+      'Problem reported: “The brakes are loose”. The scooter goes to maintenance when you end the use. You pay nothing.',
+    )
+    const [request] = patch.mock.calls[0]
+    expect(request.method).toBe('PATCH')
+    expect(JSON.parse(request.body)).toEqual({ problem: 'The brakes are loose' })
+    expect(screen.getByRole('button', { name: 'End use' })).toBeEnabled()
+  })
+
+  it('when the use already has a reported problem, shows it', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [{ ...IN_USE, problem: 'A flat tyre' }]) })
+
+    expect(await screen.findByTestId('problem-reported')).toHaveTextContent('Problem reported: “A flat tyre”.')
+  })
+
+  it('when the problem ends with a full stop, shows it once, in quotes', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [{ ...IN_USE, problem: 'A flat tyre.' }]) })
+
+    expect(await screen.findByTestId('problem-reported')).toHaveTextContent('Problem reported: “A flat tyre.”. The')
+  })
+
+  it('says the problem has at most 500 characters', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]) })
+
+    expect(await screen.findByLabelText('Problem with the scooter')).toHaveAccessibleDescription(
+      'Up to 500 characters.',
+    )
+  })
+
+  it('does not send a blank problem', async () => {
+    const patch = vi.fn(() => json(200, IN_USE))
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]), [USE]: patch })
+
+    await reportProblem('   ')
+
+    expect(screen.getByRole('button', { name: 'Report problem' })).toBeDisabled()
+    expect(patch).not.toHaveBeenCalled()
+  })
+
+  it('limits the problem to 500 characters, as the platform does', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]) })
+
+    expect(await screen.findByLabelText('Problem with the scooter')).toHaveAttribute('maxLength', '500')
+  })
+
+  it('when the platform refuses the report, shows its reason and keeps the use', async () => {
+    await openMyUse({
+      [ACTIVE]: json(200, [IN_USE]),
+      [USE]: json(409, { detail: 'Booking 7 is not a use in progress' }),
+    })
+
+    await reportProblem('The brakes are loose')
+
+    expect(await screen.findByTestId('report-error')).toHaveTextContent('Booking 7 is not a use in progress')
+    expect(screen.getByTestId('use-scooter')).toHaveTextContent('AV-01')
+    expect(screen.queryByTestId('problem-reported')).not.toBeInTheDocument()
+  })
+
+  it('when the report fails without a reason, says to try again', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]), [USE]: json(500, {}) })
+
+    await reportProblem('The brakes are loose')
+
+    expect(await screen.findByTestId('report-error')).toHaveTextContent('The problem could not be reported. Try again.')
+  })
+})

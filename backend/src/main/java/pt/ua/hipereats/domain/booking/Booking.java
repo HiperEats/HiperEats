@@ -18,6 +18,8 @@ import java.util.Objects;
  *                           null until the use ends
  * @param faultCode          the latest fault the scooter reported during the use (HE-197), handled when
  *                           the use ends (BR8); null when it reported none
+ * @param problem            the latest problem the courier reported with the scooter during the use
+ *                           (HE-201), handled when the use ends (BR8); null when they reported none
  */
 public record Booking(
         Long id,
@@ -31,7 +33,41 @@ public record Booking(
         Instant startedAt,
         Instant endedAt,
         BigDecimal overtimeCharge,
-        String faultCode) {
+        String faultCode,
+        String problem) {
+
+    /** The longest problem a courier can report, in characters (as long as a ticket's description). */
+    public static final int MAX_PROBLEM_LENGTH = 500;
+
+    /** A booking whose courier reported no problem with the scooter during the use. */
+    public Booking(
+            Long id,
+            long courierId,
+            String scooterCode,
+            BookingStatus status,
+            String deliveryAddress,
+            BigDecimal deliveryDistanceKm,
+            long shiftId,
+            Instant reservedAt,
+            Instant startedAt,
+            Instant endedAt,
+            BigDecimal overtimeCharge,
+            String faultCode) {
+        this(
+                id,
+                courierId,
+                scooterCode,
+                status,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt,
+                endedAt,
+                overtimeCharge,
+                faultCode,
+                null);
+    }
 
     /** A booking whose scooter reported no fault during the use. */
     public Booking(
@@ -221,7 +257,8 @@ public record Booking(
                 startedAt,
                 endedAt,
                 overtimeCharge,
-                faultCode);
+                faultCode,
+                problem);
     }
 
     /**
@@ -246,7 +283,19 @@ public record Booking(
                 startedAt,
                 endedAt,
                 overtimeCharge,
-                fault);
+                fault,
+                problem);
+    }
+
+    /**
+     * The courier reports a problem with the scooter during the use: it is kept, without the spaces
+     * around it, until the use ends (HE-201, BR8). A new report replaces the previous one.
+     *
+     * @throws IllegalStateException    if the booking is not a use in progress
+     * @throws IllegalArgumentException if the problem is blank or longer than {@link #MAX_PROBLEM_LENGTH}
+     */
+    public Booking reportProblem(String description) {
+        throw new UnsupportedOperationException("HE-201: not implemented yet");
     }
 
     /**
@@ -272,6 +321,7 @@ public record Booking(
                 startedAt,
                 at,
                 charge,
-                faultCode);
+                faultCode,
+                problem);
     }
 }

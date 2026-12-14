@@ -7,5 +7,7 @@ public enum TicketReason {
     /** The scooter reported a fault. */
     FAULT,
     /** An operator, or a technician, noticed a problem. */
-    OPERATOR_REPORT
+    OPERATOR_REPORT,
+    /** The courier reported a problem with the scooter during the use (HE-201). */
+    COURIER_REPORT
 }

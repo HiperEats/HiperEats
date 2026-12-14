@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
 import pt.ua.hipereats.application.port.in.ActiveBookingQuery;
 import pt.ua.hipereats.application.port.in.EndUseUseCase;
+import pt.ua.hipereats.application.port.in.ReportProblemUseCase;
 import pt.ua.hipereats.application.port.out.BookingRepository;
 import pt.ua.hipereats.application.port.out.ChargeRepository;
 import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
@@ -51,7 +52,7 @@ import pt.ua.hipereats.domain.telemetry.TelemetryReading;
  * gateway once the end is stored (HE-204): a refused payment leaves the charge FAILED, and the use still ends.
  */
 @Service
-public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
+public class EndUseService implements EndUseUseCase, ActiveBookingQuery, ReportProblemUseCase {
 
     /** Shifts of the platform last a few hours; the one a use started in began less than a day before. */
     private static final Logger log = LoggerFactory.getLogger(EndUseService.class);
@@ -113,6 +114,11 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
         Ending ending = transaction.execute(status -> endInTransaction(courierEmail, bookingId));
         ending.pendingCharge().ifPresent(this::payOvertime);
         return ending.booking();
+    }
+
+    @Override
+    public Booking report(String courierEmail, long bookingId, String problem) {
+        throw new UnsupportedOperationException("HE-201: not implemented yet");
     }
 
     @Override
