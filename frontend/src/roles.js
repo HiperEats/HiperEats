@@ -5,8 +5,8 @@ import FleetStatePage from './pages/FleetStatePage'
 import MaintenanceTicketsPage from './pages/MaintenanceTicketsPage'
 import MyShiftPage from './pages/MyShiftPage'
 import MyUsePage from './pages/MyUsePage'
-import PlaceholderPage from './pages/PlaceholderPage'
 import RegisterScooterPage from './pages/RegisterScooterPage'
+import ReportsPage from './pages/ReportsPage'
 import ScootersPage from './pages/ScootersPage'
 import TicketsPage from './pages/TicketsPage'
 
@@ -56,7 +56,7 @@ export const PAGES = [
     roles: ['OPERATOR', 'TECHNICIAN'],
     component: TicketsPage,
   },
-  { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER'], component: PlaceholderPage },
+  { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER', 'ADMIN'], component: ReportsPage },
   // HE-205: the overtime (BR7) and damage (BR11) charges to the chain; the backend lets these two roles list them.
   { id: 'charges', path: '/charges', title: 'Charges', roles: ['CHAIN_MANAGER', 'ADMIN'], component: ChargesPage },
 ]

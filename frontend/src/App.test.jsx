@@ -10,7 +10,7 @@ import { IN_ONE_HOUR, json, loggedInAs, renderAt, stubApi } from './test/helpers
  * the courier's use, HE-34; the charges to the chain, HE-205, for the chain manager and the admin).
  */
 const ROLES = [
-  { role: 'ADMIN', page: 'Accounts', menu: ['Accounts', 'Charges'] },
+  { role: 'ADMIN', page: 'Accounts', menu: ['Accounts', 'Reports', 'Charges'] },
   {
     role: 'OPERATOR',
     page: 'Scooters',
