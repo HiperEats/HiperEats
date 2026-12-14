@@ -29,7 +29,8 @@ public class ChargeController {
             description = "HE-204: the overtime of the ended uses, charged to the chain through Stripe in test mode"
                     + " (BR7). A charge is PENDING until Stripe answers, then PAID, or FAILED when Stripe refused it"
                     + " or did not answer; a failed charge"
-                    + " is not retried in the MVP. Nothing is ever charged to a courier.")
+                    + " is not retried in the MVP. Nothing is ever charged to a courier."
+                    + " HE-206: each charge names the scooter and the store of the use it is for.")
     @ApiResponse(responseCode = "200", description = "The charges, the most recent first; empty when there are none")
     @ApiResponse(responseCode = "403", description = "Not a chain manager or an admin")
     public List<ChargeResponse> list() {

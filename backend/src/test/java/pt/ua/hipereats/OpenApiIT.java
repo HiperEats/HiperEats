@@ -194,6 +194,34 @@ class OpenApiIT {
     }
 
     @Test
+    @Requirement("HE-206")
+    void whenTheApiDescriptionIsRequested_thenTheScooterAndStoreOfAChargeAreDescribed() {
+        JsonNode docs = apiDocs();
+
+        JsonNode listing = docs.at("/paths/~1api~1v1~1charges/get/responses/200/content/application~1json/schema");
+        JsonNode charge = resolve(docs, resolve(docs, listing).path("items"));
+
+        List<String> undescribed = new ArrayList<>();
+        for (String field : List.of("scooterCode", "storeName")) {
+            if (resolve(docs, charge.at("/properties/" + field))
+                    .path("description")
+                    .asString("")
+                    .isBlank()) {
+                undescribed.add(field);
+            }
+        }
+        assertThat(undescribed).as("fields HE-206 added, without a description").isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-206")
+    void whenTheApiDescriptionIsRequested_thenTheChargesListingNamesHE206() {
+        JsonNode operation = apiDocs().at("/paths/~1api~1v1~1charges/get");
+
+        assertThat(operation.path("description").asString("")).contains("HE-206");
+    }
+
+    @Test
     void whenSwaggerUiIsOpenedWithoutToken_thenItIsServed() {
         client.get().uri("/swagger-ui.html").exchange().expectStatus().is3xxRedirection();
         client.get()

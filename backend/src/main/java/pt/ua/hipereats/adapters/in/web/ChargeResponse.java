@@ -1,5 +1,6 @@
 package pt.ua.hipereats.adapters.in.web;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.Instant;
 import pt.ua.hipereats.application.port.in.ChargeListing;
@@ -20,8 +21,13 @@ public record ChargeResponse(
         String currency,
         ChargeStatus status,
         String chargedTo,
+
+        @Schema(description = "The code of the scooter of the use the charge is for (HE-206).")
         String scooterCode,
+
+        @Schema(description = "The name of the store the scooter of that use belongs to (HE-206).")
         String storeName,
+
         Instant createdAt) {
 
     static ChargeResponse from(ChargeListing listing) {
