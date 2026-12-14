@@ -164,7 +164,8 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
                 : Optional.empty();
 
         Optional<String> fault = faultDuring(use, reading);
-        if (fault.isPresent() || lowBattery.isLow(reading.batteryPercent())) {
+        // BR8: the battery is low if it is now, or if the courier was alerted during the use (HE-199).
+        if (fault.isPresent() || use.hasLowBatteryAlert() || lowBattery.isLow(reading.batteryPercent())) {
             scooters.update(scooter.endUseInMaintenance(), scooter.state());
             Instant dueAt = sla.deadlineFor(now);
             tickets.save(fault.map(code -> MaintenanceTicket.fault(scooter.code(), code, now, dueAt, bookingId))
