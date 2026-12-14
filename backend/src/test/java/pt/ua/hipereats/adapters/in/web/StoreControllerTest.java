@@ -217,6 +217,7 @@ class StoreControllerTest {
                 "{\"name\": \"Aveiro\", \"address\": \"Rua Direita 10\", \"latitude\": \"north\", \"longitude\": -8.6, \"fleetCapacity\": 12}",
                 "{\"name\": \"Aveiro\", \"address\": \"Rua Direita 10\", \"latitude\": 40.6, \"longitude\": -8.6, \"fleetCapacity\": \"twelve\"}",
                 "{\"name\": \"Aveiro\", \"address\": \"Rua Direita 10\", \"latitude\": 40.6, \"longitude\": -8.6, \"fleetCapacity\": 1.5}",
+                "{\"name\": \"Aveiro\", \"address\": \"Rua Direita 10\", \"latitude\": 40.6, \"longitude\": -8.6, \"fleetCapacity\": 3000000000}",
                 "not json",
                 "{}"
             })
