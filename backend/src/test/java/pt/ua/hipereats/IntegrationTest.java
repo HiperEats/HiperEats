@@ -16,7 +16,8 @@ import org.springframework.context.annotation.Import;
  * port, a {@code RestTestClient} pointing at it, a real PostgreSQL 18 and a real Keycloak (HE-195)
  * in Testcontainers, {@link TestAccounts} to arrange accounts in both, and {@link TestClock} as
  * the platform clock, so that a scenario can set the time of day, and
- * {@link RecordingScooterCommandSender} in place of the MQTT commands to the scooters. The metrics
+ * {@link RecordingScooterCommandSender} in place of the MQTT commands to the scooters, and
+ * {@link FakePlatformMetrics} in place of Prometheus (HE-485). The metrics
  * are exported as in production ({@code @AutoConfigureMetrics}; Spring Boot turns that off in tests).
  *
  * <p>Use it on every {@code *IT} class and on the Cucumber context configuration. Because they all
@@ -28,8 +29,8 @@ import org.springframework.context.annotation.Import;
  * The resend job of the unlock commands (HE-196) is off for the same reason: the scenarios resend through
  * the use case.
  *
- * <p>The faults of the telemetry are handled when the reading is recorded, not in the background (HE-197),
- * so that a test can check the result right away.
+ * <p>The faults (HE-197) and the low-battery alerts (HE-199) of the telemetry are handled when the
+ * reading is recorded, not in the background, so that a test can check the result right away.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
@@ -39,7 +40,8 @@ import org.springframework.context.annotation.Import;
         properties = {
             "hipereats.reservations.expiry-job.enabled=false",
             "hipereats.unlock.resend-job.enabled=false",
-            "hipereats.telemetry.faults-in-background=false"
+            "hipereats.telemetry.faults-in-background=false",
+            "hipereats.telemetry.low-battery-alerts-in-background=false"
         })
 @AutoConfigureRestTestClient
 @AutoConfigureMetrics
@@ -49,6 +51,7 @@ import org.springframework.context.annotation.Import;
     TestAccounts.class,
     TestClockConfiguration.class,
     ScooterCommandsTestConfiguration.class,
-    PaymentsTestConfiguration.class
+    PaymentsTestConfiguration.class,
+    PlatformMetricsTestConfiguration.class
 })
 public @interface IntegrationTest {}

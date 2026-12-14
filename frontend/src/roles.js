@@ -7,6 +7,7 @@ import MyUsePage from './pages/MyUsePage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import RegisterScooterPage from './pages/RegisterScooterPage'
 import ScootersPage from './pages/ScootersPage'
+import TechnologyMetricsPage from './pages/TechnologyMetricsPage'
 import TicketsPage from './pages/TicketsPage'
 import UnlockCommandsPage from './pages/UnlockCommandsPage'
 
@@ -64,6 +65,13 @@ export const PAGES = [
     component: UnlockCommandsPage,
   },
   { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER'], component: PlaceholderPage },
+  {
+    id: 'technology-metrics',
+    path: '/technology-metrics',
+    title: 'Technology metrics',
+    roles: ['CHAIN_MANAGER', 'ADMIN'],
+    component: TechnologyMetricsPage,
+  },
 ]
 
 export const HOME = {

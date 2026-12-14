@@ -43,7 +43,7 @@ public class BookingController {
     @Operation(
             summary = "One of the logged-in courier's own bookings",
             description =
-                    "HE-32: the booking that the Location of a new use points to, a reservation or a use, with its delivery, shift and times. Only the courier's own bookings: another courier's answers 404, so that its existence is not revealed.")
+                    "HE-32: the booking that the Location of a new use points to, a reservation or a use, with its delivery, shift and times. HE-199: lowBattery is true once the battery of the use has reached the low-battery alert level (BR8, 15 % by default); it is raised once per use and stays on. Only the courier's own bookings: another courier's answers 404, so that its existence is not revealed.")
     @ApiResponse(responseCode = "200", description = "The booking")
     @ApiResponse(responseCode = "403", description = "Not a courier")
     @ApiResponse(responseCode = "404", description = "No booking with this id, or it is another courier's")

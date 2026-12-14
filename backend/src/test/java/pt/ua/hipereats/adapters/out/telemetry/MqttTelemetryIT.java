@@ -168,6 +168,7 @@ class MqttTelemetryIT {
                 bookings,
                 distances,
                 reporter,
+                (code, battery, readAt) -> {},
                 Clock.systemUTC(),
                 Duration.ofSeconds(30));
         subscriber.stop();
