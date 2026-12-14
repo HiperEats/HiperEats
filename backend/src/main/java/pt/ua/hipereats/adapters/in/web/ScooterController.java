@@ -149,7 +149,9 @@ public class ScooterController {
      *
      * @param courier the logged-in courier, whose name is the email of the account
      */
-    @GetMapping(params = "available=true")
+    // Each listing excludes the other's filter: a request with both matches neither and gets a 400,
+    // not an ambiguous mapping (500).
+    @GetMapping(params = {"available=true", "!unlockPending"})
     @PreAuthorize("hasRole('COURIER')")
     @Operation(
             summary = "Available scooters of the courier's store that can serve a delivery at this distance",
@@ -183,7 +185,7 @@ public class ScooterController {
      * The operator and the technicians see the scooters whose unlock command the scooter never
      * acknowledged, so that they can act before a courier is left waiting (HE-63, BR12).
      */
-    @GetMapping(params = "unlockPending=true")
+    @GetMapping(params = {"unlockPending=true", "!available"})
     @PreAuthorize("hasAnyRole('OPERATOR', 'TECHNICIAN')")
     @Operation(
             summary = "Scooters with an unlock command still unacknowledged (operator, technician)",
