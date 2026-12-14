@@ -16,7 +16,8 @@ import org.springframework.context.annotation.Import;
  * port, a {@code RestTestClient} pointing at it, a real PostgreSQL 18 and a real Keycloak (HE-195)
  * in Testcontainers, {@link TestAccounts} to arrange accounts in both, and {@link TestClock} as
  * the platform clock, so that a scenario can set the time of day, and
- * {@link RecordingScooterCommandSender} in place of the MQTT commands to the scooters. The metrics
+ * {@link RecordingScooterCommandSender} in place of the MQTT commands to the scooters, and
+ * {@link FakePlatformMetrics} in place of Prometheus (HE-485). The metrics
  * are exported as in production ({@code @AutoConfigureMetrics}; Spring Boot turns that off in tests).
  *
  * <p>Use it on every {@code *IT} class and on the Cucumber context configuration. Because they all
@@ -25,6 +26,8 @@ import org.springframework.context.annotation.Import;
  *
  * <p>The reservation expiry job is off here (HE-33): it would run every minute on the shared test clock
  * and expire the reservations that a scenario is checking. The scenarios expire them through the use case.
+ * The resend job of the unlock commands (HE-196) is off for the same reason: the scenarios resend through
+ * the use case.
  *
  * <p>The faults of the telemetry are handled when the reading is recorded, not in the background (HE-197),
  * so that a test can check the result right away.
@@ -36,6 +39,7 @@ import org.springframework.context.annotation.Import;
         webEnvironment = WebEnvironment.RANDOM_PORT,
         properties = {
             "hipereats.reservations.expiry-job.enabled=false",
+            "hipereats.unlock.resend-job.enabled=false",
             "hipereats.telemetry.faults-in-background=false"
         })
 @AutoConfigureRestTestClient
@@ -46,6 +50,7 @@ import org.springframework.context.annotation.Import;
     TestAccounts.class,
     TestClockConfiguration.class,
     ScooterCommandsTestConfiguration.class,
-    PaymentsTestConfiguration.class
+    PaymentsTestConfiguration.class,
+    PlatformMetricsTestConfiguration.class
 })
 public @interface IntegrationTest {}
