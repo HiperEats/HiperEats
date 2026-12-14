@@ -24,16 +24,22 @@ public class ChargeSteps {
     private final RestTestClient client;
     private final AccountSteps accounts;
     private final FakePaymentGateway payments;
+    private final SeeAvailableScootersSteps fleet;
     private final JdbcClient jdbc;
 
     /** The response of the last listing of the charges. */
     private ResponseSpec listing;
 
     public ChargeSteps(
-            RestTestClient client, AccountSteps accounts, FakePaymentGateway payments, DataSource dataSource) {
+            RestTestClient client,
+            AccountSteps accounts,
+            FakePaymentGateway payments,
+            SeeAvailableScootersSteps fleet,
+            DataSource dataSource) {
         this.client = client;
         this.accounts = accounts;
         this.payments = payments;
+        this.fleet = fleet;
         this.jdbc = JdbcClient.create(dataSource);
     }
 
@@ -130,9 +136,9 @@ public class ChargeSteps {
                 .jsonPath("$[0].type")
                 .isEqualTo(type)
                 .jsonPath("$[0].scooterCode")
-                .isEqualTo(scooter)
+                .isEqualTo(fleet.code(scooter))
                 .jsonPath("$[0].storeName")
-                .isEqualTo(store);
+                .isEqualTo(storeNameOf(store));
     }
 
     @Then("the first charge of the list has a date")
@@ -157,6 +163,14 @@ public class ChargeSteps {
     @When("someone without a token lists the charges")
     public void someoneWithoutATokenListsTheCharges() {
         accounts.lastResponse(client.get().uri("/api/v1/charges").exchange());
+    }
+
+    /** The name the store of this feature name has in the database; the features name stores by a short name. */
+    private String storeNameOf(String featureStore) {
+        return jdbc.sql("SELECT name FROM stores WHERE id = :id")
+                .param("id", fleet.store(featureStore))
+                .query(String.class)
+                .single();
     }
 
     private ResponseSpec list(String token) {

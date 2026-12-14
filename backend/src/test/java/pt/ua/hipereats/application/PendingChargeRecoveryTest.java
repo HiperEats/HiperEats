@@ -5,12 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import pt.ua.hipereats.application.port.out.ChargeAtStore;
 import pt.ua.hipereats.application.port.out.ChargeRepository;
 import pt.ua.hipereats.domain.charge.Charge;
 import pt.ua.hipereats.domain.charge.ChargeStatus;
@@ -63,8 +63,10 @@ class PendingChargeRecoveryTest {
             }
 
             @Override
-            public List<Charge> findAllNewestFirst() {
-                return new ArrayList<>(charges.values());
+            public List<ChargeAtStore> findAllNewestFirst() {
+                return charges.values().stream()
+                        .map(charge -> new ChargeAtStore(charge, "AV-01", "Aveiro"))
+                        .toList();
             }
 
             @Override
