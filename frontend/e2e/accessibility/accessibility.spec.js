@@ -15,6 +15,7 @@ import {
   STORES,
   stubApi,
   TECHNICIANS,
+  TECHNOLOGY_METRICS,
   USE_IN_PROGRESS,
 } from './api'
 
@@ -262,6 +263,29 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await page.goto('/charges')
     await expect(page.getByText('There are no charges to the chain.')).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'no charges')
+  })
+
+  /** HE-485: metrics above their SLO are highlighted, and one has no data. */
+  test('whenTheTechnologyMetricsAreShown_thenTheyHaveNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/reports/performance': TECHNOLOGY_METRICS })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/technology-metrics')
+    await expect(page.getByRole('table', { name: /API latency/ })).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'technology metrics, one above its SLO')
+  })
+
+  test('whenTheTechnologyMetricsCannotBeRead_thenTheErrorHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, {
+      '/api/v1/reports/performance': reply(503, {
+        title: 'Service Unavailable',
+        status: 503,
+        detail: 'The platform metrics cannot be read right now. Try again in a few seconds.',
+      }),
+    })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/technology-metrics')
+    await expect(page.getByTestId('metrics-error')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'technology metrics unavailable')
   })
 
   test('whenARoleOpensAPageOfAnotherRole_thenTheForbiddenPageHasNoSeriousViolations', async ({ page }, testInfo) => {
