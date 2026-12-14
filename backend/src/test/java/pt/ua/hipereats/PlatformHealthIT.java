@@ -57,6 +57,26 @@ class PlatformHealthIT {
                 .hasSize(Role.values().length);
     }
 
+    /**
+     * The integration tests do not connect to a broker (telemetry is off), so the broker and the
+     * simulator are down here: the page must say so, not report them up.
+     */
+    @Test
+    @Requirement("HE-486")
+    void whenTelemetryIsOff_thenTheBrokerAndTheSimulatorAreReportedDown() {
+        HealthBody health = client.get()
+                .uri(URL)
+                .header("Authorization", "Bearer " + adminToken)
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .returnResult(HealthBody.class)
+                .getResponseBody();
+
+        assertThat(isUp(health, "mqtt-broker")).isFalse();
+        assertThat(isUp(health, "simulator")).isFalse();
+    }
+
     @Test
     @Requirement("HE-486")
     void whenAnOperatorAsks_thenItIsForbidden() {
@@ -74,6 +94,14 @@ class PlatformHealthIT {
     @Requirement("HE-486")
     void whenNoTokenIsSent_thenItIsUnauthorized() {
         client.get().uri(URL).exchange().expectStatus().isUnauthorized();
+    }
+
+    private static boolean isUp(HealthBody health, String name) {
+        return health.components().stream()
+                .filter(component -> component.name().equals(name))
+                .findFirst()
+                .orElseThrow()
+                .up();
     }
 
     /** The body of the health page, as the API sends it. */
