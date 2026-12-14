@@ -66,7 +66,7 @@ class MqttScooterCommandSenderIT {
     @Test
     @DisplayName("BR12: the unlock command is published on the scooter's commands topic with QoS 1")
     void whenAUseStarts_thenTheScooterReceivesTheUnlockCommand() throws Exception {
-        sender.unlock("AV-01");
+        sender.unlock("AV-01", "cmd-1", Instant.parse("2026-12-07T19:40:00Z"));
 
         Received command = received.poll(10, TimeUnit.SECONDS);
         assertThat(command).isNotNull();
@@ -77,13 +77,25 @@ class MqttScooterCommandSenderIT {
     }
 
     @Test
-    void whenTwoCommandsAreSent_thenEachHasItsOwnId() throws Exception {
-        sender.unlock("AV-01");
-        sender.unlock("AV-02");
+    void whenTwoCommandsAreSent_thenEachCarriesItsOwnGivenId() throws Exception {
+        sender.unlock("AV-01", "cmd-1", Instant.parse("2026-12-07T19:40:00Z"));
+        sender.unlock("AV-02", "cmd-2", Instant.parse("2026-12-07T19:40:00Z"));
 
         String first = new String(received.poll(10, TimeUnit.SECONDS).message().getPayload(), StandardCharsets.UTF_8);
         String second = new String(received.poll(10, TimeUnit.SECONDS).message().getPayload(), StandardCharsets.UTF_8);
         assertThat(first.substring(0, first.indexOf("\"type\"")))
                 .isNotEqualTo(second.substring(0, second.indexOf("\"type\"")));
+    }
+
+    @Test
+    @Requirement("HE-196")
+    @DisplayName("BR12: the command is published with the id and the time it was given, so a resend keeps its id")
+    void whenACommandIsSent_thenItCarriesItsGivenIdAndTime() throws Exception {
+        sender.unlock("AV-01", "c0ffee-1", Instant.parse("2026-12-07T19:40:10Z"));
+
+        Received command = received.poll(10, TimeUnit.SECONDS);
+        assertThat(command).isNotNull();
+        assertThat(new String(command.message().getPayload(), StandardCharsets.UTF_8))
+                .contains("\"commandId\":\"c0ffee-1\"", "\"sentAt\":\"2026-12-07T19:40:10Z\"");
     }
 }

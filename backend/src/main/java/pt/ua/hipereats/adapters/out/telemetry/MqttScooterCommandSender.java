@@ -3,6 +3,7 @@ package pt.ua.hipereats.adapters.out.telemetry;
 import jakarta.annotation.PreDestroy;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
@@ -31,8 +32,9 @@ import pt.ua.hipereats.application.port.out.ScooterCommandSender;
  * use never waits for the broker. A command that cannot be published is sent again with the
  * <strong>same</strong> {@code commandId}, waiting twice as long each time from {@code retryDelay}
  * (capped at the reconnect interval of the telemetry), up to {@link #MAX_ATTEMPTS} attempts; then it
- * is logged as lost. Reading the acknowledgements, and resending a command that got none, is not done
- * yet.
+ * is logged as lost. These retries only get the message to the broker: they are not the attempts of
+ * BR12. Resending a command that the scooter did not acknowledge is {@code UnlockCommandService}'s
+ * (HE-196), which passes the same id again.
  */
 @Component
 @Primary // the only sender while telemetry is on; LoggingScooterCommandSender exists only while it is off
@@ -77,9 +79,8 @@ public class MqttScooterCommandSender implements ScooterCommandSender {
     }
 
     @Override
-    public void unlock(String scooterCode) {
-        ScooterCommandMessage command =
-                ScooterCommandMessage.unlock(UUID.randomUUID().toString(), clock.instant());
+    public void unlock(String scooterCode, String commandId, Instant sentAt) {
+        ScooterCommandMessage command = ScooterCommandMessage.unlock(commandId, sentAt);
         submit(() -> attempt(scooterCode, command, 1), Duration.ZERO);
     }
 
