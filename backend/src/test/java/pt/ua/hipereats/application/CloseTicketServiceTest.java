@@ -181,8 +181,58 @@ class CloseTicketServiceTest {
                 .hasValueSatisfying(charge -> assertThat(charge.status()).isEqualTo(ChargeStatus.FAILED));
     }
 
+    @Test
+    @Requirement("HE-205")
+    @DisplayName("BR11: an operator who deactivated the scooter under maintenance can still close its ticket")
+    void whenTheScooterWasDeactivatedBeforeTheClosing_thenTheClosingSucceedsAndItStaysInactive() {
+        openTicketFor(ScooterType.STANDARD, ScooterState.INACTIVE);
+
+        ClosedTicket closed = service().close(1L, OPERATOR, TicketDamage.NONE);
+
+        assertThat(closed.ticket().status()).isEqualTo(TicketStatus.RESOLVED);
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.INACTIVE);
+    }
+
+    @Test
+    @Requirement("HE-205")
+    @DisplayName("BR11: a scooter the operator put back in service before the closing stays available after it")
+    void whenTheScooterWasPutBackInServiceBeforeTheClosing_thenItStaysAvailable() {
+        openTicketFor(ScooterType.STANDARD, ScooterState.AVAILABLE);
+
+        service().close(1L, OPERATOR, TicketDamage.NEGLIGENCE);
+
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.AVAILABLE);
+    }
+
+    @Test
+    @Requirement("HE-205")
+    @DisplayName("BR11: an inactive scooter that is missing at the closing stays inactive, and the chain is charged")
+    void whenAnInactiveScooterIsMissingAtTheClosing_thenItStaysInactiveAndTheChainIsCharged() {
+        openTicketFor(ScooterType.STANDARD, ScooterState.INACTIVE);
+
+        service().close(1L, OPERATOR, TicketDamage.MISSING);
+
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.INACTIVE);
+        assertThat(charges).hasSize(1);
+    }
+
+    @Test
+    @Requirement("HE-205")
+    @DisplayName("BR11: an available scooter that is missing at the closing becomes inactive")
+    void whenAnAvailableScooterIsMissingAtTheClosing_thenItBecomesInactive() {
+        openTicketFor(ScooterType.STANDARD, ScooterState.AVAILABLE);
+
+        service().close(1L, OPERATOR, TicketDamage.MISSING);
+
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.INACTIVE);
+    }
+
     private void openTicketFor(ScooterType type) {
-        scooters.put("AV-01", new Scooter("AV-01", type, ScooterState.MAINTENANCE, 1L));
+        openTicketFor(type, ScooterState.MAINTENANCE);
+    }
+
+    private void openTicketFor(ScooterType type, ScooterState state) {
+        scooters.put("AV-01", new Scooter("AV-01", type, state, 1L));
         tickets.put(1L, MaintenanceTicket.lowBattery("AV-01", OPENED, DUE, 7L).withId(1L));
     }
 
