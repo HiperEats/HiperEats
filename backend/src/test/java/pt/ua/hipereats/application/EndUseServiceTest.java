@@ -484,6 +484,21 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-199")
+    @DisplayName("BR8: a use alerted for low battery sends the scooter to maintenance, whatever its last reading")
+    void whenTheCourierWasAlertedOfLowBattery_thenTheScooterGoesToMaintenanceEvenIfItsLastReadingIsAbove() {
+        bookings.put(USE_ID, bookings.get(USE_ID).alertLowBattery(at("19:30")));
+        lockedAt(Positions.north(AVEIRO_POSITION, 10), 16);
+
+        endAsRita();
+
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.MAINTENANCE);
+        assertThat(tickets)
+                .singleElement()
+                .satisfies(ticket -> assertThat(ticket.reason()).isEqualTo(TicketReason.LOW_BATTERY));
+    }
+
+    @Test
     @Requirement("HE-34")
     @DisplayName("BR8: a fault reported during the use sends the scooter to maintenance when the use ends")
     void whenTheScooterReportedAFaultDuringTheUse_thenItGoesToMaintenanceWithATicketForTheFault() {

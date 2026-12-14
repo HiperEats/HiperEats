@@ -29,8 +29,8 @@ import org.springframework.context.annotation.Import;
  * The resend job of the unlock commands (HE-196) is off for the same reason: the scenarios resend through
  * the use case.
  *
- * <p>The faults of the telemetry are handled when the reading is recorded, not in the background (HE-197),
- * so that a test can check the result right away.
+ * <p>The faults (HE-197) and the low-battery alerts (HE-199) of the telemetry are handled when the
+ * reading is recorded, not in the background, so that a test can check the result right away.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
@@ -40,7 +40,8 @@ import org.springframework.context.annotation.Import;
         properties = {
             "hipereats.reservations.expiry-job.enabled=false",
             "hipereats.unlock.resend-job.enabled=false",
-            "hipereats.telemetry.faults-in-background=false"
+            "hipereats.telemetry.faults-in-background=false",
+            "hipereats.telemetry.low-battery-alerts-in-background=false"
         })
 @AutoConfigureRestTestClient
 @AutoConfigureMetrics
