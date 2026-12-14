@@ -8,6 +8,7 @@ import PlaceholderPage from './pages/PlaceholderPage'
 import PlatformHealthPage from './pages/PlatformHealthPage'
 import RegisterScooterPage from './pages/RegisterScooterPage'
 import ScootersPage from './pages/ScootersPage'
+import TechnologyMetricsPage from './pages/TechnologyMetricsPage'
 import TicketsPage from './pages/TicketsPage'
 
 // The pages of each role (HE-184). The menu shows only the pages of the user's role; HOME is where
@@ -64,6 +65,13 @@ export const PAGES = [
     component: TicketsPage,
   },
   { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER'], component: PlaceholderPage },
+  {
+    id: 'technology-metrics',
+    path: '/technology-metrics',
+    title: 'Technology metrics',
+    roles: ['CHAIN_MANAGER', 'ADMIN'],
+    component: TechnologyMetricsPage,
+  },
 ]
 
 export const HOME = {
