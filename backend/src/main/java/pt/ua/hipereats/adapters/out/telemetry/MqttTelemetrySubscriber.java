@@ -1,6 +1,7 @@
 package pt.ua.hipereats.adapters.out.telemetry;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,6 +17,7 @@ import org.eclipse.paho.client.mqttv3.MqttMessage;
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.SmartLifecycle;
@@ -46,14 +48,22 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
 
     private final TelemetryProperties properties;
     private final RecordTelemetryUseCase recordTelemetry;
+    private final Clock clock;
     /** The current run, or null when stopped. */
     private Session session;
     /** When the last message arrived from a scooter, or null before the first one (HE-486). */
     private volatile Instant lastMessageAt;
 
     public MqttTelemetrySubscriber(TelemetryProperties properties, RecordTelemetryUseCase recordTelemetry) {
+        this(properties, recordTelemetry, Clock.systemUTC());
+    }
+
+    @Autowired
+    public MqttTelemetrySubscriber(
+            TelemetryProperties properties, RecordTelemetryUseCase recordTelemetry, Clock clock) {
         this.properties = properties;
         this.recordTelemetry = recordTelemetry;
+        this.clock = clock;
     }
 
     /** Can run again after {@link #stop()}: Spring stops and restarts the beans of a paused test context. */

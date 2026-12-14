@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -90,5 +92,18 @@ class MqttTelemetrySubscriberTest {
         subscriber.handle("hipereats/scooters/AV-01/telemetry", telemetryOf("AV-02"));
 
         assertThat(subscriber.lastMessageAt()).isEmpty();
+    }
+
+    @Test
+    void whenValidMessageArrives_thenItsArrivalIsTakenFromTheClock() {
+        Instant arrival = Instant.parse("2026-12-14T10:00:00Z");
+        MqttTelemetrySubscriber dated = new MqttTelemetrySubscriber(
+                new TelemetryProperties(true, "tcp://localhost:1883", "test", Duration.ofSeconds(5)),
+                useCase,
+                Clock.fixed(arrival, ZoneId.of("Europe/Lisbon")));
+
+        dated.handle("hipereats/scooters/AV-01/telemetry", telemetryOf("AV-01"));
+
+        assertThat(dated.lastMessageAt()).contains(arrival);
     }
 }
