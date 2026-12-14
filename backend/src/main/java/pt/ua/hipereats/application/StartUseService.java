@@ -12,8 +12,8 @@ import org.springframework.transaction.support.TransactionOperations;
 import pt.ua.hipereats.application.port.in.CourierBookingQuery;
 import pt.ua.hipereats.application.port.in.StartUseCommand;
 import pt.ua.hipereats.application.port.in.StartUseUseCase;
+import pt.ua.hipereats.application.port.in.UnlockScooterUseCase;
 import pt.ua.hipereats.application.port.out.BookingRepository;
-import pt.ua.hipereats.application.port.out.ScooterCommandSender;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
 import pt.ua.hipereats.application.port.out.ShiftRepository;
 import pt.ua.hipereats.application.port.out.TelemetryRepository;
@@ -54,7 +54,7 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
     private final UserAccountRepository accounts;
     private final ScooterRepository scooters;
     private final BookingRepository bookings;
-    private final ScooterCommandSender commands;
+    private final UnlockScooterUseCase commands;
     private final BookingEligibility eligibility;
     private final ReservationRule reservationRule;
     private final ReservationExpiry expiry;
@@ -68,7 +68,7 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
             ShiftRepository shifts,
             BookingRepository bookings,
             TelemetryRepository telemetry,
-            ScooterCommandSender commands,
+            UnlockScooterUseCase commands,
             RangeRule rangeRule,
             ScooterTypeRule typeRule,
             DeliveryRadiusRule radiusRule,

@@ -16,6 +16,7 @@ import pt.ua.hipereats.domain.fleet.DeliveryRadiusRule;
 import pt.ua.hipereats.domain.fleet.LowBatteryRule;
 import pt.ua.hipereats.domain.fleet.ScooterType;
 import pt.ua.hipereats.domain.fleet.ScooterTypeRule;
+import pt.ua.hipereats.domain.fleet.UnlockRetryRule;
 
 /**
  * The rule values come from configuration (AGENTS.md, section 4), not from constants. The placeholder
@@ -32,7 +33,9 @@ class RulesConfigurationTest {
                     "hipereats.rules.range.margin=1.2",
                     "hipereats.rules.low-battery.alert-level-percent=15",
                     "hipereats.rules.delivery-radius-km=3",
-                    "hipereats.rules.reservation.validity-minutes=15");
+                    "hipereats.rules.reservation.validity-minutes=15",
+                    "hipereats.rules.unlock.ack-timeout-seconds=10",
+                    "hipereats.rules.unlock.max-attempts=3");
 
     @Test
     @Requirement("HE-31")
@@ -126,5 +129,26 @@ class RulesConfigurationTest {
                                     reservedAt.plus(Duration.ofMinutes(10)).plusSeconds(1)))
                             .isFalse();
                 });
+    }
+
+    @Test
+    @Requirement("HE-196")
+    @DisplayName("BR12: the wait for the acknowledgement and the attempts are read from hipereats.rules.unlock")
+    void whenTheUnlockValuesAreConfigured_thenTheRetryRuleUsesThem() {
+        application
+                .withPropertyValues("hipereats.rules.scooter-type.standard-max-km=2")
+                .run(context -> assertThat(context.getBean(UnlockRetryRule.class))
+                        .isEqualTo(new UnlockRetryRule(Duration.ofSeconds(10), 3)));
+    }
+
+    @Test
+    @Requirement("HE-196")
+    @DisplayName("BR12: without the number of attempts in configuration the application does not start")
+    void whenTheUnlockAttemptsAreNotConfigured_thenApplicationDoesNotStart() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(PropertyPlaceholderAutoConfiguration.class))
+                .withUserConfiguration(RulesConfiguration.class)
+                .withPropertyValues("hipereats.rules.unlock.ack-timeout-seconds=10")
+                .run(context -> assertThat(context).hasFailed());
     }
 }

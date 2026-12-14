@@ -26,6 +26,8 @@ import org.springframework.context.annotation.Import;
  *
  * <p>The reservation expiry job is off here (HE-33): it would run every minute on the shared test clock
  * and expire the reservations that a scenario is checking. The scenarios expire them through the use case.
+ * The resend job of the unlock commands (HE-196) is off for the same reason: the scenarios resend through
+ * the use case.
  *
  * <p>The faults of the telemetry are handled when the reading is recorded, not in the background (HE-197),
  * so that a test can check the result right away.
@@ -37,6 +39,7 @@ import org.springframework.context.annotation.Import;
         webEnvironment = WebEnvironment.RANDOM_PORT,
         properties = {
             "hipereats.reservations.expiry-job.enabled=false",
+            "hipereats.unlock.resend-job.enabled=false",
             "hipereats.telemetry.faults-in-background=false"
         })
 @AutoConfigureRestTestClient

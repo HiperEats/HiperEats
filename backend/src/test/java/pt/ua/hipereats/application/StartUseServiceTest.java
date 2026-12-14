@@ -23,8 +23,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.transaction.support.TransactionOperations;
 import pt.ua.hipereats.application.port.in.StartUseCommand;
+import pt.ua.hipereats.application.port.in.UnlockScooterUseCase;
 import pt.ua.hipereats.application.port.out.BookingRepository;
-import pt.ua.hipereats.application.port.out.ScooterCommandSender;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
 import pt.ua.hipereats.application.port.out.ShiftRepository;
 import pt.ua.hipereats.application.port.out.TelemetryRepository;
@@ -96,7 +96,7 @@ class StartUseServiceTest {
                 telemetry.put(reading.scooterCode(), reading);
             }
         };
-        ScooterCommandSender commands = code -> {
+        UnlockScooterUseCase commands = code -> {
             if (commandsFail) {
                 throw new IllegalStateException("broker down");
             }
