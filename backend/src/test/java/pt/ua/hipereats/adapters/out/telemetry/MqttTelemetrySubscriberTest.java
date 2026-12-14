@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatNoException;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -57,5 +58,37 @@ class MqttTelemetrySubscriberTest {
                         "hipereats/scooters/AV-01/telemetry", "this is not json".getBytes(StandardCharsets.UTF_8)));
 
         assertThat(useCase.received).isEmpty();
+    }
+
+    @Test
+    void whenNoMessageHasArrived_thenNoLastMessageIsKnown() {
+        assertThat(subscriber.lastMessageAt()).isEmpty();
+    }
+
+    @Test
+    void whenValidMessageArrives_thenItsArrivalIsTheLastMessage() {
+        Instant before = Instant.now();
+
+        subscriber.handle("hipereats/scooters/AV-01/telemetry", telemetryOf("AV-01"));
+
+        Instant after = Instant.now();
+        assertThat(subscriber.lastMessageAt()).hasValueSatisfying(at -> {
+            assertThat(at).isAfterOrEqualTo(before);
+            assertThat(at).isBeforeOrEqualTo(after);
+        });
+    }
+
+    @Test
+    void whenInvalidMessageArrives_thenItIsNotTheLastMessage() {
+        subscriber.handle("hipereats/scooters/AV-01/telemetry", "this is not json".getBytes(StandardCharsets.UTF_8));
+
+        assertThat(subscriber.lastMessageAt()).isEmpty();
+    }
+
+    @Test
+    void whenMessageIsAboutAnotherScooterThanItsTopic_thenItIsNotTheLastMessage() {
+        subscriber.handle("hipereats/scooters/AV-01/telemetry", telemetryOf("AV-02"));
+
+        assertThat(subscriber.lastMessageAt()).isEmpty();
     }
 }
