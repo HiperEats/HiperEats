@@ -20,6 +20,7 @@ import pt.ua.hipereats.domain.charge.DamageRule;
 import pt.ua.hipereats.domain.charge.PaymentFailedException;
 import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
+import pt.ua.hipereats.domain.fleet.ScooterState;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicketNotFoundException;
 import pt.ua.hipereats.domain.maintenance.TicketClosingForbiddenException;
@@ -88,12 +89,24 @@ public class CloseTicketService implements CloseTicketUseCase {
         MaintenanceTicket resolved = tickets.save(ticket.resolve(now, damage));
         Scooter scooter = scooters.findAndLock(ticket.scooterCode())
                 .orElseThrow(() -> new ScooterNotFoundException(ticket.scooterCode()));
-        Scooter closed = damage == TicketDamage.MISSING ? scooter.deactivate() : scooter.returnFromMaintenance();
-        scooters.update(closed, scooter.state());
+        scooters.update(afterClosing(scooter, damage), scooter.state());
         Optional<Charge> pending = damage == TicketDamage.NONE
                 ? Optional.empty()
                 : Optional.of(charges.save(Charge.damage(resolved.id(), damageRule.chargeFor(scooter.type()), now)));
         return new Closing(resolved, pending);
+    }
+
+    /**
+     * The scooter goes where the closing says, from the state the operator left it in (BR11). An operator may have
+     * deactivated it, or put it back in service, while its ticket was open (ReportFaultService), so a scooter that is
+     * no longer in maintenance keeps its state. A missing scooter becomes inactive, unless it already is or is retired.
+     */
+    private static Scooter afterClosing(Scooter scooter, TicketDamage damage) {
+        if (damage == TicketDamage.MISSING) {
+            boolean alreadyOut = scooter.state() == ScooterState.INACTIVE || scooter.state() == ScooterState.RETIRED;
+            return alreadyOut ? scooter : scooter.deactivate();
+        }
+        return scooter.state() == ScooterState.MAINTENANCE ? scooter.returnFromMaintenance() : scooter;
     }
 
     /**
