@@ -10,6 +10,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -38,6 +39,8 @@ import pt.ua.hipereats.application.port.in.RegisterScooterCommand;
 import pt.ua.hipereats.application.port.in.RegisterScooterUseCase;
 import pt.ua.hipereats.application.port.in.RetireScooterUseCase;
 import pt.ua.hipereats.application.port.in.ScooterQuery;
+import pt.ua.hipereats.application.port.in.UnacknowledgedUnlocksQuery;
+import pt.ua.hipereats.application.port.out.UnacknowledgedUnlock;
 import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.fleet.ScooterCodeAlreadyUsedException;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
@@ -72,6 +75,9 @@ class ScooterControllerTest {
 
     @MockitoBean
     private RetireScooterUseCase retireScooter;
+
+    @MockitoBean
+    private UnacknowledgedUnlocksQuery unacknowledgedUnlocks;
 
     /** A request authenticated as a user with this role, without signing a real token. */
     private static JwtRequestPostProcessor loggedInAs(String role) {
@@ -639,5 +645,87 @@ class ScooterControllerTest {
 
         assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
         then(retireScooter).should(never()).retire(any());
+    }
+
+    private MvcTestResult getUnlockPending(JwtRequestPostProcessor user) {
+        return mvc.get().uri("/api/v1/scooters?unlockPending=true").with(user).exchange();
+    }
+
+    @Test
+    @Requirement("HE-63")
+    @DisplayName(
+            "BR12: each scooter with an unacknowledged unlock command shows its store and when the command was first sent")
+    void whenTheOperatorAsksForTheUnlocksPending_thenEachShowsItsScooterStoreAndFirstSend() {
+        given(unacknowledgedUnlocks.unacknowledgedUnlocks())
+                .willReturn(List.of(
+                        new UnacknowledgedUnlock("AV-01", 1L, "Aveiro", Instant.parse("2026-12-14T12:00:00Z"))));
+
+        MvcTestResult result = getUnlockPending(loggedInAs("OPERATOR"));
+
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().isLenientlyEqualTo("""
+                        [{"scooterCode": "AV-01", "storeId": 1, "storeName": "Aveiro",
+                          "firstSentAt": "2026-12-14T12:00:00Z"}]
+                        """);
+    }
+
+    @Test
+    @Requirement("HE-63")
+    void whenATechnicianAsksForTheUnlocksPending_thenTheListIsAnswered() {
+        given(unacknowledgedUnlocks.unacknowledgedUnlocks())
+                .willReturn(List.of(
+                        new UnacknowledgedUnlock("IL-02", 2L, "Ílhavo", Instant.parse("2026-12-14T12:00:00Z"))));
+
+        MvcTestResult result = getUnlockPending(loggedInAs("TECHNICIAN"));
+
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().extractingPath("$[0].scooterCode").isEqualTo("IL-02");
+    }
+
+    @Test
+    @Requirement("HE-63")
+    void whenTheUnlockPendingFilterIsFalse_thenTheListIsNotAnswered() {
+        MvcTestResult result = mvc.get()
+                .uri("/api/v1/scooters?unlockPending=false")
+                .with(loggedInAs("OPERATOR"))
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        then(unacknowledgedUnlocks).should(never()).unacknowledgedUnlocks();
+    }
+
+    /**
+     * Exactly one filter selects the listing: with both, neither listing answers, whoever asks (a
+     * request that matches two listings must not end in a 500).
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"OPERATOR", "TECHNICIAN", "COURIER"})
+    @Requirement("HE-63")
+    void whenBothListingFiltersAreSent_thenBadRequestAndNoScooterIsListed(String role) {
+        MvcTestResult result = mvc.get()
+                .uri("/api/v1/scooters?available=true&unlockPending=true&deliveryDistanceKm=1")
+                .with(loggedInAs(role))
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        then(unacknowledgedUnlocks).shouldHaveNoInteractions();
+        then(availableScooters).shouldHaveNoInteractions();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"COURIER", "CHAIN_MANAGER", "ADMIN"})
+    @Requirement("HE-63")
+    void whenAnotherRoleAsksForTheUnlocksPending_thenItIsForbidden(String role) {
+        MvcTestResult result = getUnlockPending(loggedInAs(role));
+
+        assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
+        then(unacknowledgedUnlocks).should(never()).unacknowledgedUnlocks();
+    }
+
+    @Test
+    @Requirement("HE-63")
+    void whenNobodyIsLoggedIn_thenTheUnlocksPendingAreNotAnswered() {
+        assertThat(mvc.get().uri("/api/v1/scooters?unlockPending=true").exchange())
+                .hasStatus(HttpStatus.UNAUTHORIZED);
     }
 }
