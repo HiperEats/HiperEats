@@ -36,6 +36,12 @@ export const FLEET_STATE = [
   },
 ]
 
+/** The scooters whose unlock command stayed unacknowledged (HE-63). */
+export const UNLOCK_PENDING = [
+  { scooterCode: 'AV-01', storeId: 1, storeName: 'Aveiro', firstSentAt: '2026-12-14T19:40:00Z' },
+  { scooterCode: 'IL-02', storeId: 2, storeName: 'Ílhavo', firstSentAt: '2026-12-14T19:45:30Z' },
+]
+
 /** The open tickets by deadline (HE-62), one of each mark and reason. */
 export const OPEN_TICKETS = [
   {
