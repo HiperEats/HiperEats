@@ -112,14 +112,18 @@ class RulesOfUseIT {
 
     @Test
     @Requirement("HE-483")
-    @DisplayName("BR5, BR8: a fractional value is refused, not cut to a whole number, and the rules stay")
+    @DisplayName(
+            "BR5, BR8: a fractional value, even one a double rounds to a whole number, is refused, not cut, and the rules stay")
     void whenAValueHasADecimalPart_then400AndTheRulesStayTheSame() {
         change(10, 20);
 
         for (String body : new String[] {
             "{\"reservationValidityMinutes\": 60.9, \"lowBatteryAlertLevelPercent\": 99.9}",
             "{\"reservationValidityMinutes\": 30.5, \"lowBatteryAlertLevelPercent\": 20}",
-            "{\"reservationValidityMinutes\": 30, \"lowBatteryAlertLevelPercent\": 20.5}"
+            "{\"reservationValidityMinutes\": 30, \"lowBatteryAlertLevelPercent\": 20.5}",
+            // fractional, but the same double as the whole number next to it
+            "{\"reservationValidityMinutes\": 60.000000000000001, \"lowBatteryAlertLevelPercent\": 20}",
+            "{\"reservationValidityMinutes\": 30, \"lowBatteryAlertLevelPercent\": 20.000000000000001}"
         }) {
             client.put()
                     .uri("/api/v1/rules")
