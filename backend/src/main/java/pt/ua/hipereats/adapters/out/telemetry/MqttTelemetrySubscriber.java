@@ -1,6 +1,9 @@
 package pt.ua.hipereats.adapters.out.telemetry;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -14,6 +17,7 @@ import org.eclipse.paho.client.mqttv3.MqttMessage;
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.SmartLifecycle;
@@ -56,16 +60,29 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
     private final TelemetryProperties properties;
     private final RecordTelemetryUseCase recordTelemetry;
     private final AcknowledgeUnlockUseCase acknowledgeUnlock;
+    private final Clock clock;
     /** The current run, or null when stopped. */
     private Session session;
+    /** When the last message arrived from a scooter, or null before the first one (HE-486). */
+    private volatile Instant lastMessageAt;
 
     public MqttTelemetrySubscriber(
             TelemetryProperties properties,
             RecordTelemetryUseCase recordTelemetry,
             AcknowledgeUnlockUseCase acknowledgeUnlock) {
+        this(properties, recordTelemetry, acknowledgeUnlock, Clock.systemUTC());
+    }
+
+    @Autowired
+    public MqttTelemetrySubscriber(
+            TelemetryProperties properties,
+            RecordTelemetryUseCase recordTelemetry,
+            AcknowledgeUnlockUseCase acknowledgeUnlock,
+            Clock clock) {
         this.properties = properties;
         this.recordTelemetry = recordTelemetry;
         this.acknowledgeUnlock = acknowledgeUnlock;
+        this.clock = clock;
     }
 
     /** Can run again after {@link #stop()}: Spring stops and restarts the beans of a paused test context. */
@@ -94,6 +111,7 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
                 throw new IllegalArgumentException(
                         "scooterCode " + reading.scooterCode() + " does not match the topic");
             }
+            lastMessageAt = clock.instant();
             recordTelemetry.record(reading);
         } catch (RuntimeException e) {
             log.warn(
@@ -148,6 +166,11 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
     /** Whether the subscriber is connected and subscribed, so it receives telemetry. */
     public synchronized boolean isSubscribed() {
         return session != null && session.isSubscribed();
+    }
+
+    /** When the last message arrived from a scooter, if one has arrived since the backend started (HE-486). */
+    public Optional<Instant> lastMessageAt() {
+        return Optional.ofNullable(lastMessageAt);
     }
 
     /**
