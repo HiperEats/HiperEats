@@ -82,6 +82,9 @@ export const OPEN_TICKETS = [
   },
 ]
 
+/** The rules of use of HE-483, as in force before the chain manager changes them. */
+export const RULES_OF_USE = { reservationValidityMinutes: 15, lowBatteryAlertLevelPercent: 15 }
+
 /** The technology metrics of HE-485: one above its SLO, one with no data. */
 export const TECHNOLOGY_METRICS = {
   measuredAt: '2026-12-12T15:30:00Z',

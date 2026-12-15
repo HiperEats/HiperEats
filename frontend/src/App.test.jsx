@@ -18,7 +18,7 @@ const ROLES = [
   },
   { role: 'COURIER', page: 'Available scooters', menu: ['Available scooters', 'My use', 'My shift'] },
   { role: 'TECHNICIAN', page: 'Tickets', menu: ['Fleet state', 'Tickets'] },
-  { role: 'CHAIN_MANAGER', page: 'Reports', menu: ['Reports', 'Technology metrics'] },
+  { role: 'CHAIN_MANAGER', page: 'Reports', menu: ['Reports', 'Rules of use', 'Technology metrics'] },
 ]
 
 function logInWith(email, password) {

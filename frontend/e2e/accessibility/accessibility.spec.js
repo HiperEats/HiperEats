@@ -8,6 +8,7 @@ import {
   MAINTENANCE_TICKETS,
   OPEN_TICKETS,
   reply,
+  RULES_OF_USE,
   scooter,
   shiftToday,
   STORES,
@@ -234,6 +235,28 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible()
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'chain manager home')
+  })
+
+  /** HE-483: the form of the rules of use, with a value outside the limits and the error that says so. */
+  test('whenTheRulesOfUseAreShown_thenTheFormHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/rules': RULES_OF_USE })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/rules-of-use')
+    await expect(page.getByLabel('Reservation validity (minutes)')).toHaveValue('15')
+    await expectNoSeriousViolations(page, testInfo, 'rules of use')
+
+    await page.getByLabel('Reservation validity (minutes)').fill('61')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByTestId('rules-validity-error')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'rules of use with an invalid value')
+  })
+
+  test('whenTheRulesOfUseCannotBeRead_thenTheErrorHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/rules': reply(503, { title: 'Service Unavailable', status: 503 }) })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/rules-of-use')
+    await expect(page.getByTestId('rules-load-failure')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'rules of use not loaded')
   })
 
   /** HE-485: metrics above their SLO are highlighted, and one has no data. */

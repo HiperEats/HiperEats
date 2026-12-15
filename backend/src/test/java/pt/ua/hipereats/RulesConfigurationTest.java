@@ -1,9 +1,11 @@
 package pt.ua.hipereats;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
@@ -11,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.context.PropertyPlaceholderAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import pt.ua.hipereats.application.port.out.RulesOfUseRepository;
 import pt.ua.hipereats.domain.booking.ReservationRule;
 import pt.ua.hipereats.domain.fleet.DeliveryRadiusRule;
 import pt.ua.hipereats.domain.fleet.LowBatteryRule;
@@ -27,6 +30,8 @@ class RulesConfigurationTest {
     private final ApplicationContextRunner application = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(PropertyPlaceholderAutoConfiguration.class))
             .withUserConfiguration(RulesConfiguration.class)
+            .withBean(Clock.class, Clock::systemUTC)
+            .withBean(RulesOfUseRepository.class, () -> mock(RulesOfUseRepository.class))
             .withPropertyValues(
                     "hipereats.rules.range.standard-full-km=25",
                     "hipereats.rules.range.long-range-full-km=50",
@@ -83,6 +88,8 @@ class RulesConfigurationTest {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(PropertyPlaceholderAutoConfiguration.class))
                 .withUserConfiguration(RulesConfiguration.class)
+                .withBean(Clock.class, Clock::systemUTC)
+                .withBean(RulesOfUseRepository.class, () -> mock(RulesOfUseRepository.class))
                 .withPropertyValues(
                         "hipereats.rules.range.standard-full-km=25",
                         "hipereats.rules.range.long-range-full-km=50",
@@ -148,6 +155,8 @@ class RulesConfigurationTest {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(PropertyPlaceholderAutoConfiguration.class))
                 .withUserConfiguration(RulesConfiguration.class)
+                .withBean(Clock.class, Clock::systemUTC)
+                .withBean(RulesOfUseRepository.class, () -> mock(RulesOfUseRepository.class))
                 .withPropertyValues("hipereats.rules.unlock.ack-timeout-seconds=10")
                 .run(context -> assertThat(context).hasFailed());
     }
