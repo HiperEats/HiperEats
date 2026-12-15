@@ -1,11 +1,16 @@
 import AccountsPage from './pages/AccountsPage'
 import AvailableScootersPage from './pages/AvailableScootersPage'
+import ChargesPage from './pages/ChargesPage'
 import FleetStatePage from './pages/FleetStatePage'
 import MaintenanceTicketsPage from './pages/MaintenanceTicketsPage'
 import MyShiftPage from './pages/MyShiftPage'
+import MyTripsPage from './pages/MyTripsPage'
 import MyUsePage from './pages/MyUsePage'
-import PlaceholderPage from './pages/PlaceholderPage'
+import PlatformHealthPage from './pages/PlatformHealthPage'
 import RegisterScooterPage from './pages/RegisterScooterPage'
+import RegisterStorePage from './pages/RegisterStorePage'
+import ReportsPage from './pages/ReportsPage'
+import RulesOfUsePage from './pages/RulesOfUsePage'
 import ScootersPage from './pages/ScootersPage'
 import TechnologyMetricsPage from './pages/TechnologyMetricsPage'
 import TicketsPage from './pages/TicketsPage'
@@ -19,6 +24,13 @@ import UnlockCommandsPage from './pages/UnlockCommandsPage'
 
 export const PAGES = [
   { id: 'accounts', path: '/accounts', title: 'Accounts', roles: ['ADMIN'], component: AccountsPage },
+  {
+    id: 'platform-health',
+    path: '/platform-health',
+    title: 'Platform health',
+    roles: ['ADMIN'],
+    component: PlatformHealthPage,
+  },
   { id: 'scooters', path: '/scooters', title: 'Scooters', roles: ['OPERATOR'], component: ScootersPage },
   {
     id: 'register-scooter',
@@ -26,6 +38,13 @@ export const PAGES = [
     title: 'Register scooter',
     roles: ['OPERATOR'],
     component: RegisterScooterPage,
+  },
+  {
+    id: 'register-store',
+    path: '/stores/new',
+    title: 'Register store',
+    roles: ['OPERATOR'],
+    component: RegisterStorePage,
   },
   {
     id: 'available-scooters',
@@ -50,6 +69,7 @@ export const PAGES = [
   },
   { id: 'my-use', path: '/my-use', title: 'My use', roles: ['COURIER'], component: MyUsePage },
   { id: 'my-shift', path: '/my-shift', title: 'My shift', roles: ['COURIER'], component: MyShiftPage },
+  { id: 'my-trips', path: '/my-trips', title: 'My trips', roles: ['COURIER'], component: MyTripsPage },
   {
     id: 'tickets',
     path: '/tickets',
@@ -64,7 +84,17 @@ export const PAGES = [
     roles: ['OPERATOR', 'TECHNICIAN'],
     component: UnlockCommandsPage,
   },
-  { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER'], component: PlaceholderPage },
+  { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER', 'ADMIN'], component: ReportsPage },
+  // HE-205: the overtime (BR7) and damage (BR11) charges to the chain, with the scooter and the store of each (HE-206);
+  // the backend lets these two roles list them.
+  { id: 'charges', path: '/charges', title: 'Charges', roles: ['CHAIN_MANAGER', 'ADMIN'], component: ChargesPage },
+  {
+    id: 'rules-of-use',
+    path: '/rules-of-use',
+    title: 'Rules of use',
+    roles: ['CHAIN_MANAGER'],
+    component: RulesOfUsePage,
+  },
   {
     id: 'technology-metrics',
     path: '/technology-metrics',

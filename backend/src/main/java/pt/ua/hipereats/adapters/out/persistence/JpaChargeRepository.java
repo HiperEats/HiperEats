@@ -2,11 +2,12 @@ package pt.ua.hipereats.adapters.out.persistence;
 
 import java.util.List;
 import org.springframework.stereotype.Component;
+import pt.ua.hipereats.application.port.out.ChargeAtStore;
 import pt.ua.hipereats.application.port.out.ChargeRepository;
 import pt.ua.hipereats.domain.charge.Charge;
 import pt.ua.hipereats.domain.charge.ChargeStatus;
 
-/** The charges to the chain in PostgreSQL (HE-204). */
+/** The charges to the chain in PostgreSQL (HE-204, HE-206). */
 @Component
 class JpaChargeRepository implements ChargeRepository {
 
@@ -22,9 +23,9 @@ class JpaChargeRepository implements ChargeRepository {
     }
 
     @Override
-    public List<Charge> findAllNewestFirst() {
-        return charges.findAllByOrderByCreatedAtDescIdDesc().stream()
-                .map(ChargeEntity::toDomain)
+    public List<ChargeAtStore> findAllNewestFirst() {
+        return charges.findAllWithScooterAndStoreNewestFirst().stream()
+                .map(row -> new ChargeAtStore(row.charge().toDomain(), row.scooterCode(), row.storeName()))
                 .toList();
     }
 

@@ -38,7 +38,7 @@ final class ReservationExpiry {
                 .orElseThrow(() -> new IllegalStateException("Reserved scooter not found: " + listed.scooterCode()));
         Booking current = bookings.findByIdAgain(listed.id())
                 .orElseThrow(() -> new IllegalStateException("Reservation not found: " + listed.id()));
-        if (current.status() != BookingStatus.RESERVED || reservationRule.isValidAt(current.reservedAt(), now)) {
+        if (current.status() != BookingStatus.RESERVED || reservationRule.isValidAt(current, now)) {
             return false;
         }
         scooters.update(scooter.release(), ScooterState.RESERVED);

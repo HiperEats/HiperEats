@@ -17,11 +17,14 @@ import pt.ua.hipereats.application.DeliveryRequiredException;
 import pt.ua.hipereats.application.EmailAlreadyUsedException;
 import pt.ua.hipereats.application.IdentityProviderUnavailableException;
 import pt.ua.hipereats.application.InvalidCredentialsException;
+import pt.ua.hipereats.application.InvalidRulesOfUseException;
 import pt.ua.hipereats.application.NoActiveUseException;
 import pt.ua.hipereats.application.NotAnActiveTechnicianException;
 import pt.ua.hipereats.application.PasswordRejectedException;
 import pt.ua.hipereats.application.PlatformMetricsUnavailableException;
 import pt.ua.hipereats.application.ReservationExpiredException;
+import pt.ua.hipereats.application.StoreNameAlreadyUsedException;
+import pt.ua.hipereats.application.UseNotInProgressException;
 import pt.ua.hipereats.domain.account.InvalidAccountException;
 import pt.ua.hipereats.domain.booking.BookingNotFoundException;
 import pt.ua.hipereats.domain.booking.BookingRefusedException;
@@ -33,6 +36,8 @@ import pt.ua.hipereats.domain.fleet.StoreAtCapacityException;
 import pt.ua.hipereats.domain.fleet.StoreNotFoundException;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicketNotFoundException;
 import pt.ua.hipereats.domain.maintenance.TicketAlreadyResolvedException;
+import pt.ua.hipereats.domain.maintenance.TicketClosingForbiddenException;
+import pt.ua.hipereats.domain.report.InvalidReportPeriodException;
 
 /**
  * Error responses of the API as {@code ProblemDetail} ({@code application/problem+json}): the
@@ -82,6 +87,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
 
+    /** Invalid rules of use (HE-483): the detail says which value and its limits. */
+    @ExceptionHandler(InvalidRulesOfUseException.class)
+    ProblemDetail invalidRulesOfUse(InvalidRulesOfUseException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
     /** Invalid data of a new account (HE-35): the detail says which. */
     @ExceptionHandler(InvalidAccountException.class)
     ProblemDetail invalidAccount(InvalidAccountException exception) {
@@ -124,6 +135,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail storeNotFound(StoreNotFoundException e) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
         problem.setTitle("Store not found");
+        return problem;
+    }
+
+    /** Another store already has this name, whatever the case (HE-859). */
+    @ExceptionHandler(StoreNameAlreadyUsedException.class)
+    ProblemDetail storeNameAlreadyUsed(StoreNameAlreadyUsedException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problem.setTitle("Store name already used");
         return problem;
     }
 
@@ -189,6 +208,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    /** The booking is a reservation, or a use already ended: no problem can be reported on it (HE-201). */
+    @ExceptionHandler(UseNotInProgressException.class)
+    ProblemDetail useNotInProgress(UseNotInProgressException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problem.setTitle("Use not in progress");
+        return problem;
+    }
+
     @ExceptionHandler(BookingNotFoundException.class)
     ProblemDetail bookingNotFound(BookingNotFoundException e) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
@@ -217,6 +244,22 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail ticketAlreadyResolved(TicketAlreadyResolvedException e) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
         problem.setTitle("Ticket already resolved");
+        return problem;
+    }
+
+    /** Only an operator, or the technician the ticket is assigned to, closes it (HE-203): forbidden otherwise. */
+    @ExceptionHandler(TicketClosingForbiddenException.class)
+    ProblemDetail ticketClosingForbidden(TicketClosingForbiddenException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
+        problem.setTitle("Ticket closing forbidden");
+        return problem;
+    }
+
+    /** A report period that ends before it starts, or has a day outside the years 1 to 9999 (HE-484). */
+    @ExceptionHandler(InvalidReportPeriodException.class)
+    ProblemDetail invalidReportPeriod(InvalidReportPeriodException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+        problem.setTitle("Invalid report period");
         return problem;
     }
 

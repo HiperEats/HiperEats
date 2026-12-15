@@ -31,8 +31,12 @@ class UserAccountRepositoryIT {
 
     @BeforeEach
     void emptyTheTable() {
-        // An assigned ticket refers to its technician (HE-202): another IT may leave one, so the
-        // tickets of the technicians go first, as in TestAccounts.deleteAll.
+        // An assigned ticket refers to its technician (HE-202) and a damage charge keeps its ticket (RESTRICT,
+        // HE-203): another IT may leave them, so the charges and the tickets of the technicians go first, as in
+        // TestAccounts.deleteAll.
+        jdbc.sql("DELETE FROM charges WHERE maintenance_ticket_id IN"
+                        + " (SELECT id FROM maintenance_tickets WHERE technician_id IS NOT NULL)")
+                .update();
         jdbc.sql("DELETE FROM maintenance_tickets WHERE technician_id IS NOT NULL")
                 .update();
         jdbc.sql("DELETE FROM user_accounts").update();

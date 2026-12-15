@@ -114,6 +114,18 @@ class OpenApiIT {
     }
 
     @Test
+    @Requirement("HE-39")
+    void whenTwoListingsShareThePathOfTheBookings_thenTheOperationDescribesBoth() {
+        // The use in progress (HE-34) and the courier's uses (HE-39) are two handlers of GET /api/v1/bookings;
+        // the API description has one operation, so it must cover both.
+        JsonNode operation = apiDocs().get("paths").get("/api/v1/bookings").get("get");
+
+        String description = operation.path("description").asString("");
+        assertThat(description).contains("HE-34", "HE-39");
+        assertThat(operation.get("responses").propertyNames()).contains("200", "401", "403");
+    }
+
+    @Test
     @Requirement("HE-495")
     void whenTheApiDescriptionIsRequested_thenEveryParameterOfAnApiV1OperationIsDescribed() {
         JsonNode paths = apiDocs().get("paths");
@@ -203,6 +215,34 @@ class OpenApiIT {
             }
         });
         assertThat(required).containsExactlyInAnyOrder("available", "deliveryDistanceKm");
+    }
+
+    @Test
+    @Requirement("HE-206")
+    void whenTheApiDescriptionIsRequested_thenTheScooterAndStoreOfAChargeAreDescribed() {
+        JsonNode docs = apiDocs();
+
+        JsonNode listing = docs.at("/paths/~1api~1v1~1charges/get/responses/200/content/application~1json/schema");
+        JsonNode charge = resolve(docs, resolve(docs, listing).path("items"));
+
+        List<String> undescribed = new ArrayList<>();
+        for (String field : List.of("scooterCode", "storeName")) {
+            if (resolve(docs, charge.at("/properties/" + field))
+                    .path("description")
+                    .asString("")
+                    .isBlank()) {
+                undescribed.add(field);
+            }
+        }
+        assertThat(undescribed).as("fields HE-206 added, without a description").isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-206")
+    void whenTheApiDescriptionIsRequested_thenTheChargesListingNamesHE206() {
+        JsonNode operation = apiDocs().at("/paths/~1api~1v1~1charges/get");
+
+        assertThat(operation.path("description").asString("")).contains("HE-206");
     }
 
     @Test

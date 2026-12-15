@@ -18,8 +18,13 @@ import java.util.Objects;
  *                           null until the use ends
  * @param faultCode          the latest fault the scooter reported during the use (HE-197), handled when
  *                           the use ends (BR8); null when it reported none
+ * @param problem            the latest problem the courier reported with the scooter during the use
+ *                           (HE-201), handled when the use ends (BR8); null when they reported none
  * @param lowBatteryAt       when the battery of the use first reached the low-battery alert level
  *                           (HE-199, BR8); null while it has not
+ * @param reservedUntil       when the reservation stops holding the scooter, fixed when it is made with the
+ *                           validity then in effect (HE-483, BR5); null for a use started right away, and for
+ *                           a reservation made before it was kept
  */
 public record Booking(
         Long id,
@@ -34,9 +39,48 @@ public record Booking(
         Instant endedAt,
         BigDecimal overtimeCharge,
         String faultCode,
-        Instant lowBatteryAt) {
+        String problem,
+        Instant lowBatteryAt,
+        Instant reservedUntil) {
 
-    /** A booking whose scooter reported no low battery during the use. */
+    /** The longest problem a courier can report, in characters (as long as a ticket's description). */
+    public static final int MAX_PROBLEM_LENGTH = 500;
+
+    /** A booking without an end of reservation kept. */
+    public Booking(
+            Long id,
+            long courierId,
+            String scooterCode,
+            BookingStatus status,
+            String deliveryAddress,
+            BigDecimal deliveryDistanceKm,
+            long shiftId,
+            Instant reservedAt,
+            Instant startedAt,
+            Instant endedAt,
+            BigDecimal overtimeCharge,
+            String faultCode,
+            String problem,
+            Instant lowBatteryAt) {
+        this(
+                id,
+                courierId,
+                scooterCode,
+                status,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt,
+                endedAt,
+                overtimeCharge,
+                faultCode,
+                problem,
+                lowBatteryAt,
+                null);
+    }
+
+    /** A booking whose courier reported no problem and whose battery was never low during the use. */
     public Booking(
             Long id,
             long courierId,
@@ -63,6 +107,7 @@ public record Booking(
                 endedAt,
                 overtimeCharge,
                 faultCode,
+                null,
                 null);
     }
 
@@ -134,6 +179,21 @@ public record Booking(
             BigDecimal deliveryDistanceKm,
             long shiftId,
             Instant at) {
+        return reservation(courierId, scooterCode, deliveryAddress, deliveryDistanceKm, shiftId, at, null);
+    }
+
+    /**
+     * A reservation that holds the scooter until {@code until}, fixed now so that a later change of the
+     * validity does not move it (HE-483, BR5).
+     */
+    public static Booking reservation(
+            long courierId,
+            String scooterCode,
+            String deliveryAddress,
+            BigDecimal deliveryDistanceKm,
+            long shiftId,
+            Instant at,
+            Instant until) {
         return new Booking(
                 null,
                 courierId,
@@ -143,7 +203,13 @@ public record Booking(
                 deliveryDistanceKm,
                 shiftId,
                 at,
-                null);
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                until);
     }
 
     /** A use started right away, without a reservation (HE-32). */
@@ -185,7 +251,13 @@ public record Booking(
                 deliveryDistanceKm,
                 currentShiftId,
                 reservedAt,
-                at);
+                at,
+                endedAt,
+                overtimeCharge,
+                faultCode,
+                problem,
+                lowBatteryAt,
+                reservedUntil);
     }
 
     /**
@@ -206,7 +278,13 @@ public record Booking(
                 deliveryDistanceKm,
                 shiftId,
                 reservedAt,
-                startedAt);
+                startedAt,
+                endedAt,
+                overtimeCharge,
+                faultCode,
+                problem,
+                lowBatteryAt,
+                reservedUntil);
     }
 
     /**
@@ -228,7 +306,13 @@ public record Booking(
                 deliveryDistanceKm,
                 shiftId,
                 reservedAt,
-                startedAt);
+                startedAt,
+                endedAt,
+                overtimeCharge,
+                faultCode,
+                problem,
+                lowBatteryAt,
+                reservedUntil);
     }
 
     /** Whether the booking still holds its scooter (BR4). */
@@ -255,7 +339,9 @@ public record Booking(
                 endedAt,
                 overtimeCharge,
                 faultCode,
-                lowBatteryAt);
+                problem,
+                lowBatteryAt,
+                reservedUntil);
     }
 
     /**
@@ -281,7 +367,43 @@ public record Booking(
                 endedAt,
                 overtimeCharge,
                 fault,
-                lowBatteryAt);
+                problem,
+                lowBatteryAt,
+                reservedUntil);
+    }
+
+    /**
+     * The courier reports a problem with the scooter during the use: it is kept, without the spaces
+     * around it, until the use ends (HE-201, BR8). A new report replaces the previous one.
+     *
+     * @throws IllegalStateException    if the booking is not a use in progress
+     * @throws IllegalArgumentException if the problem is blank or longer than {@link #MAX_PROBLEM_LENGTH}
+     */
+    public Booking reportProblem(String description) {
+        if (status != BookingStatus.IN_USE) {
+            throw new IllegalStateException("Booking " + id + " is " + status + ", not a use in progress");
+        }
+        String reported = Objects.requireNonNull(description, "description").strip();
+        if (reported.isEmpty() || reported.length() > MAX_PROBLEM_LENGTH) {
+            throw new IllegalArgumentException(
+                    "A problem has 1 to " + MAX_PROBLEM_LENGTH + " characters and is not blank");
+        }
+        return new Booking(
+                id,
+                courierId,
+                scooterCode,
+                status,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt,
+                endedAt,
+                overtimeCharge,
+                faultCode,
+                reported,
+                lowBatteryAt,
+                reservedUntil);
     }
 
     /**
@@ -311,7 +433,9 @@ public record Booking(
                 endedAt,
                 overtimeCharge,
                 faultCode,
-                at);
+                problem,
+                at,
+                reservedUntil);
     }
 
     /** Whether the courier was alerted that the battery of the use is low (HE-199, BR8). */
@@ -343,6 +467,8 @@ public record Booking(
                 at,
                 charge,
                 faultCode,
-                lowBatteryAt);
+                problem,
+                lowBatteryAt,
+                reservedUntil);
     }
 }

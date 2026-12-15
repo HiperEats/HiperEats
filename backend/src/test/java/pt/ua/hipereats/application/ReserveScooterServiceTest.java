@@ -298,6 +298,20 @@ class ReserveScooterServiceTest {
         assertThat(scooters.state("AV-01")).isEqualTo(ScooterState.RESERVED);
     }
 
+    @Requirement("HE-483")
+    @Test
+    @DisplayName("BR5: the reservation keeps the end it is made with, now plus the validity")
+    void whenTheScooterIsReserved_thenTheEndOfTheReservationIsKept() {
+        scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
+        now = at("19:00");
+
+        Booking reservation = reserve("AV-01", "1");
+
+        assertThat(reservation.reservedUntil()).isEqualTo(at("19:15"));
+        assertThat(bookings.findById(reservation.id()).orElseThrow().reservedUntil())
+                .isEqualTo(at("19:15"));
+    }
+
     @Requirement("HE-33")
     @Test
     @DisplayName("BR4: a reservation still within its validity at 19:05:00 still counts, so the courier is refused")

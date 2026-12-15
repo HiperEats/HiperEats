@@ -1,0 +1,9 @@
+# Vulnerabilities accepted by the container image scan (HE-864, Q6, job "images" of ci.yml).
+#
+# Empty on purpose: the scan fails on every HIGH or CRITICAL vulnerability that has a fixed version.
+# To accept one, add its CVE id on a line of its own, with the reason and an expiry date above it:
+#
+#   # reason: <why it cannot be fixed yet>; expires: YYYY-MM-DD
+#   CVE-YYYY-NNNNN
+#
+# An exception without an expiry date does not belong here.

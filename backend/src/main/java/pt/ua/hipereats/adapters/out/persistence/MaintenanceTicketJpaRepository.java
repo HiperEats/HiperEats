@@ -23,7 +23,7 @@ interface MaintenanceTicketJpaRepository extends JpaRepository<MaintenanceTicket
     Optional<MaintenanceTicketEntity> findByIdForUpdate(@Param("id") long id);
 
     /** The tickets in another status, with their store and technician, read in one query (HE-62). */
-    @Query("select new pt.ua.hipereats.adapters.out.persistence.TicketRow(t, s.name, coalesce(a.name, a.email))"
+    @Query("select new pt.ua.hipereats.adapters.out.persistence.TicketRow(t, s.name, coalesce(a.name, a.email), c.type)"
             + " from MaintenanceTicketEntity t"
             + " join ScooterEntity c on c.code = t.scooterCode"
             + " join StoreEntity s on s.id = c.storeId"

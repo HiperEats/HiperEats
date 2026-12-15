@@ -116,8 +116,7 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
         eligibility.checkStore(courier, scooter);
         Optional<Booking> active = bookings.findActiveByCourier(courier.id());
         Optional<Booking> ownReservation = active.filter(booking -> booking.isReservationOf(scooter.code()));
-        Optional<Booking> reservation =
-                ownReservation.filter(booking -> reservationRule.isValidAt(booking.reservedAt(), now));
+        Optional<Booking> reservation = ownReservation.filter(booking -> reservationRule.isValidAt(booking, now));
         if (ownReservation.isPresent() && reservation.isEmpty()) {
             // The scooter is released by the expiry job (HE-33, BR5); here the expired reservation only cannot be used.
             throw new ReservationExpiredException(scooter.code());
@@ -159,7 +158,7 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
         bookings.findActiveByCourier(courierId)
                 .filter(booking -> booking.status() == BookingStatus.RESERVED)
                 .filter(booking -> !booking.isReservationOf(scooterCode))
-                .filter(booking -> !reservationRule.isValidAt(booking.reservedAt(), now))
+                .filter(booking -> !reservationRule.isValidAt(booking, now))
                 .ifPresent(booking -> expiry.expireIfInvalid(booking, now));
     }
 

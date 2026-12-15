@@ -97,7 +97,8 @@ public class ReserveScooterService implements ReserveScooterUseCase {
                 command.deliveryAddress().strip(),
                 command.deliveryDistanceKm(),
                 shiftId,
-                now);
+                now,
+                reservationRule.validUntil(now));
         scooters.update(reserved, scooter.state());
         return bookings.save(reservation);
     }
@@ -110,7 +111,7 @@ public class ReserveScooterService implements ReserveScooterUseCase {
     private void expireOwnStaleReservation(long courierId, Instant now) {
         bookings.findActiveByCourier(courierId)
                 .filter(booking -> booking.status() == BookingStatus.RESERVED)
-                .filter(booking -> !reservationRule.isValidAt(booking.reservedAt(), now))
+                .filter(booking -> !reservationRule.isValidAt(booking, now))
                 .ifPresent(booking -> expiry.expireIfInvalid(booking, now));
     }
 

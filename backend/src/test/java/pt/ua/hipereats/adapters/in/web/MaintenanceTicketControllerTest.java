@@ -2,14 +2,17 @@ package pt.ua.hipereats.adapters.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,14 +29,19 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import pt.ua.hipereats.application.port.in.AssignTicketUseCase;
+import pt.ua.hipereats.application.port.in.CloseTicketUseCase;
+import pt.ua.hipereats.application.port.in.ClosedTicket;
 import pt.ua.hipereats.application.port.in.OpenTicket;
 import pt.ua.hipereats.application.port.in.OpenTicketsQuery;
 import pt.ua.hipereats.application.port.in.SendToMaintenanceUseCase;
+import pt.ua.hipereats.domain.charge.Charge;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
 import pt.ua.hipereats.domain.fleet.ScooterState;
 import pt.ua.hipereats.domain.fleet.ScooterStateChangeRefusedException;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 import pt.ua.hipereats.domain.maintenance.SlaStatus;
+import pt.ua.hipereats.domain.maintenance.TicketAlreadyResolvedException;
+import pt.ua.hipereats.domain.maintenance.TicketClosingForbiddenException;
 import pt.ua.hipereats.domain.maintenance.TicketReason;
 import pt.ua.hipereats.domain.maintenance.TicketStatus;
 
@@ -57,6 +65,10 @@ class MaintenanceTicketControllerTest {
 
     @MockitoBean
     private AssignTicketUseCase assignTicket;
+
+    /** The closing of a ticket (HE-203), not tested here: the controller needs the bean to start. */
+    @MockitoBean
+    private CloseTicketUseCase closeTicket;
 
     @MockitoBean
     private OpenTicketsQuery openTickets;
@@ -209,6 +221,79 @@ class MaintenanceTicketControllerTest {
                 .isEqualTo("Scooter AV-01 cannot go from IN_USE to MAINTENANCE");
     }
 
+    @Test
+    @Requirement("HE-203")
+    void whenTheTicketIsClosedWithADamage_then200WithTheDamageChargeAndItsStatus() {
+        Charge charge = Charge.damage(42L, new BigDecimal("600.00"), Instant.parse("2026-12-10T11:30:00Z"))
+                .paid("pi_test_123")
+                .withId(7L);
+        given(closeTicket.close(anyLong(), any(), any()))
+                .willReturn(new ClosedTicket(ticket(REASON), Optional.of(charge)));
+
+        MvcTestResult result = patch("{\"status\": \"RESOLVED\", \"damage\": \"NEGLIGENCE\"}", "TECHNICIAN");
+
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().extractingPath("$.damageCharge.amount").isEqualTo(600.0);
+        assertThat(result).bodyJson().extractingPath("$.damageCharge.status").isEqualTo("PAID");
+    }
+
+    @Test
+    @Requirement("HE-202")
+    void whenATechnicianAssignsATicket_then403AndNothingIsAssigned() {
+        MvcTestResult result = patch("{\"technicianId\": 8}", "TECHNICIAN");
+
+        assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
+        then(assignTicket).should(never()).assign(anyLong(), anyLong());
+    }
+
+    @ParameterizedTest
+    @Requirement("HE-203")
+    @MethodSource("invalidClosings")
+    void whenTheBodyNamesNoActionOrMoreThanOne_then400AndNothingIsChanged(String body) {
+        MvcTestResult result = patch(body, "OPERATOR");
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        then(assignTicket).should(never()).assign(anyLong(), anyLong());
+        then(closeTicket).should(never()).close(anyLong(), any(), any());
+    }
+
+    static Stream<String> invalidClosings() {
+        return Stream.of(
+                "{\"technicianId\": 8, \"status\": \"RESOLVED\"}",
+                "{\"status\": \"ASSIGNED\"}",
+                "{}",
+                "{\"status\": \"RESOLVED\", \"damage\": \"STOLEN\"}");
+    }
+
+    @Test
+    @Requirement("HE-203")
+    void whenATechnicianWhoIsNotAllowedCloses_then403() {
+        given(closeTicket.close(anyLong(), any(), any())).willThrow(new TicketClosingForbiddenException(42L));
+
+        MvcTestResult result = patch("{\"status\": \"RESOLVED\"}", "TECHNICIAN");
+
+        assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    @Requirement("HE-203")
+    void whenTheTicketIsAlreadyResolved_then409() {
+        given(closeTicket.close(anyLong(), any(), any())).willThrow(new TicketAlreadyResolvedException(42L));
+
+        MvcTestResult result = patch("{\"status\": \"RESOLVED\"}", "OPERATOR");
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+    }
+
+    private MvcTestResult patch(String body, String role) {
+        return mvc.patch()
+                .uri(TICKETS + "/42")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_" + role)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .exchange();
+    }
+
     private MvcTestResult list(String role) {
         return mvc.get()
                 .uri(TICKETS)
@@ -228,10 +313,11 @@ class MaintenanceTicketControllerTest {
                         7L)
                 .withId(43L)
                 .assignTo(8L);
-        given(openTickets.openTickets())
+        given(openTickets.openTickets(any()))
                 .willReturn(List.of(
-                        new OpenTicket(fault, "Aveiro", "Tiago", SlaStatus.AT_RISK),
-                        new OpenTicket(ticket(REASON), "Ílhavo", null, SlaStatus.ON_TIME)));
+                        new OpenTicket(fault, "Aveiro", "Tiago", SlaStatus.AT_RISK, false, new BigDecimal("600.00")),
+                        new OpenTicket(
+                                ticket(REASON), "Ílhavo", null, SlaStatus.ON_TIME, true, new BigDecimal("900.00"))));
 
         MvcTestResult result = list(role);
 
@@ -240,11 +326,11 @@ class MaintenanceTicketControllerTest {
                 [{"id": 43, "scooterCode": "AV-02", "storeName": "Aveiro", "reason": "FAULT", "faultCode": "BRAKE",
                   "description": null, "status": "ASSIGNED", "openedAt": "2026-12-10T12:00:00Z",
                   "dueAt": "2026-12-10T14:00:00Z", "slaStatus": "AT_RISK",
-                  "technicianId": 8, "technicianName": "Tiago"},
+                  "technicianId": 8, "technicianName": "Tiago", "closable": false, "chargeIfDamaged": 600.00},
                  {"id": 42, "scooterCode": "AV-01", "storeName": "Ílhavo", "reason": "OPERATOR_REPORT",
                   "faultCode": null, "description": "Brake lever is loose", "status": "OPEN",
                   "openedAt": "2026-12-10T11:29:00Z", "dueAt": "2026-12-10T13:30:00Z", "slaStatus": "ON_TIME",
-                  "technicianId": null, "technicianName": null}]
+                  "technicianId": null, "technicianName": null, "closable": true, "chargeIfDamaged": 900.00}]
                 """);
     }
 
@@ -253,7 +339,7 @@ class MaintenanceTicketControllerTest {
     @ValueSource(strings = {"COURIER", "CHAIN_MANAGER", "ADMIN"})
     void whenAnotherRoleListsTheTickets_then403(String role) {
         assertThat(list(role)).hasStatus(HttpStatus.FORBIDDEN);
-        then(openTickets).should(never()).openTickets();
+        then(openTickets).should(never()).openTickets(any());
     }
 
     @Test

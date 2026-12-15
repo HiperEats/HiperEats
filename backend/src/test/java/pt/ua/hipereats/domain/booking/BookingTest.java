@@ -83,4 +83,37 @@ class BookingTest {
 
         assertThatThrownBy(use::cancel).isInstanceOf(IllegalStateException.class);
     }
+
+    private static final Instant UNTIL = Instant.parse("2026-12-07T19:55:00Z");
+
+    private static Booking reservationUntil() {
+        return Booking.reservation(3L, "AV-01", "Rua Direita 10", new BigDecimal("1"), 8L, NOW, UNTIL);
+    }
+
+    @Test
+    @Requirement("HE-483")
+    void whenAReservationStartsItsUse_thenItKeepsItsKeptEnd() {
+        assertThat(reservationUntil().startUse(9L, NOW.plusSeconds(60)).reservedUntil())
+                .isEqualTo(UNTIL);
+    }
+
+    @Test
+    @Requirement("HE-483")
+    void whenAReservationExpires_thenItKeepsItsKeptEnd() {
+        assertThat(reservationUntil().expire().reservedUntil()).isEqualTo(UNTIL);
+    }
+
+    @Test
+    @Requirement("HE-483")
+    void whenAReservationIsCancelled_thenItKeepsItsKeptEnd() {
+        assertThat(reservationUntil().cancel().reservedUntil()).isEqualTo(UNTIL);
+    }
+
+    @Test
+    @Requirement("HE-483")
+    void whenALowBatteryIsAlertedInAUseFromAReservation_thenItKeepsItsKeptEnd() {
+        Booking use = reservationUntil().startUse(9L, NOW.plusSeconds(60));
+
+        assertThat(use.alertLowBattery(NOW.plusSeconds(120)).reservedUntil()).isEqualTo(UNTIL);
+    }
 }
