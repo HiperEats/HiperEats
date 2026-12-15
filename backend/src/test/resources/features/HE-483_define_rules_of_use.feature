@@ -62,6 +62,7 @@ Feature: Define the rules of use
       Given a courier who works at store "Aveiro" with a shift from 18:00 to 22:00
       And the courier is logged in
       And store "Aveiro" has an available standard scooter "AV-01" with battery 80 %
+      And the time is 18:00
 
     Scenario: With 10 minutes the use starts at the last moment of the reservation
       Given the chain manager changed the rules of use to 10 minutes and 15 %
