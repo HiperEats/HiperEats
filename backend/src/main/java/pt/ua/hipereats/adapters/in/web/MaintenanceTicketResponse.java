@@ -12,7 +12,7 @@ import pt.ua.hipereats.domain.maintenance.TicketStatus;
  * opened at the end of a use (HE-34).
  *
  * @param reason       why the ticket was opened
- * @param description  what the operator wrote; null unless the reason is {@link TicketReason#OPERATOR_REPORT}
+ * @param description  what the operator or the courier wrote; null unless the reason is a report
  * @param dueAt        the SLA deadline (BR9)
  * @param technicianId the account of the technician it is assigned to (HE-202); null while it is open
  * @param damageCharge the damage charge that closing the ticket created, PAID or FAILED (BR11); left out of the JSON

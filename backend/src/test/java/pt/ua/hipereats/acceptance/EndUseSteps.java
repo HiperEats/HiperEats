@@ -150,7 +150,7 @@ public class EndUseSteps {
                 fault));
     }
 
-    /** The background's use (HE-199 reads it). */
+    /** The background's use, of the scenario's courier (read by the steps of HE-199 and HE-201). */
     long useId() {
         return useId;
     }
@@ -167,6 +167,16 @@ public class EndUseSteps {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("status", "ENDED"))
                 .exchange();
+    }
+
+    /** The token of the other courier logged in by a step of this class (for the steps of HE-201). */
+    String otherCourierToken() {
+        return otherCourierToken;
+    }
+
+    /** The ended use of the courier with no active use (for the steps of HE-201). */
+    long otherCourierEndedUseId() {
+        return otherCourierEndedUseId;
     }
 
     @Given("the courier has an active use of scooter {string} from store {string}")

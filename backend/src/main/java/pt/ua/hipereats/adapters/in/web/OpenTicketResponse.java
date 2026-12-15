@@ -13,7 +13,7 @@ import pt.ua.hipereats.domain.maintenance.TicketStatus;
  * what the technician needs to choose the next one.
  *
  * @param faultCode      the fault the scooter reported; null unless the reason is {@link TicketReason#FAULT}
- * @param description    what the operator wrote; null unless the reason is {@link TicketReason#OPERATOR_REPORT}
+ * @param description    what the operator or the courier wrote; null unless the reason is a report
  * @param dueAt          the SLA deadline (BR9)
  * @param slaStatus      whether the ticket is at risk or breached (BR16)
  * @param technicianName who the ticket is assigned to; null while nobody is

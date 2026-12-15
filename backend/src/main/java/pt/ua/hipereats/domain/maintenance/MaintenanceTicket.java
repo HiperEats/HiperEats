@@ -13,7 +13,8 @@ import pt.ua.hipereats.domain.account.UserAccount;
  *
  * @param id           null until the ticket is stored
  * @param faultCode    the fault the scooter reported; null unless the reason is {@link TicketReason#FAULT}
- * @param description  what the operator wrote; null unless the reason is {@link TicketReason#OPERATOR_REPORT}
+ * @param description  what the operator or the courier wrote; null unless the reason is {@link
+ *                     TicketReason#OPERATOR_REPORT} or {@link TicketReason#COURIER_REPORT}
  * @param dueAt        the SLA deadline (BR9)
  * @param bookingId    the use that ended when the ticket was opened; null when the scooter was available
  * @param technicianId the account of the technician the ticket is assigned to; null while it is open
@@ -53,8 +54,8 @@ public record MaintenanceTicket(
         if (status == TicketStatus.ASSIGNED && technicianId == null) {
             throw new IllegalArgumentException("An assigned ticket needs a technician");
         }
-        if ((reason == TicketReason.OPERATOR_REPORT) != (description != null)) {
-            throw new IllegalArgumentException("A description is given only for an operator's report: " + reason);
+        if (reason.isReport() != (description != null)) {
+            throw new IllegalArgumentException("A description is given only for a report: " + reason);
         }
         if (description != null && (description.isBlank() || description.length() > MAX_DESCRIPTION_LENGTH)) {
             throw new IllegalArgumentException(
@@ -120,6 +121,25 @@ public record MaintenanceTicket(
                 at,
                 dueAt,
                 null,
+                null);
+    }
+
+    /**
+     * An open ticket for a problem the courier reported during the use, opened when the use ends
+     * (HE-201, BR8).
+     */
+    public static MaintenanceTicket reportedByCourier(
+            String scooterCode, String description, Instant at, Instant dueAt, long bookingId) {
+        return new MaintenanceTicket(
+                null,
+                scooterCode,
+                TicketReason.COURIER_REPORT,
+                null,
+                description,
+                TicketStatus.OPEN,
+                at,
+                dueAt,
+                bookingId,
                 null);
     }
 
