@@ -28,6 +28,7 @@ import pt.ua.hipereats.application.port.in.ChangeScooterStateUseCase;
 import pt.ua.hipereats.application.port.in.RegisterScooterUseCase;
 import pt.ua.hipereats.application.port.in.RetireScooterUseCase;
 import pt.ua.hipereats.application.port.in.ScooterQuery;
+import pt.ua.hipereats.application.port.in.UnacknowledgedUnlocksQuery;
 import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
 
@@ -45,18 +46,21 @@ public class ScooterController {
     private final ChangeScooterStateUseCase changeScooterState;
     private final RetireScooterUseCase retireScooter;
     private final AvailableScootersQuery availableScooters;
+    private final UnacknowledgedUnlocksQuery unacknowledgedUnlocks;
 
     public ScooterController(
             RegisterScooterUseCase registerScooter,
             ScooterQuery scooterQuery,
             ChangeScooterStateUseCase changeScooterState,
             RetireScooterUseCase retireScooter,
-            AvailableScootersQuery availableScooters) {
+            AvailableScootersQuery availableScooters,
+            UnacknowledgedUnlocksQuery unacknowledgedUnlocks) {
         this.registerScooter = registerScooter;
         this.scooterQuery = scooterQuery;
         this.changeScooterState = changeScooterState;
         this.retireScooter = retireScooter;
         this.availableScooters = availableScooters;
+        this.unacknowledgedUnlocks = unacknowledgedUnlocks;
     }
 
     /** The operator registers a scooter at a store (HE-29); it starts inactive. */
@@ -138,6 +142,19 @@ public class ScooterController {
     }
 
     /**
+     * GET /api/v1/scooters has two listings, one handler each, chosen by their filter. The API description
+     * keeps one operation per path and verb, so both handlers carry the same summary, description and status
+     * codes, and each listing is explained inside the description.
+     */
+    private static final String LISTINGS_SUMMARY =
+            "Scooters: the available ones for a delivery (courier), or those with an unlock command unacknowledged (operator, technician)";
+
+    private static final String LISTINGS_DESCRIPTION =
+            "Two listings share this path; the filter selects one, and exactly one of available=true or unlockPending=true must be sent (both, or none, answer 400). "
+                    + "available=true (HE-31, courier): the AVAILABLE scooters of the courier's own store (from the account, never from the request) whose battery covers the round trip with its margin (BR1) and whose type serves the distance (BR14); needs deliveryDistanceKm. "
+                    + "unlockPending=true (HE-63, operator and technician): the scooters whose latest unlock command got no acknowledgement after its last attempt (BR12, HE-196), with their store and when the command was first sent, the longest waiting first; a command acknowledged later leaves the list.";
+
+    /**
      * The courier sees the available scooters of their own store that can serve a delivery at this
      * distance (HE-31, BR1, BR14). The store is the one on the courier's account (HE-35); a store sent
      * in the request is ignored. Each role lists scooters through its own filter on this resource;
@@ -145,15 +162,22 @@ public class ScooterController {
      *
      * @param courier the logged-in courier, whose name is the email of the account
      */
-    @GetMapping(params = "available=true")
+    // Each listing excludes the other's filter: a request with both matches neither and gets a 400,
+    // not an ambiguous mapping (500).
+    @GetMapping(params = {"available=true", "!unlockPending"})
     @PreAuthorize("hasRole('COURIER')")
-    @Operation(
-            summary = "Available scooters of the courier's store that can serve a delivery at this distance",
+    @Operation(summary = LISTINGS_SUMMARY, description = LISTINGS_DESCRIPTION)
+    @ApiResponse(
+            responseCode = "200",
             description =
-                    "HE-31: the courier searches for a scooter for a delivery. Lists the AVAILABLE scooters of the courier's own store (from the account, never from the request) whose battery covers the round trip with its margin (BR1) and whose type serves the distance (BR14).")
-    @ApiResponse(responseCode = "200", description = "The available scooters")
-    @ApiResponse(responseCode = "400", description = "deliveryDistanceKm is missing or not greater than 0")
-    @ApiResponse(responseCode = "403", description = "Not a courier")
+                    "The scooters of the listing: the available ones, or those with an unacknowledged unlock command (empty when there are none)")
+    @ApiResponse(
+            responseCode = "400",
+            description =
+                    "available=true: deliveryDistanceKm is missing or not greater than 0; or both filters, or none, were sent")
+    @ApiResponse(
+            responseCode = "403",
+            description = "available=true: not a courier; unlockPending=true: not an operator or a technician")
     @Parameter(
             name = "available",
             in = ParameterIn.QUERY,
@@ -172,6 +196,39 @@ public class ScooterController {
         }
         return availableScooters.availableFor(courier.getName(), deliveryDistanceKm).stream()
                 .map(AvailableScooterResponse::from)
+                .toList();
+    }
+
+    /**
+     * The operator and the technicians see the scooters whose unlock command the scooter never
+     * acknowledged, so that they can act before a courier is left waiting (HE-63, BR12).
+     */
+    @GetMapping(params = {"unlockPending=true", "!available"})
+    @PreAuthorize("hasAnyRole('OPERATOR', 'TECHNICIAN')")
+    @Operation(summary = LISTINGS_SUMMARY, description = LISTINGS_DESCRIPTION)
+    @ApiResponse(
+            responseCode = "200",
+            description =
+                    "The scooters of the listing: the available ones, or those with an unacknowledged unlock command (empty when there are none)")
+    @ApiResponse(
+            responseCode = "400",
+            description =
+                    "available=true: deliveryDistanceKm is missing or not greater than 0; or both filters, or none, were sent")
+    @ApiResponse(
+            responseCode = "403",
+            description = "available=true: not a courier; unlockPending=true: not an operator or a technician")
+    @Parameter(
+            name = "unlockPending",
+            in = ParameterIn.QUERY,
+            // Not required: GET /api/v1/scooters is one operation in the API description, and the
+            // couriers' listing (available=true, HE-31) leaves this filter out.
+            required = false,
+            description =
+                    "true lists the scooters with an unacknowledged unlock command (HE-63, operators and technicians), and then available and deliveryDistanceKm are not sent; left out by the available scooters listing (HE-31). Exactly one of available=true or unlockPending=true selects the listing.",
+            schema = @Schema(type = "boolean", allowableValues = "true"))
+    public List<UnacknowledgedUnlockResponse> unlockPending() {
+        return unacknowledgedUnlocks.unacknowledgedUnlocks().stream()
+                .map(UnacknowledgedUnlockResponse::from)
                 .toList();
     }
 }

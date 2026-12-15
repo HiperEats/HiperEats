@@ -6,10 +6,12 @@ import MaintenanceTicketsPage from './pages/MaintenanceTicketsPage'
 import MyShiftPage from './pages/MyShiftPage'
 import MyUsePage from './pages/MyUsePage'
 import RegisterScooterPage from './pages/RegisterScooterPage'
+import RegisterStorePage from './pages/RegisterStorePage'
 import ReportsPage from './pages/ReportsPage'
 import ScootersPage from './pages/ScootersPage'
 import TechnologyMetricsPage from './pages/TechnologyMetricsPage'
 import TicketsPage from './pages/TicketsPage'
+import UnlockCommandsPage from './pages/UnlockCommandsPage'
 
 // The pages of each role (HE-184). The menu shows only the pages of the user's role; HOME is where
 // each role lands after logging in. The backend still checks the role on every endpoint: this only
@@ -26,6 +28,13 @@ export const PAGES = [
     title: 'Register scooter',
     roles: ['OPERATOR'],
     component: RegisterScooterPage,
+  },
+  {
+    id: 'register-store',
+    path: '/stores/new',
+    title: 'Register store',
+    roles: ['OPERATOR'],
+    component: RegisterStorePage,
   },
   {
     id: 'available-scooters',
@@ -56,6 +65,13 @@ export const PAGES = [
     title: 'Tickets',
     roles: ['OPERATOR', 'TECHNICIAN'],
     component: TicketsPage,
+  },
+  {
+    id: 'unlock-commands',
+    path: '/unlock-commands',
+    title: 'Unlock commands',
+    roles: ['OPERATOR', 'TECHNICIAN'],
+    component: UnlockCommandsPage,
   },
   { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER', 'ADMIN'], component: ReportsPage },
   // HE-205: the overtime (BR7) and damage (BR11) charges to the chain; the backend lets these two roles list them.
