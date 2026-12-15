@@ -277,6 +277,29 @@ class BookingControllerTest {
     }
 
     @Test
+    @Requirement("HE-201")
+    void whenTheCouriersUseHasNoProblem_thenTheProblemKeyIsLeftOut() {
+        given(bookings.findForCourier(RITA, 42L)).willReturn(Optional.of(USE));
+
+        assertThat(mvc.get().uri(BOOKINGS + "/42").with(courier()).exchange())
+                .hasStatusOk()
+                .bodyJson()
+                .doesNotHavePath("$.problem");
+    }
+
+    @Test
+    @Requirement("HE-201")
+    void whenTheCouriersUseHasAProblem_thenItIsShownAsTheCourierWroteIt() {
+        given(bookings.findForCourier(RITA, 42L)).willReturn(Optional.of(USE.reportProblem("The brakes are loose")));
+
+        assertThat(mvc.get().uri(BOOKINGS + "/42").with(courier()).exchange())
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.problem")
+                .isEqualTo("The brakes are loose");
+    }
+
+    @Test
     void whenTheBookingIsNotTheCouriers_then404() {
         given(bookings.findForCourier(RITA, 43L)).willReturn(Optional.empty());
 

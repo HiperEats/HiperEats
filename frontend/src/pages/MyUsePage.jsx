@@ -5,6 +5,10 @@ import './MyUsePage.css'
 const ACTIVE_BOOKING = '/api/v1/bookings?active=true'
 const LOAD_FAILED = 'Your use could not be loaded. Try again.'
 const END_FAILED = 'The use could not be ended. Try again.'
+const REPORT_FAILED = 'The problem could not be reported. Try again.'
+const USE_NOT_IN_PROGRESS = 'This use is no longer in progress, so the problem cannot be reported.'
+/** The longest problem the platform keeps (HE-201), as long as the description of a ticket. */
+const MAX_PROBLEM_LENGTH = 500
 const LOW_BATTERY = 'Battery low: return the scooter to your store.'
 /** How often a use in progress is read again, so that a low battery (BR8) shows while the page is open. */
 const REFRESH_MS = 30_000
@@ -60,6 +64,80 @@ function EndedUse({ ended }) {
   )
 }
 
+/** "“A flat tyre”." but "“A flat tyre.”": the courier's own punctuation ends the sentence, if they wrote one. */
+function quoted(text) {
+  return /[.!?…]$/.test(text) ? `“${text}”` : `“${text}”.`
+}
+
+/**
+ * The courier reports a problem with the scooter of their use (HE-201): the use goes on, and the
+ * scooter goes to maintenance with a ticket for it when the use ends (BR8). Nothing is charged (BR11).
+ */
+function ReportProblem({ booking, onReported }) {
+  const [problem, setProblem] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState(null)
+
+  async function report(event) {
+    event.preventDefault()
+    setError(null)
+    setSending(true)
+    try {
+      const response = await sendJson(`/api/v1/bookings/${booking.id}`, 'PATCH', { problem: problem.trim() })
+      if (response.status === 401) {
+        return
+      }
+      if (response.status === 409) {
+        // The platform words this for itself ("Booking 7 is not a use in progress"): say it to the courier.
+        setError(USE_NOT_IN_PROGRESS)
+        return
+      }
+      if (!response.ok) {
+        setError(await problemMessage(response, REPORT_FAILED))
+        return
+      }
+      onReported(await response.json())
+      setProblem('')
+    } catch {
+      setError(REPORT_FAILED)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <form className="report-problem" onSubmit={report}>
+      {booking.problem && (
+        <p role="status" className="problem-reported" data-testid="problem-reported">
+          {`Problem reported: ${quoted(booking.problem)} The scooter goes to maintenance when you end the use. You pay nothing.`}
+        </p>
+      )}
+      <label htmlFor="problem">Problem with the scooter</label>
+      <textarea
+        id="problem"
+        data-testid="problem"
+        rows={3}
+        maxLength={MAX_PROBLEM_LENGTH}
+        aria-describedby="problem-hint"
+        value={problem}
+        onChange={(event) => setProblem(event.target.value)}
+      />
+      <p id="problem-hint" className="hint">
+        {`Up to ${MAX_PROBLEM_LENGTH} characters.`}
+        {booking.problem && ' Reporting again replaces your previous report.'}
+      </p>
+      {error && (
+        <p role="alert" className="error" data-testid="report-error">
+          {error}
+        </p>
+      )}
+      <button type="submit" disabled={sending || problem.trim() === ''}>
+        {sending ? 'Reporting…' : 'Report problem'}
+      </button>
+    </form>
+  )
+}
+
 /**
  * The courier's use in progress (HE-34): its scooter and when it started, and "End use" once the
  * scooter is locked at its store. The platform checks the lock and the position of the scooter
@@ -77,6 +155,9 @@ export default function MyUsePage({ title }) {
   const [error, setError] = useState(null)
   const [ending, setEnding] = useState(false)
   const [ended, setEnded] = useState(null)
+  // Counts the answers of the platform that replaced the booking (a reported problem): a read that
+  // started before the last one holds an older booking and must not replace it.
+  const replaced = useRef(0)
 
   useEffect(() => {
     let current = true
@@ -118,9 +199,10 @@ export default function MyUsePage({ title }) {
         return
       }
       reading = true
+      const replacedBefore = replaced.current
       try {
         const active = await fetchActiveBooking()
-        if (current && active !== undefined) {
+        if (current && active !== undefined && replaced.current === replacedBefore) {
           setBooking(active)
         }
       } catch {
@@ -226,6 +308,13 @@ export default function MyUsePage({ title }) {
           <button type="button" className="end-use" disabled={ending} onClick={endUse}>
             {ending ? 'Ending…' : 'End use'}
           </button>
+          <ReportProblem
+            booking={booking}
+            onReported={(reported) => {
+              replaced.current += 1
+              setBooking(reported)
+            }}
+          />
         </div>
       )}
     </section>

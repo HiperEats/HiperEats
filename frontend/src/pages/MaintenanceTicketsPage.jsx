@@ -14,7 +14,12 @@ const NO_TICKETS = 'There are no maintenance tickets.'
 const NO_TECHNICIANS = 'There are no active technicians to assign.'
 const RESOLVED = 'A resolved ticket cannot be reassigned.'
 
-const REASONS = { LOW_BATTERY: 'Low battery', FAULT: 'Fault', OPERATOR_REPORT: 'Operator report' }
+const REASONS = {
+  LOW_BATTERY: 'Low battery',
+  FAULT: 'Fault',
+  OPERATOR_REPORT: 'Operator report',
+  COURIER_REPORT: 'Courier report',
+}
 const STATUSES = { OPEN: 'Open', ASSIGNED: 'Assigned', RESOLVED: 'Resolved' }
 
 /** The technician as the operator sees them: the name, or the email when there is no name. */
