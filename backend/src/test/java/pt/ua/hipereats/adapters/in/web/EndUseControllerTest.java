@@ -32,8 +32,10 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import pt.ua.hipereats.application.BookingOfAnotherCourierException;
 import pt.ua.hipereats.application.NoActiveUseException;
+import pt.ua.hipereats.application.UseNotInProgressException;
 import pt.ua.hipereats.application.port.in.ActiveBookingQuery;
 import pt.ua.hipereats.application.port.in.EndUseUseCase;
+import pt.ua.hipereats.application.port.in.ReportProblemUseCase;
 import pt.ua.hipereats.domain.booking.Booking;
 import pt.ua.hipereats.domain.booking.BookingRefusedException;
 import pt.ua.hipereats.domain.booking.BookingStatus;
@@ -57,6 +59,9 @@ class EndUseControllerTest {
 
     @MockitoBean
     private ActiveBookingQuery activeBookings;
+
+    @MockitoBean
+    private ReportProblemUseCase reportProblem;
 
     private static RequestPostProcessor courier() {
         Jwt token = Jwt.withTokenValue("token")
@@ -151,6 +156,104 @@ class EndUseControllerTest {
                         .content(END)
                         .exchange())
                 .hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    // HE-201: the courier reports a problem with the scooter of their use, an update of the booking.
+
+    private static final String REPORT = "{\"problem\": \"The brakes are loose\"}";
+
+    @Test
+    @Requirement("HE-201")
+    @DisplayName("BR8: a problem reported by the courier is kept on the use, which goes on")
+    void whenCourierReportsAProblem_then200WithTheUseAndTheProblem() {
+        given(reportProblem.report(RITA, 7L, "The brakes are loose"))
+                .willReturn(inUse().reportProblem("The brakes are loose"));
+
+        MvcTestResult result = patch(REPORT, courier());
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo("IN_USE");
+        assertThat(result).bodyJson().extractingPath("$.problem").isEqualTo("The brakes are loose");
+        then(endUse).shouldHaveNoInteractions();
+    }
+
+    @ParameterizedTest
+    @Requirement("HE-201")
+    @ValueSource(
+            strings = {
+                "{\"status\": \"ENDED\", \"problem\": \"The brakes are loose\"}",
+                "{\"problem\": \"\"}",
+                "{\"problem\": \"   \"}",
+                "{\"problem\": null}"
+            })
+    void whenTheReportIsInvalidOrComesWithTheEnd_then400AndNothingChanges(String body) {
+        assertThat(patch(body, courier())).hasStatus(HttpStatus.BAD_REQUEST);
+        then(endUse).shouldHaveNoInteractions();
+        then(reportProblem).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @Requirement("HE-201")
+    void whenTheProblemHasTheMaximumLength_thenItIsReported() {
+        String longest = "a".repeat(500);
+        given(reportProblem.report(RITA, 7L, longest)).willReturn(inUse().reportProblem(longest));
+
+        assertThat(patch("{\"problem\": \"" + longest + "\"}", courier())).hasStatus(HttpStatus.OK);
+    }
+
+    @Test
+    @Requirement("HE-201")
+    void whenTheProblemIsOneCharacterTooLong_then400() {
+        assertThat(patch("{\"problem\": \"" + "a".repeat(501) + "\"}", courier()))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+        then(reportProblem).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @Requirement("HE-201")
+    void whenAnotherCourierReportsAProblem_then403() {
+        given(reportProblem.report(RITA, 7L, "The brakes are loose"))
+                .willThrow(new BookingOfAnotherCourierException(7L));
+
+        assertThat(patch(REPORT, courier())).hasStatus(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    @Requirement("HE-201")
+    void whenTheUseIsNoLongerInProgress_then409() {
+        given(reportProblem.report(RITA, 7L, "The brakes are loose")).willThrow(new UseNotInProgressException(7L));
+
+        MvcTestResult result = patch(REPORT, courier());
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+    }
+
+    @Test
+    @Requirement("HE-201")
+    void whenTheCourierHasNoSuchBooking_thenTheReportIs404() {
+        given(reportProblem.report(RITA, 7L, "The brakes are loose")).willThrow(new NoActiveUseException(7L));
+
+        assertThat(patch(REPORT, courier())).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @ParameterizedTest
+    @Requirement("HE-201")
+    @ValueSource(strings = {"OPERATOR", "TECHNICIAN", "CHAIN_MANAGER", "ADMIN"})
+    void whenUserIsNotACourier_thenTheReportIs403(String role) {
+        assertThat(patch(REPORT, jwt().authorities(new SimpleGrantedAuthority("ROLE_" + role))))
+                .hasStatus(HttpStatus.FORBIDDEN);
+        then(reportProblem).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @Requirement("HE-201")
+    void whenTheActiveUseHasAReportedProblem_thenTheListShowsIt() {
+        given(activeBookings.findActive(RITA)).willReturn(Optional.of(inUse().reportProblem("The brakes are loose")));
+
+        MvcTestResult result =
+                mvc.get().uri("/api/v1/bookings?active=true").with(courier()).exchange();
+
+        assertThat(result).bodyJson().extractingPath("$[0].problem").isEqualTo("The brakes are loose");
     }
 
     @Test
