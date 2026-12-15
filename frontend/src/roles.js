@@ -6,6 +6,7 @@ import MyShiftPage from './pages/MyShiftPage'
 import MyUsePage from './pages/MyUsePage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import RegisterScooterPage from './pages/RegisterScooterPage'
+import RegisterStorePage from './pages/RegisterStorePage'
 import ScootersPage from './pages/ScootersPage'
 import TechnologyMetricsPage from './pages/TechnologyMetricsPage'
 import TicketsPage from './pages/TicketsPage'
@@ -26,6 +27,13 @@ export const PAGES = [
     title: 'Register scooter',
     roles: ['OPERATOR'],
     component: RegisterScooterPage,
+  },
+  {
+    id: 'register-store',
+    path: '/stores/new',
+    title: 'Register store',
+    roles: ['OPERATOR'],
+    component: RegisterStorePage,
   },
   {
     id: 'available-scooters',
