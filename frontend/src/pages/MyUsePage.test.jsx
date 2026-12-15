@@ -229,7 +229,7 @@ describe('MyUsePage, report a problem (HE-201)', () => {
     expect(await screen.findByLabelText('Problem with the scooter')).toHaveAttribute('maxLength', '500')
   })
 
-  it('when the platform refuses the report, shows its reason and keeps the use', async () => {
+  it('when the platform says the use is not in progress, tells the courier in their own words and keeps the use', async () => {
     await openMyUse({
       [ACTIVE]: json(200, [IN_USE]),
       [USE]: json(409, { detail: 'Booking 7 is not a use in progress' }),
@@ -237,9 +237,31 @@ describe('MyUsePage, report a problem (HE-201)', () => {
 
     await reportProblem('The brakes are loose')
 
-    expect(await screen.findByTestId('report-error')).toHaveTextContent('Booking 7 is not a use in progress')
+    expect(await screen.findByTestId('report-error')).toHaveTextContent(
+      'This use is no longer in progress, so the problem cannot be reported.',
+    )
+    expect(screen.queryByText(/Booking 7/)).not.toBeInTheDocument()
     expect(screen.getByTestId('use-scooter')).toHaveTextContent('AV-01')
     expect(screen.queryByTestId('problem-reported')).not.toBeInTheDocument()
+  })
+
+  it('when the platform refuses the report for another reason, shows the reason it gives', async () => {
+    await openMyUse({
+      [ACTIVE]: json(200, [IN_USE]),
+      [USE]: json(400, { detail: 'The problem has at most 500 characters' }),
+    })
+
+    await reportProblem('The brakes are loose')
+
+    expect(await screen.findByTestId('report-error')).toHaveTextContent('The problem has at most 500 characters')
+  })
+
+  it('when a problem was already reported, says that a new report replaces it', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [{ ...IN_USE, problem: 'The brakes are loose' }]) })
+
+    expect(await screen.findByLabelText('Problem with the scooter')).toHaveAccessibleDescription(
+      'Up to 500 characters. Reporting again replaces your previous report.',
+    )
   })
 
   it('when the report fails without a reason, says to try again', async () => {
@@ -248,6 +270,49 @@ describe('MyUsePage, report a problem (HE-201)', () => {
     await reportProblem('The brakes are loose')
 
     expect(await screen.findByTestId('report-error')).toHaveTextContent('The problem could not be reported. Try again.')
+  })
+})
+
+describe('MyUsePage report and read at the same time (HE-201)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+  })
+
+  it('whenAReadStartedBeforeTheReportAnswersAfterIt_thenTheReportStaysOnThePage', async () => {
+    vi.useFakeTimers()
+    let slow = false
+    let answerTheSlowRead
+    stubApi({
+      [ACTIVE]: () =>
+        slow
+          ? new Promise((resolve) => {
+              answerTheSlowRead = () => resolve(json(200, [IN_USE]))
+            })
+          : json(200, [IN_USE]),
+      [USE]: json(200, { ...IN_USE, problem: 'The brakes are loose' }),
+    })
+    loggedInAs('COURIER')
+    renderAt('/my-use')
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(screen.getByTestId('use-scooter')).toHaveTextContent('AV-01')
+
+    // The read of the next 30 s starts and waits for its answer: the use without the problem.
+    slow = true
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+    slow = false
+    fireEvent.change(screen.getByLabelText('Problem with the scooter'), { target: { value: 'The brakes are loose' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Report problem' }))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(screen.getByTestId('problem-reported')).toBeInTheDocument()
+
+    await act(async () => {
+      answerTheSlowRead()
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    expect(screen.getByTestId('problem-reported')).toHaveTextContent('The brakes are loose')
   })
 })
 
