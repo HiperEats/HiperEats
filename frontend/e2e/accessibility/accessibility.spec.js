@@ -8,6 +8,7 @@ import {
   FLEET_STATE,
   logInAs,
   MAINTENANCE_TICKETS,
+  MY_TRIPS,
   OPEN_TICKETS,
   PLATFORM_HEALTH,
   reply,
@@ -246,6 +247,22 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await page.goto('/my-shift')
     await expect(page.getByTestId('shift-error')).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'shift not loaded')
+  })
+
+  test('whenTheCourierOpensMyTrips_thenTheUsesHaveNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/bookings': MY_TRIPS })
+    await logInAs(page, 'COURIER')
+    await page.goto('/my-trips')
+    await expect(page.getByRole('list', { name: 'My trips' })).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'use in progress and past uses')
+  })
+
+  test('whenTheTripsCannotBeLoaded_thenTheErrorHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/bookings': reply(500, { title: 'Internal Server Error', status: 500 }) })
+    await logInAs(page, 'COURIER')
+    await page.goto('/my-trips')
+    await expect(page.getByTestId('trips-error')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'trips not loaded')
   })
 
   /** The technician's home page: the open tickets (HE-62), with the menu of the role. */
