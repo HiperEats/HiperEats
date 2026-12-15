@@ -30,11 +30,17 @@ public record NewStore(String name, String address, GeoPosition position, int fl
         }
     }
 
-    /** The text without the spaces around it, 1 to {@code max} characters. */
+    /**
+     * The text without the spaces around it, 1 to {@code max} characters, with no control characters: the
+     * database refuses NUL in text, and a line break has no place in a name or an address.
+     */
     private static String required(String field, String text, int max) {
         String stripped = text == null ? "" : text.strip();
         if (stripped.isEmpty() || stripped.length() > max) {
             throw new IllegalArgumentException("The " + field + " of the store has 1 to " + max + " characters");
+        }
+        if (stripped.chars().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException("The " + field + " of the store has no control characters");
         }
         return stripped;
     }

@@ -49,7 +49,8 @@ public record RegisterStoreRequest(
                 minimum = "1",
                 requiredMode = Schema.RequiredMode.REQUIRED)
         // Read as a number of any kind, so that a decimal one is refused here instead of cut to a whole
-        // one; only this field is strict, the other endpoints keep Jackson's defaults (HE-859).
+        // one. Only this field refuses decimals, and the other endpoints keep Jackson's defaults. Like in
+        // every endpoint, a string of digits ("12") is still read as the number (HE-859).
         Double fleetCapacity) {
 
     public RegisterStoreRequest {

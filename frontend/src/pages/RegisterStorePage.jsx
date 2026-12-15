@@ -11,8 +11,9 @@ const NOT_REGISTERED = 'The store could not be registered. Try again.'
 const MAX_NAME = 100
 const MAX_ADDRESS = 200
 
-// Plain decimal numbers only: Number() would also take "0x10" or "1e1".
-const DECIMAL = /^[+-]?\d+(\.\d+)?$/
+// Plain decimal numbers only (digits, with an optional dot: "40", "40.5", "40." and ".5"):
+// Number() would also take "0x10" or "1e1".
+const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)$/
 const WHOLE = /^\d+$/
 // The largest capacity the API reads (a Java int).
 const MAX_CAPACITY = 2147483647
