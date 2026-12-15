@@ -3,6 +3,8 @@ import { expect, test } from '@playwright/test'
 import {
   ACCOUNTS,
   AVAILABLE_SCOOTERS,
+  BUSINESS_KPIS,
+  CHARGES,
   FLEET_STATE,
   logInAs,
   MAINTENANCE_TICKETS,
@@ -266,7 +268,7 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expectNoSeriousViolations(page, testInfo, 'tickets not loaded')
   })
 
-  /** The chain manager's home page (reports, not built yet) with the menu of the role. */
+  /** The chain manager's home page (the reports) with the menu of the role. */
   test('whenTheChainManagerLogsIn_thenTheHomePageAndMenuHaveNoSeriousViolations', async ({ page }, testInfo) => {
     await stubApi(page)
     await logInAs(page, 'CHAIN_MANAGER')
@@ -274,6 +276,36 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible()
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'chain manager home')
+  })
+
+  test('whenTheChainManagerAsksForTheKpis_thenThePeriodAndTheTableHaveNoSeriousViolations', async ({
+    page,
+  }, testInfo) => {
+    await stubApi(page, { '/api/v1/reports/usage?from=2026-11-01&to=2026-11-30': BUSINESS_KPIS })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/reports')
+    await page.getByLabel('From').fill('2026-11-01')
+    await page.getByLabel('To').fill('2026-11-30')
+    await page.getByRole('button', { name: 'Show KPIs' }).click()
+    await expect(page.getByRole('table')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'KPIs of two stores')
+  })
+
+  /** The charges to the chain (HE-205), with each status mark, and the page with none. */
+  test('whenTheChainManagerListsTheCharges_thenTheListHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/charges': reply(200, CHARGES) })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/charges')
+    await expect(page.getByTestId('charge-3')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'charges')
+  })
+
+  test('whenThereAreNoCharges_thenTheEmptyListHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/charges': reply(200, []) })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/charges')
+    await expect(page.getByText('There are no charges to the chain.')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'no charges')
   })
 
   /** HE-485: metrics above their SLO are highlighted, and one has no data. */

@@ -203,3 +203,18 @@ td {
 .notice {
   margin: 1rem 0 0;
 }
+
+/* The period of the reports (HE-484): the two dates and the button on one line when they fit. */
+.report-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.report-period label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}

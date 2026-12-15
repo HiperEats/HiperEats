@@ -45,6 +45,15 @@
   font-weight: 700;
 }
 
+/* The damage picker and the close button of a ticket the caller can close (HE-203). */
+.ticket-close {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
 /* The text has a contrast of at least 4.5:1 on its background (WCAG 2.1 AA, checked by axe). */
 .ticket-mark {
   padding: 0.1rem 0.5rem;

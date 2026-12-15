@@ -35,6 +35,8 @@ import pt.ua.hipereats.domain.fleet.StoreAtCapacityException;
 import pt.ua.hipereats.domain.fleet.StoreNotFoundException;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicketNotFoundException;
 import pt.ua.hipereats.domain.maintenance.TicketAlreadyResolvedException;
+import pt.ua.hipereats.domain.maintenance.TicketClosingForbiddenException;
+import pt.ua.hipereats.domain.report.InvalidReportPeriodException;
 
 /**
  * Error responses of the API as {@code ProblemDetail} ({@code application/problem+json}): the
@@ -235,6 +237,22 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail ticketAlreadyResolved(TicketAlreadyResolvedException e) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
         problem.setTitle("Ticket already resolved");
+        return problem;
+    }
+
+    /** Only an operator, or the technician the ticket is assigned to, closes it (HE-203): forbidden otherwise. */
+    @ExceptionHandler(TicketClosingForbiddenException.class)
+    ProblemDetail ticketClosingForbidden(TicketClosingForbiddenException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
+        problem.setTitle("Ticket closing forbidden");
+        return problem;
+    }
+
+    /** A report period that ends before it starts, or has a day outside the years 1 to 9999 (HE-484). */
+    @ExceptionHandler(InvalidReportPeriodException.class)
+    ProblemDetail invalidReportPeriod(InvalidReportPeriodException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+        problem.setTitle("Invalid report period");
         return problem;
     }
 
