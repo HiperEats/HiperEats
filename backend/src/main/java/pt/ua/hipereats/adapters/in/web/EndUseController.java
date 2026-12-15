@@ -54,7 +54,7 @@ public class EndUseController {
                                     + " the courier's uses (HE-39)",
                             schema = @Schema(type = "boolean", allowableValues = "true"))
                     @RequestParam(required = false)
-                    boolean active,
+                    Boolean active,
             Authentication courier) {
         return activeBookings.findActive(courier.getName()).map(BookingResponse::from).stream()
                 .toList();
