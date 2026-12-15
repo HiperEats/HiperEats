@@ -14,10 +14,10 @@ const ROLES = [
   {
     role: 'OPERATOR',
     page: 'Scooters',
-    menu: ['Scooters', 'Register scooter', 'Fleet state', 'Maintenance tickets', 'Tickets'],
+    menu: ['Scooters', 'Register scooter', 'Fleet state', 'Maintenance tickets', 'Tickets', 'Unlock commands'],
   },
   { role: 'COURIER', page: 'Available scooters', menu: ['Available scooters', 'My use', 'My shift'] },
-  { role: 'TECHNICIAN', page: 'Tickets', menu: ['Fleet state', 'Tickets'] },
+  { role: 'TECHNICIAN', page: 'Tickets', menu: ['Fleet state', 'Tickets', 'Unlock commands'] },
   { role: 'CHAIN_MANAGER', page: 'Reports', menu: ['Reports', 'Technology metrics'] },
 ]
 
