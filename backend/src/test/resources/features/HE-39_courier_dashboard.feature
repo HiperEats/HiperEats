@@ -1,4 +1,4 @@
-@HE-39 @wip
+@HE-39
 Feature: Courier dashboard
   As a courier, I want to see my active and past uses, so that I can check my trips and any overtime.
 
@@ -7,7 +7,7 @@ Feature: Courier dashboard
     And the courier is logged in
 
   Scenario: The courier sees only their own uses, the active one first
-    Given the courier has these uses:
+    Given the courier has these uses
       | scooter | started          | ended            |
       | AV-01   | 2026-11-20 12:00 | 2026-11-20 12:40 |
       | AV-02   | 2026-11-21 19:10 | 2026-11-21 19:35 |

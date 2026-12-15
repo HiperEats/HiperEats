@@ -114,6 +114,18 @@ class OpenApiIT {
     }
 
     @Test
+    @Requirement("HE-39")
+    void whenTwoListingsShareThePathOfTheBookings_thenTheOperationDescribesBoth() {
+        // The use in progress (HE-34) and the courier's uses (HE-39) are two handlers of GET /api/v1/bookings;
+        // the API description has one operation, so it must cover both.
+        JsonNode operation = apiDocs().get("paths").get("/api/v1/bookings").get("get");
+
+        String description = operation.path("description").asString("");
+        assertThat(description).contains("HE-34", "HE-39");
+        assertThat(operation.get("responses").propertyNames()).contains("200", "401", "403");
+    }
+
+    @Test
     @Requirement("HE-495")
     void whenTheApiDescriptionIsRequested_thenEveryParameterOfAnApiV1OperationIsDescribed() {
         JsonNode paths = apiDocs().get("paths");
