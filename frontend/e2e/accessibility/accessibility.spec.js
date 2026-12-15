@@ -8,6 +8,7 @@ import {
   logInAs,
   MAINTENANCE_TICKETS,
   OPEN_TICKETS,
+  PLATFORM_HEALTH,
   reply,
   scooter,
   shiftToday,
@@ -71,6 +72,24 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await page.getByTestId('toggle-7').click()
     await expect(page.getByTestId('confirm-7')).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'deactivation confirmation')
+  })
+
+  test('whenTheAdminOpensThePlatformHealth_thenTheTablesHaveNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/admin/platform-health': PLATFORM_HEALTH })
+    await logInAs(page, 'ADMIN')
+    await page.goto('/platform-health')
+    await expect(page.getByRole('table', { name: 'Components' })).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'platform health with the broker down')
+  })
+
+  test('whenThePlatformHealthCannotBeLoaded_thenTheErrorHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, {
+      '/api/v1/admin/platform-health': reply(500, { title: 'Internal Server Error', status: 500 }),
+    })
+    await logInAs(page, 'ADMIN')
+    await page.goto('/platform-health')
+    await expect(page.getByTestId('platform-health-error')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'platform health cannot be loaded')
   })
 
   test('whenTheOperatorFindsAScooter_thenThePageAndTheRetireConfirmationHaveNoSeriousViolations', async ({

@@ -5,7 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatNoException;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -75,6 +78,52 @@ class MqttTelemetrySubscriberTest {
                         "hipereats/scooters/AV-01/telemetry", "this is not json".getBytes(StandardCharsets.UTF_8)));
 
         assertThat(useCase.received).isEmpty();
+    }
+
+    @Test
+    void whenNoMessageHasArrived_thenNoLastMessageIsKnown() {
+        assertThat(subscriber.lastMessageAt()).isEmpty();
+    }
+
+    @Test
+    void whenValidMessageArrives_thenItsArrivalIsTheLastMessage() {
+        Instant before = Instant.now();
+
+        subscriber.handle("hipereats/scooters/AV-01/telemetry", telemetryOf("AV-01"));
+
+        Instant after = Instant.now();
+        assertThat(subscriber.lastMessageAt()).hasValueSatisfying(at -> {
+            assertThat(at).isAfterOrEqualTo(before);
+            assertThat(at).isBeforeOrEqualTo(after);
+        });
+    }
+
+    @Test
+    void whenInvalidMessageArrives_thenItIsNotTheLastMessage() {
+        subscriber.handle("hipereats/scooters/AV-01/telemetry", "this is not json".getBytes(StandardCharsets.UTF_8));
+
+        assertThat(subscriber.lastMessageAt()).isEmpty();
+    }
+
+    @Test
+    void whenMessageIsAboutAnotherScooterThanItsTopic_thenItIsNotTheLastMessage() {
+        subscriber.handle("hipereats/scooters/AV-01/telemetry", telemetryOf("AV-02"));
+
+        assertThat(subscriber.lastMessageAt()).isEmpty();
+    }
+
+    @Test
+    void whenValidMessageArrives_thenItsArrivalIsTakenFromTheClock() {
+        Instant arrival = Instant.parse("2026-12-14T10:00:00Z");
+        MqttTelemetrySubscriber dated = new MqttTelemetrySubscriber(
+                new TelemetryProperties(true, "tcp://localhost:1883", "test", Duration.ofSeconds(5)),
+                useCase,
+                (scooterCode, commandId) -> {},
+                Clock.fixed(arrival, ZoneId.of("Europe/Lisbon")));
+
+        dated.handle("hipereats/scooters/AV-01/telemetry", telemetryOf("AV-01"));
+
+        assertThat(dated.lastMessageAt()).contains(arrival);
     }
 
     @Test

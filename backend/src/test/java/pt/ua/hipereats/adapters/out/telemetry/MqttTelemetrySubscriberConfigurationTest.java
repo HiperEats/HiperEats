@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.io.IOException;
+import java.time.Clock;
 import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +27,7 @@ class MqttTelemetrySubscriberConfigurationTest {
         broker = new FakeMqttBroker();
         application = new ApplicationContextRunner()
                 .withBean(RecordTelemetryUseCase.class, () -> reading -> Result.RECORDED)
+                .withBean(Clock.class, Clock::systemUTC)
                 .withBean(AcknowledgeUnlockUseCase.class, () -> (scooterCode, commandId) -> {})
                 .withUserConfiguration(MqttTelemetrySubscriber.class)
                 .withPropertyValues("hipereats.telemetry.broker-url=" + broker.url());
