@@ -7,7 +7,8 @@ import { IN_ONE_HOUR, json, loggedInAs, renderAt, stubApi } from './test/helpers
 /**
  * The home page and the menu entries of each role (HE-184; "Register scooter" from HE-179; the
  * fleet state of HE-61 and the tickets of HE-62 are shared by two roles; the courier's shift, HE-214;
- * the courier's use, HE-34; the technology metrics of HE-485, for the chain manager and the admin).
+ * the courier's use, HE-34; the courier's trips, HE-39; the technology metrics of HE-485, for the chain
+ * manager and the admin).
  */
 const ROLES = [
   { role: 'ADMIN', page: 'Accounts', menu: ['Accounts', 'Technology metrics'] },
@@ -16,7 +17,11 @@ const ROLES = [
     page: 'Scooters',
     menu: ['Scooters', 'Register scooter', 'Fleet state', 'Maintenance tickets', 'Tickets', 'Unlock commands'],
   },
-  { role: 'COURIER', page: 'Available scooters', menu: ['Available scooters', 'My use', 'My shift'] },
+  {
+    role: 'COURIER',
+    page: 'Available scooters',
+    menu: ['Available scooters', 'My use', 'My shift', 'My trips'],
+  },
   { role: 'TECHNICIAN', page: 'Tickets', menu: ['Fleet state', 'Tickets', 'Unlock commands'] },
   { role: 'CHAIN_MANAGER', page: 'Reports', menu: ['Reports', 'Technology metrics'] },
 ]
