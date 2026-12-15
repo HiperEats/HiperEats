@@ -38,22 +38,22 @@ public class EndUseController {
      * The logged-in courier's active booking, a reservation or a use: a list with at most one (BR4),
      * empty when there is none. Only {@code active=true} is supported.
      */
+    // The same path and documentation as CourierUsesController, which answers the requests without this filter.
     @GetMapping(params = "active=true")
     @PreAuthorize("hasRole('COURIER')")
     @Operation(
-            summary = "The logged-in courier's active booking, a reservation or a use (courier)",
-            description = "HE-34: the courier's active booking, so that the My use page shows the use in progress"
-                    + " and lets the courier end it. A list with at most one booking, because a courier has at"
-                    + " most one active booking (BR4); empty when there is none. HE-199: lowBattery is true once"
-                    + " the battery of the use has reached the low-battery alert level (BR8, 15 % by default);"
-                    + " it is raised once per use and stays on. My use reads this list again every 30 s.")
-    @ApiResponse(responseCode = "200", description = "A list with the active booking, or empty")
+            summary = CourierUsesController.LISTINGS_SUMMARY,
+            description = CourierUsesController.LISTINGS_DESCRIPTION)
+    @ApiResponse(responseCode = "200", description = CourierUsesController.LISTINGS_OK)
     @ApiResponse(responseCode = "403", description = "Not a courier")
     public List<BookingResponse> active(
+            // required=false: without this filter the same path lists the courier's uses (HE-39). The params
+            // condition of the mapping already requires active=true, so this changes nothing at run time.
             @Parameter(
-                            description = "Must be true: this filter is what selects the active booking",
+                            description = "true selects the active booking (HE-34); without this filter the path lists"
+                                    + " the courier's uses (HE-39)",
                             schema = @Schema(type = "boolean", allowableValues = "true"))
-                    @RequestParam
+                    @RequestParam(required = false)
                     boolean active,
             Authentication courier) {
         return activeBookings.findActive(courier.getName()).map(BookingResponse::from).stream()
