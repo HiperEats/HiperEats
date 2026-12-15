@@ -169,6 +169,21 @@ describe('Register store page (HE-859)', () => {
     expect(posts()).toHaveLength(0)
   })
 
+  it.each([
+    ['40.', 40],
+    ['.5', 0.5],
+    ['-.5', -0.5],
+  ])('a latitude written as "%s" is a valid number and is sent as %s', async (text, number) => {
+    const post = vi.fn(() => json(201, GLICINIAS))
+    await openAsOperator({ [STORES]: post })
+
+    fillIn({ latitude: text })
+    register()
+
+    await screen.findByTestId('registered-store')
+    expect(JSON.parse(post.mock.calls[0][0].body).latitude).toBe(number)
+  })
+
   it('a location on the edge of the valid range is sent', async () => {
     const post = vi.fn(() => json(201, { ...GLICINIAS, latitude: -90, longitude: 180 }))
     await openAsOperator({ [STORES]: post })

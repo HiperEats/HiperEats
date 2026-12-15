@@ -83,6 +83,32 @@ class StoreRegistrationIT {
 
     @Test
     @Requirement("HE-859")
+    void whenAStoreFromBeforeHE859IsRead_thenItsAddressAndLocationAreNull() {
+        // Created with SQL, as the stores of the earlier stories were: no address, no location.
+        String name = "Antiga " + FleetTestData.uniqueCode();
+        long id = new FleetTestData(dataSource).createStore(name, 10);
+
+        client.get()
+                .uri("/api/v1/stores/{id}", id)
+                .header("Authorization", operator)
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.name")
+                .isEqualTo(name)
+                .jsonPath("$.fleetCapacity")
+                .isEqualTo(10)
+                .jsonPath("$.address")
+                .value(address -> assertThat(address).isNull())
+                .jsonPath("$.latitude")
+                .value(latitude -> assertThat(latitude).isNull())
+                .jsonPath("$.longitude")
+                .value(longitude -> assertThat(longitude).isNull());
+    }
+
+    @Test
+    @Requirement("HE-859")
     void whenTheNameDiffersOnlyInCase_thenTheSecondStoreIsRefusedAndNotStored() {
         String name = "Glicínias " + FleetTestData.uniqueCode();
         register(name, "Rua Direita 10, Aveiro").expectStatus().isCreated();

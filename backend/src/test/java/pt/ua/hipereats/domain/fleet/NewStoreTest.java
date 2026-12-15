@@ -72,6 +72,20 @@ class NewStoreTest {
         assertThatThrownBy(() -> store("Aveiro", address, 12)).isInstanceOf(IllegalArgumentException.class);
     }
 
+    @ParameterizedTest
+    @Requirement("HE-859")
+    @ValueSource(strings = {"Ave\u0000iro", "Ave\niro", "Ave\tiro"})
+    void whenTheNameHasAControlCharacter_thenTheStoreIsRefused(String name) {
+        assertThatThrownBy(() -> store(name, "Rua Direita 10", 12)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @ParameterizedTest
+    @Requirement("HE-859")
+    @ValueSource(strings = {"Rua\u0000Direita 10", "Rua\nDireita 10"})
+    void whenTheAddressHasAControlCharacter_thenTheStoreIsRefused(String address) {
+        assertThatThrownBy(() -> store("Aveiro", address, 12)).isInstanceOf(IllegalArgumentException.class);
+    }
+
     @Test
     @Requirement("HE-859")
     void whenTheLocationIsMissing_thenTheStoreIsRefused() {

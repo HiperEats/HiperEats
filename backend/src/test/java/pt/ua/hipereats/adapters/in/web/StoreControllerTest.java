@@ -218,6 +218,10 @@ class StoreControllerTest {
                 "{\"name\": \"Aveiro\", \"address\": \"Rua Direita 10\", \"latitude\": 40.6, \"longitude\": -8.6, \"fleetCapacity\": \"twelve\"}",
                 "{\"name\": \"Aveiro\", \"address\": \"Rua Direita 10\", \"latitude\": 40.6, \"longitude\": -8.6, \"fleetCapacity\": 1.5}",
                 "{\"name\": \"Aveiro\", \"address\": \"Rua Direita 10\", \"latitude\": 40.6, \"longitude\": -8.6, \"fleetCapacity\": 3000000000}",
+                "{\"name\": \"Aveiro\", \"address\": \"Rua Direita 10\", \"latitude\": \"NaN\", \"longitude\": -8.6, \"fleetCapacity\": 12}",
+                "{\"name\": \"Aveiro\", \"address\": \"Rua Direita 10\", \"latitude\": 40.6, \"longitude\": \"NaN\", \"fleetCapacity\": 12}",
+                "{\"name\": \"Ave\\u0000iro\", \"address\": \"Rua Direita 10\", \"latitude\": 40.6, \"longitude\": -8.6, \"fleetCapacity\": 12}",
+                "{\"name\": \"Aveiro\", \"address\": \"Rua\\u0000Direita 10\", \"latitude\": 40.6, \"longitude\": -8.6, \"fleetCapacity\": 12}",
                 "not json",
                 "{}"
             })
@@ -226,6 +230,17 @@ class StoreControllerTest {
 
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
         then(registerStore).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @Requirement("HE-859")
+    @DisplayName("BR13: a fleet capacity written as a string of digits is read as the number, like in every endpoint")
+    void whenTheFleetCapacityIsAStringOfDigits_thenItIsReadAsTheNumber() {
+        given(registerStore.register(argThat(store -> store.fleetCapacity() == 12)))
+                .willReturn(glicinias());
+
+        assertThat(post(VALID.replace("\"fleetCapacity\": 12", "\"fleetCapacity\": \"12\""), userWith("OPERATOR")))
+                .hasStatus(HttpStatus.CREATED);
     }
 
     @ParameterizedTest
