@@ -1,0 +1,127 @@
+name: Load test
+
+# Load test of the critical flows (HE-475) against the staging stack on the VM (HE-863): k6 runs
+# load-tests/critical-flows.js, with its SLO thresholds, after every staging deployment, and by hand
+# from dev. A missed threshold fails the job. The k6 summary is kept as the artifact "k6-summary".
+# Never against production: the target is fixed in the env of this job, and the job refuses to run
+# unless the staging backend publishes its port. The data and the script: load-tests/README.md.
+#
+# Like the CD workflows, it runs on the self-hosted runner of the VM: GitHub's own runners cannot
+# reach the VM, which is inside the University network (docs/deployment.md).
+on:
+  # After every run of CD staging, which deploys only dev, and only after CI passed on it.
+  workflow_run:
+    workflows: [CD staging]
+    types: [completed]
+  # By hand, from dev only (Actions → Load test → Run workflow).
+  workflow_dispatch:
+
+# One load test at a time. A newer one waits for the one in progress instead of cancelling it, so
+# that two runs never use the same test accounts and scooters at once.
+concurrency:
+  group: load-test-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  load-test:
+    name: Load test against staging
+    # workflow_run: only after a successful staging deployment. workflow_dispatch: only from dev.
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev')
+    runs-on: [self-hosted, hipereats-vm]
+    timeout-minutes: 30
+    # Its own folder of the runner's workspace: the staging deployment checks out into "staging".
+    defaults:
+      run:
+        working-directory: load-test/load-tests
+    environment:
+      name: staging
+    env:
+      # The passwords and secrets of staging live only on the VM, outside the checkout.
+      ENV_FILE: ${{ vars.STAGING_ENV_FILE || '/srv/hipereats/staging.env' }}
+      # The staging stack and the only target of this workflow: its backend publishes port 8082 on the
+      # VM (docker-compose.staging.yml). Production is project "hipereats", with port 8080.
+      PROJECT: hipereats-staging
+      BASE_URL: http://localhost:8082
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The scripts of dev, the branch CD staging deploys. The commit it deployed is not read from the
+          # workflow_run event, so the scripts can be newer than the deployed application.
+          ref: dev
+          path: load-test
+
+      # Refuses to run unless the target is the staging backend, before any data or load touches the VM.
+      - name: Check that the target is the staging backend
+        run: |
+          if [ "$BASE_URL" != "http://localhost:8082" ] || [ "$PROJECT" != "hipereats-staging" ]; then
+            echo "::error::Target $BASE_URL in project $PROJECT: this workflow only tests the staging stack."
+            exit 1
+          fi
+          if ! docker port "$PROJECT-backend-1" 8080/tcp 2>/dev/null | grep -q ':8082$'; then
+            echo "::error::$PROJECT-backend-1 does not publish port 8082 on this VM: refusing to run."
+            exit 1
+          fi
+          echo "Target $BASE_URL: the staging backend, $PROJECT-backend-1."
+
+      - name: Demo password of the staging accounts
+        run: |
+          if [ ! -r "$ENV_FILE" ]; then
+            echo "::error::$ENV_FILE does not exist on the VM. Create it (docs/deployment.md)."
+            exit 1
+          fi
+          password=$(grep -m1 '^DEMO_PASSWORD=' "$ENV_FILE" | cut -d= -f2- || true)
+          if [ -z "$password" ]; then
+            echo "::error::DEMO_PASSWORD is empty in $ENV_FILE: the couriers cannot log in."
+            exit 1
+          fi
+          # Masked in the log; the next steps get it through the environment, not through the log.
+          echo "::add-mask::$password"
+          echo "DEMO_PASSWORD=$password" >> "$GITHUB_ENV"
+
+      # The k6 binary of the release, checked against its SHA-256 before it runs. The checksum is the one
+      # of the k6 v2.4.0 release file (k6-v2.4.0-checksums.txt).
+      - name: Install k6
+        run: |
+          k6_version=v2.4.0
+          k6_sha256=5a5ecf23529ccf93135bc7e5b0c1cd5126ecf5f2672e22eed1556a0ab74abb87
+          mkdir -p "$RUNNER_TEMP/k6"
+          cd "$RUNNER_TEMP/k6"
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors --output k6.tar.gz \
+            "https://github.com/grafana/k6/releases/download/$k6_version/k6-$k6_version-linux-amd64.tar.gz"
+          echo "$k6_sha256  k6.tar.gz" | sha256sum --check --strict
+          tar --extract --gzip --file k6.tar.gz --strip-components=1 "k6-$k6_version-linux-amd64/k6"
+          echo "$RUNNER_TEMP/k6" >> "$GITHUB_PATH"
+
+      - name: Version of k6
+        run: k6 version
+
+      # The couriers on shift and the scooters available, as load-tests/README.md says: before every run.
+      - name: Data of the load test
+        run: ./prepare.sh
+
+      # Prints the table of the SLOs. Exit code 99 when a threshold is missed: the job fails.
+      - name: Run k6 (fails when a threshold is missed)
+        run: |
+          mkdir -p results
+          k6 run critical-flows.js
+        env:
+          RESULTS_DIR: results
+
+      - name: Keep the k6 summary
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: k6-summary
+          path: |
+            load-test/load-tests/results/summary.md
+            load-test/load-tests/results/summary.json
+          if-no-files-found: warn
+
+      - name: Logs of the staging backend
+        if: failure()
+        run: docker logs --tail 200 "$PROJECT-backend-1"

@@ -2,7 +2,7 @@
 
 `critical-flows.js` is a [k6](https://k6.io) test of the critical flows of the MVP: log in, see the available scooters, see my shift, reserve a scooter and start its use. Its thresholds are the SLOs of [docs/slos.md](../docs/slos.md): k6 exits with an error when one is missed. Never loosen a threshold to make a run pass.
 
-It does not run in CI: it needs a deployed stack and takes 5 minutes.
+It runs in the pipeline after each staging deployment, and by hand: [.github/workflows/load-test.yml](../.github/workflows/load-test.yml) (HE-863). It needs a deployed stack and takes 5 minutes. The pipeline only ever tests the staging stack on the deployment VM, and refuses to run against anything else.
 
 ## The load
 
@@ -41,7 +41,7 @@ It does not run in CI: it needs a deployed stack and takes 5 minutes.
    ./load-tests/prepare.sh clean
    ```
 
-`results/` gets the table of the SLOs (`summary.md`), every metric (`summary.json`) and the HTML report (`report.html`). It is not committed. `DURATION_S=60` makes a short run, to check the script only: the SLOs are for 5 minutes.
+`results/` gets the table of the SLOs (`summary.md`), every metric (`summary.json`) and the HTML report (`report.html`). It is not committed. In the pipeline, `summary.md` and `summary.json` are kept as the workflow artifact `k6-summary`. `DURATION_S=60` makes a short run, to check the script only: the SLOs are for 5 minutes.
 
 ## Against the deployment VM
 
