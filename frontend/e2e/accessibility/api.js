@@ -82,6 +82,46 @@ export const OPEN_TICKETS = [
   },
 ]
 
+/** The charges to the chain of HE-206, the most recent first: one of each status. */
+export const CHARGES = [
+  {
+    id: 3,
+    bookingId: 9,
+    type: 'OVERTIME',
+    amount: 2,
+    currency: 'EUR',
+    status: 'PENDING',
+    chargedTo: 'CHAIN',
+    scooterCode: 'AV-05',
+    storeName: 'Aveiro',
+    createdAt: '2026-12-11T10:00:00Z',
+  },
+  {
+    id: 2,
+    bookingId: 7,
+    type: 'OVERTIME',
+    amount: 4,
+    currency: 'EUR',
+    status: 'PAID',
+    chargedTo: 'CHAIN',
+    scooterCode: 'AV-02',
+    storeName: 'Aveiro',
+    createdAt: '2026-12-10T21:00:00Z',
+  },
+  {
+    id: 1,
+    bookingId: 5,
+    type: 'OVERTIME',
+    amount: 2,
+    currency: 'EUR',
+    status: 'FAILED',
+    chargedTo: 'CHAIN',
+    scooterCode: 'IL-01',
+    storeName: 'Ílhavo',
+    createdAt: '2026-12-09T20:15:00Z',
+  },
+]
+
 /** The technology metrics of HE-485: one above its SLO, one with no data. */
 export const TECHNOLOGY_METRICS = {
   measuredAt: '2026-12-12T15:30:00Z',

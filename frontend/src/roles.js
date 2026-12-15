@@ -1,5 +1,6 @@
 import AccountsPage from './pages/AccountsPage'
 import AvailableScootersPage from './pages/AvailableScootersPage'
+import ChargesPage from './pages/ChargesPage'
 import FleetStatePage from './pages/FleetStatePage'
 import MaintenanceTicketsPage from './pages/MaintenanceTicketsPage'
 import MyShiftPage from './pages/MyShiftPage'
@@ -63,6 +64,13 @@ export const PAGES = [
     title: 'Technology metrics',
     roles: ['CHAIN_MANAGER', 'ADMIN'],
     component: TechnologyMetricsPage,
+  },
+  {
+    id: 'charges',
+    path: '/charges',
+    title: 'Charges to the chain',
+    roles: ['CHAIN_MANAGER', 'ADMIN'],
+    component: ChargesPage,
   },
 ]
 

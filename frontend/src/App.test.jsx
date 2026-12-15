@@ -10,7 +10,7 @@ import { IN_ONE_HOUR, json, loggedInAs, renderAt, stubApi } from './test/helpers
  * the courier's use, HE-34; the technology metrics of HE-485, for the chain manager and the admin).
  */
 const ROLES = [
-  { role: 'ADMIN', page: 'Accounts', menu: ['Accounts', 'Technology metrics'] },
+  { role: 'ADMIN', page: 'Accounts', menu: ['Accounts', 'Technology metrics', 'Charges to the chain'] },
   {
     role: 'OPERATOR',
     page: 'Scooters',
@@ -18,7 +18,7 @@ const ROLES = [
   },
   { role: 'COURIER', page: 'Available scooters', menu: ['Available scooters', 'My use', 'My shift'] },
   { role: 'TECHNICIAN', page: 'Tickets', menu: ['Fleet state', 'Tickets'] },
-  { role: 'CHAIN_MANAGER', page: 'Reports', menu: ['Reports', 'Technology metrics'] },
+  { role: 'CHAIN_MANAGER', page: 'Reports', menu: ['Reports', 'Technology metrics', 'Charges to the chain'] },
 ]
 
 function logInWith(email, password) {

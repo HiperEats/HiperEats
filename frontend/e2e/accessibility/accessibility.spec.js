@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import {
   ACCOUNTS,
   AVAILABLE_SCOOTERS,
+  CHARGES,
   FLEET_STATE,
   logInAs,
   MAINTENANCE_TICKETS,
@@ -257,6 +258,23 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await page.goto('/technology-metrics')
     await expect(page.getByTestId('metrics-error')).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'technology metrics unavailable')
+  })
+
+  /** HE-206: the charges to the chain, one of each status, for the chain manager (US26). */
+  test('whenTheChainManagerOpensTheCharges_thenTheListHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/charges': CHARGES })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/charges')
+    await expect(page.getByRole('list', { name: 'Charges to the chain' })).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'charges pending, paid and failed')
+  })
+
+  test('whenTheChargesCannotBeLoaded_thenTheErrorHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/charges': reply(500, { title: 'Internal Server Error', status: 500 }) })
+    await logInAs(page, 'ADMIN')
+    await page.goto('/charges')
+    await expect(page.getByTestId('charges-error')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'charges not loaded')
   })
 
   test('whenARoleOpensAPageOfAnotherRole_thenTheForbiddenPageHasNoSeriousViolations', async ({ page }, testInfo) => {
