@@ -251,7 +251,13 @@ public record Booking(
                 deliveryDistanceKm,
                 currentShiftId,
                 reservedAt,
-                at);
+                at,
+                endedAt,
+                overtimeCharge,
+                faultCode,
+                problem,
+                lowBatteryAt,
+                reservedUntil);
     }
 
     /**
@@ -272,7 +278,13 @@ public record Booking(
                 deliveryDistanceKm,
                 shiftId,
                 reservedAt,
-                startedAt);
+                startedAt,
+                endedAt,
+                overtimeCharge,
+                faultCode,
+                problem,
+                lowBatteryAt,
+                reservedUntil);
     }
 
     /**
@@ -294,7 +306,13 @@ public record Booking(
                 deliveryDistanceKm,
                 shiftId,
                 reservedAt,
-                startedAt);
+                startedAt,
+                endedAt,
+                overtimeCharge,
+                faultCode,
+                problem,
+                lowBatteryAt,
+                reservedUntil);
     }
 
     /** Whether the booking still holds its scooter (BR4). */
@@ -416,7 +434,8 @@ public record Booking(
                 overtimeCharge,
                 faultCode,
                 problem,
-                at);
+                at,
+                reservedUntil);
     }
 
     /** Whether the courier was alerted that the battery of the use is low (HE-199, BR8). */

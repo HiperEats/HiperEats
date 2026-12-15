@@ -1,6 +1,7 @@
 package pt.ua.hipereats.adapters.in.web;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.math.BigDecimal;
 import pt.ua.hipereats.application.InvalidRulesOfUseException;
 import pt.ua.hipereats.domain.rules.RulesOfUse;
 
@@ -12,17 +13,18 @@ public record RulesOfUseRequest(
                 type = "integer",
                 format = "int32",
                 example = "10")
-        // Both values are read as numbers of any kind, so that a decimal one is refused here instead of cut
-        // to a whole one by Jackson (60.9 minutes would become 60). Like in every endpoint, a string of
-        // digits ("10") is still read as the number.
-        Double reservationValidityMinutes,
+        // Both values are read as exact decimal numbers, so that a fractional one is refused here instead of
+        // cut to a whole one by Jackson (60.9 minutes would become 60) or rounded by a double
+        // (60.000000000000001 is 60.0). Like in every endpoint, a string of digits ("10") is still read as the
+        // number.
+        BigDecimal reservationValidityMinutes,
 
         @Schema(
                 description = "BR8: a battery at or below this level is low, in percent, from 1 to 99: a whole number.",
                 type = "integer",
                 format = "int32",
                 example = "20")
-        Double lowBatteryAlertLevelPercent) {
+        BigDecimal lowBatteryAlertLevelPercent) {
 
     RulesOfUse toDomain() {
         if (reservationValidityMinutes == null || lowBatteryAlertLevelPercent == null) {
@@ -38,11 +40,12 @@ public record RulesOfUseRequest(
         }
     }
 
-    /** The value as a whole number; a decimal one, or one beyond an int, is refused instead of cut. */
-    private static int wholeNumber(String name, double value) {
-        if (value % 1 != 0 || value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
+    /** The value as a whole number; a fractional one, or one beyond an int, is refused instead of cut. */
+    private static int wholeNumber(String name, BigDecimal value) {
+        try {
+            return value.intValueExact();
+        } catch (ArithmeticException e) {
             throw new InvalidRulesOfUseException(name + " is a whole number.");
         }
-        return (int) value;
     }
 }
