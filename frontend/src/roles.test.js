@@ -26,6 +26,7 @@ describe('roles', () => {
       'fleet',
       'maintenance-tickets',
       'tickets',
+      'unlock-commands',
     ])
     expect(pagesOf('OPERATOR', pages).map((page) => page.id)).toEqual([
       'scooters',
@@ -34,6 +35,7 @@ describe('roles', () => {
       'fleet',
       'maintenance-tickets',
       'tickets',
+      'unlock-commands',
       'scooter-details',
     ])
   })
@@ -41,6 +43,17 @@ describe('roles', () => {
   it.each(['OPERATOR', 'TECHNICIAN'])('when %s logs in, the menu has the fleet state (HE-61)', (role) => {
     expect(menuOf(role).map((page) => page.path)).toContain('/fleet')
   })
+
+  it.each(['OPERATOR', 'TECHNICIAN'])('when %s logs in, the menu has the unlock commands (HE-63)', (role) => {
+    expect(menuOf(role).map((page) => page.path)).toContain('/unlock-commands')
+  })
+
+  it.each(['COURIER', 'CHAIN_MANAGER', 'ADMIN'])(
+    'when %s logs in, the unlock commands are not one of its pages',
+    (role) => {
+      expect(pagesOf(role).map((page) => page.path)).not.toContain('/unlock-commands')
+    },
+  )
 
   it.each(['COURIER', 'CHAIN_MANAGER', 'ADMIN'])('when %s logs in, the fleet state is not one of its pages', (role) => {
     expect(pagesOf(role).map((page) => page.path)).not.toContain('/fleet')
