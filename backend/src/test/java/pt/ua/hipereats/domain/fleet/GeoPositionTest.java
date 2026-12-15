@@ -39,4 +39,12 @@ class GeoPositionTest {
     void whenTheCoordinatesAreOutOfRange_thenThePositionIsRefused(double latitude, double longitude) {
         assertThatThrownBy(() -> new GeoPosition(latitude, longitude)).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @ParameterizedTest
+    @Requirement("HE-859")
+    @CsvSource({"NaN, 0", "0, NaN", "Infinity, 0", "0, -Infinity"})
+    void whenACoordinateIsNotANumber_thenThePositionIsRefused(double latitude, double longitude) {
+        // NaN is neither below nor above a limit, so a check made only with < and > would let it through.
+        assertThatThrownBy(() -> new GeoPosition(latitude, longitude)).isInstanceOf(IllegalArgumentException.class);
+    }
 }
