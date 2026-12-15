@@ -58,3 +58,32 @@
   color: #6b4400;
   font-weight: 600;
 }
+
+/* Report a problem (HE-201). */
+.report-problem {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #d1d9e0;
+}
+
+.report-problem label {
+  font-weight: 600;
+}
+
+.report-problem textarea {
+  font: inherit;
+  padding: 0.5rem;
+  border: 1px solid #59636e;
+  border-radius: 6px;
+}
+
+.report-problem button {
+  justify-self: start;
+}
+
+.problem-reported {
+  margin: 0;
+  color: #1a7f37;
+}

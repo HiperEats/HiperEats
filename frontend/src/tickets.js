@@ -23,6 +23,8 @@ export function reasonText({ reason, faultCode, description }) {
       return `Fault: ${faultCode}`
     case 'OPERATOR_REPORT':
       return description
+    case 'COURIER_REPORT':
+      return `Reported by the courier: ${description}`
     default:
       return reason
   }

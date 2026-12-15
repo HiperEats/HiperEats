@@ -18,6 +18,8 @@ import java.util.Objects;
  *                           null until the use ends
  * @param faultCode          the latest fault the scooter reported during the use (HE-197), handled when
  *                           the use ends (BR8); null when it reported none
+ * @param problem            the latest problem the courier reported with the scooter during the use
+ *                           (HE-201), handled when the use ends (BR8); null when they reported none
  * @param lowBatteryAt       when the battery of the use first reached the low-battery alert level
  *                           (HE-199, BR8); null while it has not
  * @param reservedUntil       when the reservation stops holding the scooter, fixed when it is made with the
@@ -37,8 +39,12 @@ public record Booking(
         Instant endedAt,
         BigDecimal overtimeCharge,
         String faultCode,
+        String problem,
         Instant lowBatteryAt,
         Instant reservedUntil) {
+
+    /** The longest problem a courier can report, in characters (as long as a ticket's description). */
+    public static final int MAX_PROBLEM_LENGTH = 500;
 
     /** A booking without an end of reservation kept. */
     public Booking(
@@ -54,6 +60,7 @@ public record Booking(
             Instant endedAt,
             BigDecimal overtimeCharge,
             String faultCode,
+            String problem,
             Instant lowBatteryAt) {
         this(
                 id,
@@ -68,11 +75,12 @@ public record Booking(
                 endedAt,
                 overtimeCharge,
                 faultCode,
+                problem,
                 lowBatteryAt,
                 null);
     }
 
-    /** A booking whose scooter reported no low battery during the use. */
+    /** A booking whose courier reported no problem and whose battery was never low during the use. */
     public Booking(
             Long id,
             long courierId,
@@ -99,6 +107,7 @@ public record Booking(
                 endedAt,
                 overtimeCharge,
                 faultCode,
+                null,
                 null);
     }
 
@@ -194,6 +203,7 @@ public record Booking(
                 deliveryDistanceKm,
                 shiftId,
                 at,
+                null,
                 null,
                 null,
                 null,
@@ -311,6 +321,7 @@ public record Booking(
                 endedAt,
                 overtimeCharge,
                 faultCode,
+                problem,
                 lowBatteryAt,
                 reservedUntil);
     }
@@ -338,6 +349,41 @@ public record Booking(
                 endedAt,
                 overtimeCharge,
                 fault,
+                problem,
+                lowBatteryAt,
+                reservedUntil);
+    }
+
+    /**
+     * The courier reports a problem with the scooter during the use: it is kept, without the spaces
+     * around it, until the use ends (HE-201, BR8). A new report replaces the previous one.
+     *
+     * @throws IllegalStateException    if the booking is not a use in progress
+     * @throws IllegalArgumentException if the problem is blank or longer than {@link #MAX_PROBLEM_LENGTH}
+     */
+    public Booking reportProblem(String description) {
+        if (status != BookingStatus.IN_USE) {
+            throw new IllegalStateException("Booking " + id + " is " + status + ", not a use in progress");
+        }
+        String reported = Objects.requireNonNull(description, "description").strip();
+        if (reported.isEmpty() || reported.length() > MAX_PROBLEM_LENGTH) {
+            throw new IllegalArgumentException(
+                    "A problem has 1 to " + MAX_PROBLEM_LENGTH + " characters and is not blank");
+        }
+        return new Booking(
+                id,
+                courierId,
+                scooterCode,
+                status,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt,
+                endedAt,
+                overtimeCharge,
+                faultCode,
+                reported,
                 lowBatteryAt,
                 reservedUntil);
     }
@@ -369,6 +415,7 @@ public record Booking(
                 endedAt,
                 overtimeCharge,
                 faultCode,
+                problem,
                 at);
     }
 
@@ -401,6 +448,7 @@ public record Booking(
                 at,
                 charge,
                 faultCode,
+                problem,
                 lowBatteryAt,
                 reservedUntil);
     }
