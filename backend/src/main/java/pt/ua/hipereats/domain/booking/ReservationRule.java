@@ -22,6 +22,22 @@ public class ReservationRule {
         return validity;
     }
 
+    /** When a reservation made at {@code reservedAt} stops holding the scooter. */
+    public Instant validUntil(Instant reservedAt) {
+        return reservedAt.plus(validity);
+    }
+
+    /**
+     * True if the reservation is still valid at {@code moment} (its end included). A reservation keeps the end
+     * it was given when it was made; one without it (made before it was kept) is judged by its time.
+     */
+    public boolean isValidAt(Booking reservation, Instant moment) {
+        Instant until = reservation.reservedUntil() != null
+                ? reservation.reservedUntil()
+                : validUntil(reservation.reservedAt());
+        return !moment.isAfter(until);
+    }
+
     /** True if a reservation made at {@code reservedAt} is still valid at {@code moment} (its end included). */
     public boolean isValidAt(Instant reservedAt, Instant moment) {
         return !moment.isAfter(reservedAt.plus(validity));

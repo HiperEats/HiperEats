@@ -88,6 +88,9 @@ export default function RulesOfUsePage({ title }) {
   }, [reads])
 
   function change(event) {
+    if (busy) {
+      return
+    }
     const { name, value } = event.target
     setValues((current) => ({ ...current, [name]: value }))
     setSaved(false)
@@ -154,6 +157,7 @@ export default function RulesOfUsePage({ title }) {
             inputMode="numeric"
             autoComplete="off"
             required
+            disabled={busy}
             value={values.validity}
             onChange={change}
             data-testid="rules-validity"
@@ -168,6 +172,7 @@ export default function RulesOfUsePage({ title }) {
             inputMode="numeric"
             autoComplete="off"
             required
+            disabled={busy}
             value={values.alertLevel}
             onChange={change}
             data-testid="rules-alert-level"

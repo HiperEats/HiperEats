@@ -5,8 +5,8 @@ import java.time.Instant;
 import pt.ua.hipereats.domain.booking.ReservationRule;
 
 /**
- * BR5 with the validity the chain manager set (HE-483). A reservation keeps the validity in effect when it
- * was made: a later change does not shorten or extend it.
+ * BR5 with the validity the chain manager set (HE-483). The end of a reservation is kept when it is made
+ * (see {@code Booking#reservedUntil}), so a later change does not shorten or extend it.
  */
 public class StoredReservationRule extends ReservationRule {
 
@@ -22,10 +22,14 @@ public class StoredReservationRule extends ReservationRule {
         return Duration.ofMinutes(rules.get().reservationValidityMinutes());
     }
 
+    /** The end of a reservation made at {@code reservedAt}, with the validity in effect then. */
+    @Override
+    public Instant validUntil(Instant reservedAt) {
+        return reservedAt.plus(Duration.ofMinutes(rules.inEffectAt(reservedAt).reservationValidityMinutes()));
+    }
+
     @Override
     public boolean isValidAt(Instant reservedAt, Instant moment) {
-        Duration validityWhenReserved =
-                Duration.ofMinutes(rules.inEffectAt(reservedAt).reservationValidityMinutes());
-        return !moment.isAfter(reservedAt.plus(validityWhenReserved));
+        return !moment.isAfter(validUntil(reservedAt));
     }
 }

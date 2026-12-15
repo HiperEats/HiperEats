@@ -20,6 +20,9 @@ import java.util.Objects;
  *                           the use ends (BR8); null when it reported none
  * @param lowBatteryAt       when the battery of the use first reached the low-battery alert level
  *                           (HE-199, BR8); null while it has not
+ * @param reservedUntil       when the reservation stops holding the scooter, fixed when it is made with the
+ *                           validity then in effect (HE-483, BR5); null for a use started right away, and for
+ *                           a reservation made before it was kept
  */
 public record Booking(
         Long id,
@@ -34,7 +37,40 @@ public record Booking(
         Instant endedAt,
         BigDecimal overtimeCharge,
         String faultCode,
-        Instant lowBatteryAt) {
+        Instant lowBatteryAt,
+        Instant reservedUntil) {
+
+    /** A booking without an end of reservation kept. */
+    public Booking(
+            Long id,
+            long courierId,
+            String scooterCode,
+            BookingStatus status,
+            String deliveryAddress,
+            BigDecimal deliveryDistanceKm,
+            long shiftId,
+            Instant reservedAt,
+            Instant startedAt,
+            Instant endedAt,
+            BigDecimal overtimeCharge,
+            String faultCode,
+            Instant lowBatteryAt) {
+        this(
+                id,
+                courierId,
+                scooterCode,
+                status,
+                deliveryAddress,
+                deliveryDistanceKm,
+                shiftId,
+                reservedAt,
+                startedAt,
+                endedAt,
+                overtimeCharge,
+                faultCode,
+                lowBatteryAt,
+                null);
+    }
 
     /** A booking whose scooter reported no low battery during the use. */
     public Booking(
@@ -134,6 +170,21 @@ public record Booking(
             BigDecimal deliveryDistanceKm,
             long shiftId,
             Instant at) {
+        return reservation(courierId, scooterCode, deliveryAddress, deliveryDistanceKm, shiftId, at, null);
+    }
+
+    /**
+     * A reservation that holds the scooter until {@code until}, fixed now so that a later change of the
+     * validity does not move it (HE-483, BR5).
+     */
+    public static Booking reservation(
+            long courierId,
+            String scooterCode,
+            String deliveryAddress,
+            BigDecimal deliveryDistanceKm,
+            long shiftId,
+            Instant at,
+            Instant until) {
         return new Booking(
                 null,
                 courierId,
@@ -143,7 +194,12 @@ public record Booking(
                 deliveryDistanceKm,
                 shiftId,
                 at,
-                null);
+                null,
+                null,
+                null,
+                null,
+                null,
+                until);
     }
 
     /** A use started right away, without a reservation (HE-32). */
@@ -255,7 +311,8 @@ public record Booking(
                 endedAt,
                 overtimeCharge,
                 faultCode,
-                lowBatteryAt);
+                lowBatteryAt,
+                reservedUntil);
     }
 
     /**
@@ -281,7 +338,8 @@ public record Booking(
                 endedAt,
                 overtimeCharge,
                 fault,
-                lowBatteryAt);
+                lowBatteryAt,
+                reservedUntil);
     }
 
     /**
@@ -343,6 +401,7 @@ public record Booking(
                 at,
                 charge,
                 faultCode,
-                lowBatteryAt);
+                lowBatteryAt,
+                reservedUntil);
     }
 }
