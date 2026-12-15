@@ -188,6 +188,43 @@ export const USE_IN_PROGRESS = {
   lowBattery: true,
 }
 
+/** The courier's uses (HE-39): the one in progress first, then the past ones, newest first. */
+export const MY_TRIPS = [
+  {
+    id: 9,
+    scooterCode: 'AV-01',
+    storeName: 'Aveiro',
+    startedAt: '2026-12-15T10:00:00Z',
+    endedAt: null,
+    state: 'IN_PROGRESS',
+    durationMinutes: 12,
+    distanceKm: null,
+    overtimeCharge: null,
+  },
+  {
+    id: 8,
+    scooterCode: 'AV-02',
+    storeName: 'Aveiro',
+    startedAt: '2026-12-14T09:00:00Z',
+    endedAt: '2026-12-14T09:40:00Z',
+    state: 'ENDED',
+    durationMinutes: 40,
+    distanceKm: 12.5,
+    overtimeCharge: 2,
+  },
+  {
+    id: 7,
+    scooterCode: 'IL-01',
+    storeName: 'Ílhavo',
+    startedAt: '2026-12-12T18:00:00Z',
+    endedAt: '2026-12-12T18:25:00Z',
+    state: 'ENDED',
+    durationMinutes: 25,
+    distanceKm: 3.2,
+    overtimeCharge: 0,
+  },
+]
+
 export function scooter(state) {
   return { code: 'AV-01', type: 'STANDARD', state, storeId: 1 }
 }
