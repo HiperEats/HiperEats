@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
 import pt.ua.hipereats.application.port.in.ActiveBookingQuery;
 import pt.ua.hipereats.application.port.in.EndUseUseCase;
+import pt.ua.hipereats.application.port.in.ReportProblemUseCase;
 import pt.ua.hipereats.application.port.out.BookingRepository;
 import pt.ua.hipereats.application.port.out.ChargeRepository;
 import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
@@ -40,18 +41,20 @@ import pt.ua.hipereats.domain.shift.Shift;
 import pt.ua.hipereats.domain.telemetry.TelemetryReading;
 
 /**
- * A courier ends their use of a scooter at its store (HE-34).
+ * A courier ends their use of a scooter at its store (HE-34), and can report a problem with it before
+ * (HE-201).
  *
  * <p>The scooter row stays locked while the end is checked and stored. Checked in this order: the use
  * exists and is in progress, it is this courier's, the scooter reports that it is locked (BR12) within
  * the parking area of its own store (BR12), and not at another store (BR6). Then the overtime is
  * charged to the chain (BR7), and the scooter is available again, or in maintenance with an open
- * ticket when its battery is at or below the alert level or it reported a fault during the use (BR8);
+ * ticket when the courier reported a problem with it (HE-201), it reported a fault during the use, or
+ * its battery is at or below the alert level (BR8); one ticket, for the first of these reasons;
  * the ticket is due by the SLA (BR9). The charge is recorded with the end, and paid through the payment
  * gateway once the end is stored (HE-204): a refused payment leaves the charge FAILED, and the use still ends.
  */
 @Service
-public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
+public class EndUseService implements EndUseUseCase, ActiveBookingQuery, ReportProblemUseCase {
 
     /** Shifts of the platform last a few hours; the one a use started in began less than a day before. */
     private static final Logger log = LoggerFactory.getLogger(EndUseService.class);
@@ -115,6 +118,31 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
         return ending.booking();
     }
 
+    /**
+     * The courier reports a problem with the scooter of their use (HE-201, BR8). The scooter row is locked
+     * as when the use ends, so that a report and the end of the same use are never stored over each
+     * other. Nothing is charged for it (BR11): the ticket opens when the use ends.
+     */
+    @Override
+    public Booking report(String courierEmail, long bookingId, String problem) {
+        return transaction.execute(status -> {
+            UserAccount courier = accounts.findByEmail(UserAccount.normalizeEmail(courierEmail))
+                    .orElseThrow(() -> new NoActiveUseException(bookingId));
+            String scooterCode =
+                    bookings.findScooterCode(bookingId).orElseThrow(() -> new NoActiveUseException(bookingId));
+            scooters.findAndLock(scooterCode)
+                    .orElseThrow(() -> new IllegalStateException("Scooter of booking " + bookingId + " not found"));
+            Booking booking = bookings.findById(bookingId).orElseThrow(() -> new NoActiveUseException(bookingId));
+            if (booking.courierId() != courier.id()) {
+                throw new BookingOfAnotherCourierException(bookingId);
+            }
+            if (booking.status() != BookingStatus.IN_USE) {
+                throw new UseNotInProgressException(bookingId);
+            }
+            return bookings.save(booking.reportProblem(problem));
+        });
+    }
+
     @Override
     @Transactional(readOnly = true)
     public Optional<Booking> findActive(String courierEmail) {
@@ -163,13 +191,10 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
                 ? Optional.of(charges.save(Charge.overtime(bookingId, overtimeCharge, now)))
                 : Optional.empty();
 
-        Optional<String> fault = faultDuring(use, reading);
-        // BR8: the battery is low if it is now, or if the courier was alerted during the use (HE-199).
-        if (fault.isPresent() || use.hasLowBatteryAlert() || lowBattery.isLow(reading.batteryPercent())) {
+        Optional<MaintenanceTicket> ticket = ticketFor(use, reading, scooter.code(), now);
+        if (ticket.isPresent()) {
             scooters.update(scooter.endUseInMaintenance(), scooter.state());
-            Instant dueAt = sla.deadlineFor(now);
-            tickets.save(fault.map(code -> MaintenanceTicket.fault(scooter.code(), code, now, dueAt, bookingId))
-                    .orElseGet(() -> MaintenanceTicket.lowBattery(scooter.code(), now, dueAt, bookingId)));
+            tickets.save(ticket.get());
         } else {
             scooters.update(scooter.endUse(), scooter.state());
         }
@@ -241,6 +266,29 @@ public class EndUseService implements EndUseUseCase, ActiveBookingQuery {
                 .findFirst()
                 .orElseThrow(() ->
                         new IllegalStateException("Shift " + use.shiftId() + " of use " + use.id() + " not found"));
+    }
+
+    /**
+     * The ticket the end of the use opens (BR8), if any; one, for the first reason that holds: the problem
+     * the courier reported (HE-201), the fault the scooter reported, or low battery. The courier's report
+     * comes first because it says, in their words, what to repair (an assumption of the team). It is due
+     * by the SLA (BR9), counted from the end of the use.
+     */
+    private Optional<MaintenanceTicket> ticketFor(Booking use, TelemetryReading reading, String code, Instant now) {
+        Instant dueAt = sla.deadlineFor(now);
+        long bookingId = use.id();
+        if (use.problem() != null) {
+            return Optional.of(MaintenanceTicket.reportedByCourier(code, use.problem(), now, dueAt, bookingId));
+        }
+        Optional<String> fault = faultDuring(use, reading);
+        if (fault.isPresent()) {
+            return Optional.of(MaintenanceTicket.fault(code, fault.get(), now, dueAt, bookingId));
+        }
+        // BR8: the battery is low if it is now, or if the courier was alerted during the use (HE-199).
+        if (use.hasLowBatteryAlert() || lowBattery.isLow(reading.batteryPercent())) {
+            return Optional.of(MaintenanceTicket.lowBattery(code, now, dueAt, bookingId));
+        }
+        return Optional.empty();
     }
 
     /**
