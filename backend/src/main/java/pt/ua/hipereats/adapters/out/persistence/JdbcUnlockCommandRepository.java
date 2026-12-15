@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
-import pt.ua.hipereats.application.port.in.UnacknowledgedUnlock;
+import pt.ua.hipereats.application.port.out.UnacknowledgedUnlock;
 import pt.ua.hipereats.application.port.out.UnacknowledgedUnlockRepository;
 import pt.ua.hipereats.application.port.out.UnlockCommandRepository;
 import pt.ua.hipereats.domain.fleet.UnlockCommand;
@@ -93,16 +93,21 @@ class JdbcUnlockCommandRepository implements UnlockCommandRepository, Unacknowle
 
     @Override
     public List<UnacknowledgedUnlock> findUnacknowledged() {
-        // The latest command of each scooter; the scooter is listed only if that one is unacknowledged
-        // (HE-63). Ties are ordered by code, byte by byte, so that the order never depends on the locale.
-        return jdbc.sql("SELECT latest.scooter_code, scooters.store_id, stores.name, latest.first_sent_at"
-                        + " FROM (SELECT DISTINCT ON (scooter_code) scooter_code, first_sent_at, status"
-                        + "       FROM unlock_commands"
-                        + "       ORDER BY scooter_code, first_sent_at DESC, command_id DESC) AS latest"
-                        + " JOIN scooters ON scooters.code = latest.scooter_code"
+        // A scooter is listed when its latest command is unacknowledged (HE-63): an unacknowledged command
+        // with no newer one for the same scooter. Only the unacknowledged rows are read (status index), and the
+        // check for a newer command uses the primary key (scooter, command). Ties are ordered by code, byte by byte, so
+        // that the
+        // order never depends on the locale.
+        return jdbc.sql("SELECT command.scooter_code, scooters.store_id, stores.name, command.first_sent_at"
+                        + " FROM unlock_commands command"
+                        + " JOIN scooters ON scooters.code = command.scooter_code"
                         + " JOIN stores ON stores.id = scooters.store_id"
-                        + " WHERE latest.status = 'UNACKNOWLEDGED'"
-                        + " ORDER BY latest.first_sent_at, latest.scooter_code COLLATE \"C\"")
+                        + " WHERE command.status = 'UNACKNOWLEDGED'"
+                        + " AND NOT EXISTS (SELECT 1 FROM unlock_commands newer"
+                        + "                 WHERE newer.scooter_code = command.scooter_code"
+                        + "                 AND (newer.first_sent_at, newer.command_id)"
+                        + "                     > (command.first_sent_at, command.command_id))"
+                        + " ORDER BY command.first_sent_at, command.scooter_code COLLATE \"C\"")
                 .query((row, number) -> new UnacknowledgedUnlock(
                         row.getString("scooter_code"),
                         row.getLong("store_id"),

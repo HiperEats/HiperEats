@@ -1,4 +1,4 @@
-package pt.ua.hipereats.application.port.in;
+package pt.ua.hipereats.application.port.out;
 
 import java.time.Instant;
 
