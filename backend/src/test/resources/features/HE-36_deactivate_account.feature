@@ -21,8 +21,6 @@ Feature: Deactivate account
     Then the request is forbidden
     And "rita@example.test" can still log in with password "Secret-123"
 
-  # Uses come with the booking stories (HE-32, HE-34).
-  @wip
   Scenario: The past bookings of a deactivated user stay in the history
     Given "rita@example.test" has 3 past uses
     When the admin deactivates the account "rita@example.test"
