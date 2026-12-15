@@ -225,6 +225,17 @@ export const MY_TRIPS = [
   },
 ]
 
+/** The platform health the admin sees (HE-486), with the broker down so that the page shows a "Down". */
+export const PLATFORM_HEALTH = {
+  components: [
+    { name: 'backend', up: true },
+    { name: 'database', up: true },
+    { name: 'mqtt-broker', up: false },
+    { name: 'simulator', up: true },
+  ],
+  accountsByRole: { COURIER: 12, TECHNICIAN: 3, OPERATOR: 2, CHAIN_MANAGER: 0, ADMIN: 1 },
+}
+
 export function scooter(state) {
   return { code: 'AV-01', type: 'STANDARD', state, storeId: 1 }
 }

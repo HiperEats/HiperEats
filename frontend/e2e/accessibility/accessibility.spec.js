@@ -8,6 +8,7 @@ import {
   MAINTENANCE_TICKETS,
   MY_TRIPS,
   OPEN_TICKETS,
+  PLATFORM_HEALTH,
   reply,
   scooter,
   shiftToday,
@@ -73,6 +74,24 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expectNoSeriousViolations(page, testInfo, 'deactivation confirmation')
   })
 
+  test('whenTheAdminOpensThePlatformHealth_thenTheTablesHaveNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/admin/platform-health': PLATFORM_HEALTH })
+    await logInAs(page, 'ADMIN')
+    await page.goto('/platform-health')
+    await expect(page.getByRole('table', { name: 'Components' })).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'platform health with the broker down')
+  })
+
+  test('whenThePlatformHealthCannotBeLoaded_thenTheErrorHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, {
+      '/api/v1/admin/platform-health': reply(500, { title: 'Internal Server Error', status: 500 }),
+    })
+    await logInAs(page, 'ADMIN')
+    await page.goto('/platform-health')
+    await expect(page.getByTestId('platform-health-error')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'platform health cannot be loaded')
+  })
+
   test('whenTheOperatorFindsAScooter_thenThePageAndTheRetireConfirmationHaveNoSeriousViolations', async ({
     page,
   }, testInfo) => {
@@ -120,6 +139,18 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
 
     await page.getByRole('button', { name: /register/i }).click()
     await expect(page.getByTestId('register-code-error')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'invalid fields')
+  })
+
+  test('whenTheOperatorRegistersAStore_thenTheFormHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, {})
+    await logInAs(page, 'OPERATOR')
+    await page.goto('/stores/new')
+    await expect(page.getByRole('heading', { name: 'Register store' })).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'empty form')
+
+    await page.getByRole('button', { name: /register/i }).click()
+    await expect(page.getByTestId('store-name-error')).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'invalid fields')
   })
 

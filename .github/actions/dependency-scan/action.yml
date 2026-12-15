@@ -11,7 +11,9 @@ description: >
 #   (Testcontainers, Cucumber...). Dependabot opens their update pull requests, but nothing
 #   checks them for known vulnerabilities: the dependency graph of the repository has no
 #   resolved Maven versions, so Dependabot alerts cannot match them either.
-# - The base images of the Dockerfiles and of docker-compose.yml are not scanned at all.
+# - The images built from the Dockerfiles are scanned by the image job of ci.yml and by the daily
+#   scan (HE-864), base image packages included. The images that docker-compose.yml pulls (postgres,
+#   Keycloak, Mosquitto) are not scanned at all.
 # Trivy reads the Maven dependencies from the local repository only (TRIVY_OFFLINE_SCAN): without
 # it, it downloads every POM from Maven Central, which rate-limits CI (HTTP 429) and would fail the
 # scan without any vulnerability.

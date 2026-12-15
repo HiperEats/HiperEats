@@ -11,11 +11,19 @@ import { IN_ONE_HOUR, json, loggedInAs, renderAt, stubApi } from './test/helpers
  * manager and the admin).
  */
 const ROLES = [
-  { role: 'ADMIN', page: 'Accounts', menu: ['Accounts', 'Technology metrics'] },
+  { role: 'ADMIN', page: 'Accounts', menu: ['Accounts', 'Platform health', 'Technology metrics'] },
   {
     role: 'OPERATOR',
     page: 'Scooters',
-    menu: ['Scooters', 'Register scooter', 'Fleet state', 'Maintenance tickets', 'Tickets', 'Unlock commands'],
+    menu: [
+      'Scooters',
+      'Register scooter',
+      'Register store',
+      'Fleet state',
+      'Maintenance tickets',
+      'Tickets',
+      'Unlock commands',
+    ],
   },
   {
     role: 'COURIER',

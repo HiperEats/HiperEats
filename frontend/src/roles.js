@@ -6,7 +6,9 @@ import MyShiftPage from './pages/MyShiftPage'
 import MyTripsPage from './pages/MyTripsPage'
 import MyUsePage from './pages/MyUsePage'
 import PlaceholderPage from './pages/PlaceholderPage'
+import PlatformHealthPage from './pages/PlatformHealthPage'
 import RegisterScooterPage from './pages/RegisterScooterPage'
+import RegisterStorePage from './pages/RegisterStorePage'
 import ScootersPage from './pages/ScootersPage'
 import TechnologyMetricsPage from './pages/TechnologyMetricsPage'
 import TicketsPage from './pages/TicketsPage'
@@ -20,6 +22,13 @@ import UnlockCommandsPage from './pages/UnlockCommandsPage'
 
 export const PAGES = [
   { id: 'accounts', path: '/accounts', title: 'Accounts', roles: ['ADMIN'], component: AccountsPage },
+  {
+    id: 'platform-health',
+    path: '/platform-health',
+    title: 'Platform health',
+    roles: ['ADMIN'],
+    component: PlatformHealthPage,
+  },
   { id: 'scooters', path: '/scooters', title: 'Scooters', roles: ['OPERATOR'], component: ScootersPage },
   {
     id: 'register-scooter',
@@ -27,6 +36,13 @@ export const PAGES = [
     title: 'Register scooter',
     roles: ['OPERATOR'],
     component: RegisterScooterPage,
+  },
+  {
+    id: 'register-store',
+    path: '/stores/new',
+    title: 'Register store',
+    roles: ['OPERATOR'],
+    component: RegisterStorePage,
   },
   {
     id: 'available-scooters',

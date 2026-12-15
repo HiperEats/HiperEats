@@ -345,6 +345,21 @@ jobs:
       - name: Scan the dependencies
         uses: ./.github/actions/dependency-scan
 
+  # Container image scanning (HE-864, Q6): the images of the backend, the frontend and the simulator
+  # are built from their Dockerfiles and scanned with Trivy, like the dependencies above: the job
+  # fails on a HIGH or CRITICAL vulnerability that already has a fixed version. Exceptions go to
+  # .trivyignore, each with its reason and an expiry date. The Trivy version and action pin are the
+  # same as in the dependency scan.
+  images:
+    name: Container images (vulnerability scan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build and scan the images
+        uses: ./.github/actions/image-scan
+
   # Xray traceability (HE-41): the backend tests linked to a story (@Requirement, or the @HE-n tag
   # of a Gherkin feature) become one Test Execution in Xray, in the Test Plan of the current
   # iteration. Tests that do not exist in Xray yet are created and linked to their story; tests
