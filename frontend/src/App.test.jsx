@@ -11,7 +11,11 @@ import { IN_ONE_HOUR, json, loggedInAs, renderAt, stubApi } from './test/helpers
  * for the chain manager and the admin).
  */
 const ROLES = [
-  { role: 'ADMIN', page: 'Accounts', menu: ['Accounts', 'Reports', 'Charges', 'Technology metrics'] },
+  {
+    role: 'ADMIN',
+    page: 'Accounts',
+    menu: ['Accounts', 'Platform health', 'Reports', 'Charges', 'Technology metrics'],
+  },
   {
     role: 'OPERATOR',
     page: 'Scooters',
