@@ -15,7 +15,7 @@ import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 import pt.ua.hipereats.FakePaymentGateway;
 
 /**
- * Steps of {@code HE-204_charge_overtime.feature}. The payment gateway is a fake that records the
+ * Steps of {@code HE-204_charge_overtime.feature} and {@code HE-205_charge_damage.feature}. The payment gateway is a fake that records the
  * charges it is asked for; the stored charges are read from the database, and the list of them through
  * the REST API.
  */
@@ -23,6 +23,7 @@ public class ChargeSteps {
 
     private final RestTestClient client;
     private final AccountSteps accounts;
+    private final TicketSteps tickets;
     private final FakePaymentGateway payments;
     private final JdbcClient jdbc;
 
@@ -30,9 +31,14 @@ public class ChargeSteps {
     private ResponseSpec listing;
 
     public ChargeSteps(
-            RestTestClient client, AccountSteps accounts, FakePaymentGateway payments, DataSource dataSource) {
+            RestTestClient client,
+            AccountSteps accounts,
+            TicketSteps tickets,
+            FakePaymentGateway payments,
+            DataSource dataSource) {
         this.client = client;
         this.accounts = accounts;
+        this.tickets = tickets;
         this.payments = payments;
         this.jdbc = JdbcClient.create(dataSource);
     }
@@ -102,6 +108,28 @@ public class ChargeSteps {
         listing.expectStatus()
                 .isOk()
                 .expectBody()
+                .jsonPath("$[0].amount")
+                .value(
+                        Number.class,
+                        amount -> assertThat(new BigDecimal(amount.toString()))
+                                .isEqualByComparingTo(BigDecimal.valueOf(euros)))
+                .jsonPath("$[0].status")
+                .isEqualTo(status);
+    }
+
+    @Then("the list has a damage charge of € {int} for the ticket with status {word}")
+    public void theListHasADamageChargeForTheTicket(int euros, String status) {
+        listing.expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.length()")
+                .isEqualTo(1)
+                .jsonPath("$[0].type")
+                .isEqualTo("DAMAGE")
+                .jsonPath("$[0].maintenanceTicketId")
+                .isEqualTo(tickets.ticketId())
+                .jsonPath("$[0].bookingId")
+                .isEmpty()
                 .jsonPath("$[0].amount")
                 .value(
                         Number.class,

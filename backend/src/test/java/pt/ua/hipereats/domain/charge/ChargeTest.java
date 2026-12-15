@@ -6,9 +6,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.math.BigDecimal;
 import java.time.Instant;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** The charge of the overtime of a use, billed to the chain (HE-204, BR7). */
+/** The charges billed to the chain: the overtime of a use (HE-204, BR7) and a damaged or missing scooter (HE-205, BR11). */
 class ChargeTest {
 
     private static final Instant AT = Instant.parse("2026-12-10T19:40:00Z");
@@ -66,5 +67,38 @@ class ChargeTest {
         Charge failed = Charge.overtime(7L, new BigDecimal("4.00"), AT).failed();
 
         assertThatThrownBy(() -> failed.paid("pi_test_123")).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    @Requirement("HE-205")
+    @DisplayName("BR11: a damage charge is pending, names its ticket and no use")
+    void whenADamageChargeIsCreated_thenItIsPendingWithItsTicketAndNoUse() {
+        Charge charge = Charge.damage(3L, new BigDecimal("600.00"), AT);
+
+        assertThat(charge.id()).isNull();
+        assertThat(charge.maintenanceTicketId()).isEqualTo(3L);
+        assertThat(charge.bookingId()).isNull();
+        assertThat(charge.type()).isEqualTo(ChargeType.DAMAGE);
+        assertThat(charge.amount()).isEqualByComparingTo("600.00");
+        assertThat(charge.status()).isEqualTo(ChargeStatus.PENDING);
+        assertThat(charge.createdAt()).isEqualTo(AT);
+    }
+
+    @Test
+    @Requirement("HE-205")
+    @DisplayName("BR11: a damage charge without its ticket is refused")
+    void whenADamageChargeHasNoTicket_thenItIsRefused() {
+        assertThatThrownBy(() -> new Charge(
+                        null, null, null, ChargeType.DAMAGE, new BigDecimal("600.00"), ChargeStatus.PENDING, null, AT))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @Requirement("HE-205")
+    @DisplayName("BR11: a damage charge is never linked to a use, so never to a courier")
+    void whenADamageChargeNamesAUse_thenItIsRefused() {
+        assertThatThrownBy(() -> new Charge(
+                        null, 7L, 3L, ChargeType.DAMAGE, new BigDecimal("600.00"), ChargeStatus.PENDING, null, AT))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

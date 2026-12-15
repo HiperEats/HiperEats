@@ -7,10 +7,15 @@ import { IN_ONE_HOUR, json, loggedInAs, renderAt, stubApi } from './test/helpers
 /**
  * The home page and the menu entries of each role (HE-184; "Register scooter" from HE-179; the
  * fleet state of HE-61 and the tickets of HE-62 are shared by two roles; the courier's shift, HE-214;
- * the courier's use, HE-34; the technology metrics of HE-485, for the chain manager and the admin).
+ * the courier's use, HE-34; the charges to the chain, HE-205, and the technology metrics of HE-485,
+ * for the chain manager and the admin).
  */
 const ROLES = [
-  { role: 'ADMIN', page: 'Accounts', menu: ['Accounts', 'Platform health', 'Technology metrics'] },
+  {
+    role: 'ADMIN',
+    page: 'Accounts',
+    menu: ['Accounts', 'Platform health', 'Reports', 'Charges', 'Technology metrics'],
+  },
   {
     role: 'OPERATOR',
     page: 'Scooters',
@@ -26,7 +31,7 @@ const ROLES = [
   },
   { role: 'COURIER', page: 'Available scooters', menu: ['Available scooters', 'My use', 'My shift'] },
   { role: 'TECHNICIAN', page: 'Tickets', menu: ['Fleet state', 'Tickets', 'Unlock commands'] },
-  { role: 'CHAIN_MANAGER', page: 'Reports', menu: ['Reports', 'Rules of use', 'Technology metrics'] },
+  { role: 'CHAIN_MANAGER', page: 'Reports', menu: ['Reports', 'Charges', 'Rules of use', 'Technology metrics'] },
 ]
 
 function logInWith(email, password) {
