@@ -62,6 +62,6 @@ public class ExpireReservationsService implements ExpireReservationsUseCase {
     }
 
     private boolean isExpiredReservation(Booking reservation) {
-        return !reservationRule.isValidAt(reservation.reservedAt(), clock.instant());
+        return !reservationRule.isValidAt(reservation, clock.instant());
     }
 }

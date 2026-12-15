@@ -10,6 +10,7 @@ import PlatformHealthPage from './pages/PlatformHealthPage'
 import RegisterScooterPage from './pages/RegisterScooterPage'
 import RegisterStorePage from './pages/RegisterStorePage'
 import ReportsPage from './pages/ReportsPage'
+import RulesOfUsePage from './pages/RulesOfUsePage'
 import ScootersPage from './pages/ScootersPage'
 import TechnologyMetricsPage from './pages/TechnologyMetricsPage'
 import TicketsPage from './pages/TicketsPage'
@@ -86,6 +87,13 @@ export const PAGES = [
   { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER', 'ADMIN'], component: ReportsPage },
   // HE-205: the overtime (BR7) and damage (BR11) charges to the chain; the backend lets these two roles list them.
   { id: 'charges', path: '/charges', title: 'Charges', roles: ['CHAIN_MANAGER', 'ADMIN'], component: ChargesPage },
+  {
+    id: 'rules-of-use',
+    path: '/rules-of-use',
+    title: 'Rules of use',
+    roles: ['CHAIN_MANAGER'],
+    component: RulesOfUsePage,
+  },
   {
     id: 'technology-metrics',
     path: '/technology-metrics',
