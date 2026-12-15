@@ -6,6 +6,7 @@ import MyShiftPage from './pages/MyShiftPage'
 import MyUsePage from './pages/MyUsePage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import RegisterScooterPage from './pages/RegisterScooterPage'
+import RulesOfUsePage from './pages/RulesOfUsePage'
 import ScootersPage from './pages/ScootersPage'
 import TechnologyMetricsPage from './pages/TechnologyMetricsPage'
 import TicketsPage from './pages/TicketsPage'
@@ -57,6 +58,13 @@ export const PAGES = [
     component: TicketsPage,
   },
   { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER'], component: PlaceholderPage },
+  {
+    id: 'rules-of-use',
+    path: '/rules-of-use',
+    title: 'Rules of use',
+    roles: ['CHAIN_MANAGER'],
+    component: RulesOfUsePage,
+  },
   {
     id: 'technology-metrics',
     path: '/technology-metrics',

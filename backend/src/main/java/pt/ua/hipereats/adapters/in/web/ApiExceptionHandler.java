@@ -17,6 +17,7 @@ import pt.ua.hipereats.application.DeliveryRequiredException;
 import pt.ua.hipereats.application.EmailAlreadyUsedException;
 import pt.ua.hipereats.application.IdentityProviderUnavailableException;
 import pt.ua.hipereats.application.InvalidCredentialsException;
+import pt.ua.hipereats.application.InvalidRulesOfUseException;
 import pt.ua.hipereats.application.NoActiveUseException;
 import pt.ua.hipereats.application.NotAnActiveTechnicianException;
 import pt.ua.hipereats.application.PasswordRejectedException;
@@ -80,6 +81,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(EmailAlreadyUsedException.class)
     ProblemDetail emailAlreadyUsed(EmailAlreadyUsedException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    /** Invalid rules of use (HE-483): the detail says which value and its limits. */
+    @ExceptionHandler(InvalidRulesOfUseException.class)
+    ProblemDetail invalidRulesOfUse(InvalidRulesOfUseException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
     /** Invalid data of a new account (HE-35): the detail says which. */
