@@ -14,6 +14,7 @@ import {
   stubApi,
   TECHNICIANS,
   TECHNOLOGY_METRICS,
+  UNLOCK_PENDING,
   USE_IN_PROGRESS,
 } from './api'
 
@@ -137,6 +138,14 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await page.goto('/maintenance-tickets')
     await expect(page.getByRole('table')).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'open, assigned and resolved tickets')
+  })
+
+  test('whenTheOperatorOpensTheUnlockCommands_thenTheListHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/scooters?unlockPending=true': UNLOCK_PENDING })
+    await logInAs(page, 'OPERATOR')
+    await page.goto('/unlock-commands')
+    await expect(page.getByRole('list', { name: 'Unlock commands' })).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'two unacknowledged unlock commands')
   })
 
   test('whenTheCourierSearchesAvailableScooters_thenTheResultsHaveNoSeriousViolations', async ({ page }, testInfo) => {
