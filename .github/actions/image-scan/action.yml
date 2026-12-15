@@ -1,0 +1,62 @@
+name: Container image vulnerability scan
+description: >
+  Builds the backend, frontend and simulator images from their Dockerfiles and scans each one with
+  Trivy, and fails on a HIGH or CRITICAL vulnerability that already has a fixed version. Used by the
+  images job of ci.yml and by the daily scan (HE-864). The caller checks out the repository first.
+
+# Practice Q6: container images scanned on every build, and every day on dev.
+# Exceptions go to .trivyignore at the repository root, each with its reason and an expiry date.
+# The job names of ci.yml and of the daily scan stay in the callers: the rulesets require them.
+
+runs:
+  using: composite
+  steps:
+    - name: Build the images
+      shell: bash
+      run: |
+        docker build --tag hipereats-backend:scan backend
+        docker build --tag hipereats-frontend:scan frontend
+        docker build --tag hipereats-simulator:scan simulator
+
+    # The action is pinned to a full commit SHA, as in the dependency scan. The Trivy version below
+    # is updated by hand.
+    - name: Scan the backend image
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      with:
+        version: v0.76.2
+        scan-type: image
+        scan-ref: hipereats-backend:scan
+        scanners: vuln
+        severity: HIGH,CRITICAL
+        ignore-unfixed: true
+        trivyignores: .trivyignore
+        exit-code: "1"
+
+    # The backend scan above installs Trivy and its vulnerability database. The frontend and the
+    # simulator scans reuse them (skip-setup-trivy), with the cache off so that the database is not
+    # restored again over the one the first scan updated.
+    - name: Scan the frontend image
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      with:
+        skip-setup-trivy: true
+        cache: "false"
+        scan-type: image
+        scan-ref: hipereats-frontend:scan
+        scanners: vuln
+        severity: HIGH,CRITICAL
+        ignore-unfixed: true
+        trivyignores: .trivyignore
+        exit-code: "1"
+
+    - name: Scan the simulator image
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      with:
+        skip-setup-trivy: true
+        cache: "false"
+        scan-type: image
+        scan-ref: hipereats-simulator:scan
+        scanners: vuln
+        severity: HIGH,CRITICAL
+        ignore-unfixed: true
+        trivyignores: .trivyignore
+        exit-code: "1"
