@@ -23,7 +23,10 @@ import pt.ua.hipereats.domain.account.UserAccount;
 import pt.ua.hipereats.domain.charge.Charge;
 import pt.ua.hipereats.domain.fleet.ScooterState;
 
-/** The charges to the chain on the real PostgreSQL, with the scooter and the store of their use (HE-206). */
+/**
+ * The charges to the chain on the real PostgreSQL, with the scooter and the store of their use or, for a damage
+ * charge (HE-205, BR11), of their maintenance ticket (HE-206).
+ */
 @IntegrationTest
 class JpaChargeRepositoryIT {
 
@@ -69,6 +72,15 @@ class JpaChargeRepositoryIT {
                 .single();
     }
 
+    /** A maintenance ticket of the scooter {@code code}, as the one a damage charge is for (BR11). */
+    private long ticketOf(String code) {
+        return jdbc.sql("INSERT INTO maintenance_tickets (scooter_code, reason, status, opened_at, due_at)"
+                        + " VALUES (:code, 'LOW_BATTERY', 'OPEN', now(), now() + INTERVAL '2 hours') RETURNING id")
+                .param("code", code)
+                .query(Long.class)
+                .single();
+    }
+
     @Test
     @Requirement("HE-206")
     void whenTheChargesAreListed_thenTheMostRecentIsFirst() {
@@ -79,7 +91,8 @@ class JpaChargeRepositoryIT {
         charges.save(Charge.overtime(later, new BigDecimal("4.00"), ENDED_LATER));
 
         assertThat(charges.findAllNewestFirst())
-                .filteredOn(row -> Set.of(earlier, later).contains(row.charge().bookingId()))
+                .filteredOn(row -> row.charge().bookingId() != null
+                        && Set.of(earlier, later).contains(row.charge().bookingId()))
                 .extracting(row -> row.charge().bookingId())
                 .containsExactly(later, earlier);
     }
@@ -94,7 +107,22 @@ class JpaChargeRepositoryIT {
         charges.save(Charge.overtime(use, new BigDecimal("2.00"), ENDED_EARLIER));
 
         assertThat(charges.findAllNewestFirst())
-                .filteredOn(row -> row.charge().bookingId() == use)
+                .filteredOn(row -> Long.valueOf(use).equals(row.charge().bookingId()))
+                .extracting(row -> row.scooterCode(), row -> row.storeName())
+                .containsExactly(tuple(code, store));
+    }
+
+    @Test
+    @Requirement("HE-206")
+    void whenADamageChargeIsListed_thenItKeepsTheScooterAndTheStoreOfItsTicket() {
+        String store = "Viseu-" + UUID.randomUUID();
+        long storeId = data.createStore(store, 10);
+        String code = data.addScooter(storeId, ScooterState.MAINTENANCE);
+        long ticket = ticketOf(code);
+        charges.save(Charge.damage(ticket, new BigDecimal("600.00"), ENDED_EARLIER));
+
+        assertThat(charges.findAllNewestFirst())
+                .filteredOn(row -> Long.valueOf(ticket).equals(row.charge().maintenanceTicketId()))
                 .extracting(row -> row.scooterCode(), row -> row.storeName())
                 .containsExactly(tuple(code, store));
     }

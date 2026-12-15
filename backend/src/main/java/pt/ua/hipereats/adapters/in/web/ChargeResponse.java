@@ -9,13 +9,15 @@ import pt.ua.hipereats.domain.charge.ChargeStatus;
 import pt.ua.hipereats.domain.charge.ChargeType;
 
 /**
- * A charge to the hypermarket chain (HE-204, BR7). {@code chargedTo} is always {@code CHAIN}: nothing is
- * ever charged to a courier. {@code scooterCode} and {@code storeName} are the scooter and the store of the
- * use the charge is for (HE-206).
+ * A charge to the hypermarket chain (HE-204, BR7; HE-205, BR11). {@code chargedTo} is always {@code CHAIN}:
+ * nothing is ever charged to a courier. An overtime charge names its use, a damage charge its ticket; the other
+ * one is null. {@code scooterCode} and {@code storeName} are the scooter and the store the charge is for
+ * (HE-206).
  */
 public record ChargeResponse(
         long id,
-        long bookingId,
+        Long bookingId,
+        Long maintenanceTicketId,
         ChargeType type,
         BigDecimal amount,
         String currency,
@@ -31,17 +33,29 @@ public record ChargeResponse(
         Instant createdAt) {
 
     static ChargeResponse from(ChargeListing listing) {
-        Charge charge = listing.charge();
+        return from(listing.charge(), listing.scooterCode(), listing.storeName());
+    }
+
+    /**
+     * A charge on its own, as the closing of a ticket returns it (HE-203, BR11): that answer already names the
+     * scooter in the ticket, so the scooter and the store are left null.
+     */
+    static ChargeResponse from(Charge charge) {
+        return from(charge, null, null);
+    }
+
+    private static ChargeResponse from(Charge charge, String scooterCode, String storeName) {
         return new ChargeResponse(
                 charge.id(),
                 charge.bookingId(),
+                charge.maintenanceTicketId(),
                 charge.type(),
                 charge.amount(),
                 "EUR",
                 charge.status(),
                 "CHAIN",
-                listing.scooterCode(),
-                listing.storeName(),
+                scooterCode,
+                storeName,
                 charge.createdAt());
     }
 }

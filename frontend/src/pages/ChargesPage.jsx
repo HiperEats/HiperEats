@@ -1,11 +1,22 @@
-import { useEffect, useId, useState } from 'react'
-import { apiFetch } from '../api/client'
+import { useEffect, useState } from 'react'
+import { apiFetch, problemMessage } from '../api/client'
 import './ChargesPage.css'
 
-const LOAD_FAILED = 'The charges could not be loaded. Try again.'
-const NONE_YET = 'There are no charges to the chain yet.'
+// The charges to the hypermarket chain (HE-205, with the overtime charges of HE-204): the overtime of a use
+// (BR7) and a scooter damaged by negligence or missing when its ticket was closed (BR11). They come from
+// GET /api/v1/charges, the most recent first, for the chain manager and the admin. Nothing is ever charged
+// to a courier. Each charge shows the scooter and the store it is for (HE-206).
 
-const LISBON_TIME = new Intl.DateTimeFormat('en-GB', {
+const CHARGES = '/api/v1/charges'
+const LOAD_FAILED = 'The charges could not be read. Try again.'
+const NO_CHARGES = 'There are no charges to the chain.'
+const BILLED_TO_CHAIN = 'Every charge is billed to the hypermarket chain, never to a courier.'
+
+const TYPES = { OVERTIME: 'Overtime', DAMAGE: 'Damage' }
+const STATUSES = { PENDING: 'Pending', PAID: 'Paid', FAILED: 'Failed' }
+
+/** When a charge was created, in Europe/Lisbon, whatever the zone of the browser. */
+const LISBON_DATE_TIME = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/Lisbon',
   day: 'numeric',
   month: 'short',
@@ -15,81 +26,73 @@ const LISBON_TIME = new Intl.DateTimeFormat('en-GB', {
   hourCycle: 'h23',
 })
 
-const TYPE_NAMES = { OVERTIME: 'Overtime' }
-const STATUS_NAMES = { PENDING: 'Pending', PAID: 'Paid', FAILED: 'Failed' }
-
-/** "€4.00": the amount of a charge, in euros (BR7). */
+/** "€600.00": the amounts are in euros with 2 decimals. */
 function euros(amount) {
   return `€${Number(amount).toFixed(2)}`
 }
 
-function Charge({ charge }) {
+/** What the charge is for: the use of an overtime charge, the ticket of a damage charge. */
+function subjectOf(charge) {
+  if (charge.maintenanceTicketId != null) {
+    return `Ticket ${charge.maintenanceTicketId}`
+  }
+  return `Use ${charge.bookingId}`
+}
+
+/** The total paid, and how many charges Stripe has not paid (FAILED) or not answered yet (PENDING). */
+function summaryOf(charges) {
+  const paid = charges
+    .filter((charge) => charge.status === 'PAID')
+    .reduce((total, charge) => total + Number(charge.amount), 0)
+  const count = (status) => charges.filter((charge) => charge.status === status).length
+  return { paid, failed: count('FAILED'), pending: count('PENDING') }
+}
+
+/** Reads the charges: { list } when the answer is OK, { failed } with the message to show otherwise. */
+async function readCharges() {
+  try {
+    const response = await apiFetch(CHARGES)
+    if (response.ok) {
+      return { list: await response.json() }
+    }
+    return { failed: await problemMessage(response, LOAD_FAILED) }
+  } catch {
+    return { failed: LOAD_FAILED }
+  }
+}
+
+function ChargeRow({ charge }) {
   return (
-    <li className="charge">
-      <div className="charge-header">
-        <span className="charge-amount" data-testid="charge-amount">
-          {euros(charge.amount)}
+    <tr data-testid={`charge-${charge.id}`}>
+      <th scope="row">{charge.id}</th>
+      <td>{TYPES[charge.type] ?? charge.type}</td>
+      <td>{subjectOf(charge)}</td>
+      <td>{charge.scooterCode}</td>
+      <td>{charge.storeName}</td>
+      <td className="charge-amount">{euros(charge.amount)}</td>
+      <td>
+        <span className={`charge-status charge-${charge.status.toLowerCase()}`}>
+          {STATUSES[charge.status] ?? charge.status}
         </span>
-        <span className={`charge-status charge-status-${charge.status.toLowerCase()}`} data-testid="charge-status">
-          {STATUS_NAMES[charge.status] ?? charge.status}
-        </span>
-      </div>
-      <dl className="charge-details">
-        <div>
-          <dt>Type</dt>
-          <dd data-testid="charge-type">{TYPE_NAMES[charge.type] ?? charge.type}</dd>
-        </div>
-        <div>
-          <dt>Scooter</dt>
-          <dd data-testid="charge-scooter">{charge.scooterCode}</dd>
-        </div>
-        <div>
-          <dt>Store</dt>
-          <dd data-testid="charge-store">{charge.storeName}</dd>
-        </div>
-        <div>
-          <dt>Date</dt>
-          <dd>
-            <time dateTime={charge.createdAt} data-testid="charge-date">
-              {LISBON_TIME.format(new Date(charge.createdAt))}
-            </time>
-          </dd>
-        </div>
-      </dl>
-    </li>
+      </td>
+      <td>{LISBON_DATE_TIME.format(new Date(charge.createdAt))}</td>
+    </tr>
   )
 }
 
-/**
- * The charges to the hypermarket chain (HE-206, US26): the type, amount, status, scooter, store and
- * date of each one, the most recent first, as the API sends them. Only the chain manager and the
- * admin open it; the backend checks the role on every call.
- */
 export default function ChargesPage({ title }) {
-  const titleId = useId()
-  const [charges, setCharges] = useState(null)
-  const [error, setError] = useState(null)
+  const [charges, setCharges] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [message, setMessage] = useState(null)
 
   useEffect(() => {
     let current = true
     async function load() {
-      try {
-        const response = await apiFetch('/api/v1/charges')
-        if (response.status === 401) {
-          return
-        }
-        if (!response.ok) {
-          throw new Error(LOAD_FAILED)
-        }
-        const list = await response.json()
-        if (current) {
-          setCharges(list)
-          setError(null)
-        }
-      } catch {
-        if (current) {
-          setError(LOAD_FAILED)
-        }
+      const result = await readCharges()
+      if (current) {
+        setCharges(result.list ?? [])
+        setMessage(result.failed ?? null)
+        setLoading(false)
       }
     }
     void load()
@@ -98,22 +101,57 @@ export default function ChargesPage({ title }) {
     }
   }, [])
 
+  const summary = summaryOf(charges)
+
   return (
     <section className="charges-page">
-      <h2 id={titleId}>{title}</h2>
-      {error && (
-        <p role="alert" className="error" data-testid="charges-error">
-          {error}
+      <h2>{title}</h2>
+      <p>{BILLED_TO_CHAIN}</p>
+      {message && (
+        <p role="alert" className="error" data-testid="charges-message">
+          {message}
         </p>
       )}
-      {charges === null && !error && <p>Loading the charges…</p>}
-      {charges?.length === 0 && <p>{NONE_YET}</p>}
-      {charges?.length > 0 && (
-        <ol className="charges" aria-labelledby={titleId}>
-          {charges.map((charge) => (
-            <Charge key={charge.id} charge={charge} />
-          ))}
-        </ol>
+      {!loading && !message && charges.length === 0 && <p>{NO_CHARGES}</p>}
+      {charges.length > 0 && (
+        <>
+          <dl className="charges-summary" data-testid="charges-summary">
+            <div>
+              <dt>Paid: </dt>
+              <dd>{euros(summary.paid)}</dd>
+            </div>
+            <div>
+              <dt>Failed: </dt>
+              <dd>{summary.failed}</dd>
+            </div>
+            <div>
+              <dt>Pending: </dt>
+              <dd>{summary.pending}</dd>
+            </div>
+          </dl>
+          <table>
+            <caption className="visually-hidden">Charges to the chain, the most recent first</caption>
+            <thead>
+              <tr>
+                <th scope="col">Charge</th>
+                <th scope="col">Type</th>
+                <th scope="col">For</th>
+                <th scope="col">Scooter</th>
+                <th scope="col">Store</th>
+                <th scope="col" className="charge-amount">
+                  Amount
+                </th>
+                <th scope="col">Status</th>
+                <th scope="col">Created</th>
+              </tr>
+            </thead>
+            <tbody>
+              {charges.map((charge) => (
+                <ChargeRow key={charge.id} charge={charge} />
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
     </section>
   )

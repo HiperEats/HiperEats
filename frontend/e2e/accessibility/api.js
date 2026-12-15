@@ -55,6 +55,7 @@ export const OPEN_TICKETS = [
     openedAt: '2026-12-10T11:00:00Z',
     dueAt: '2026-12-10T13:00:00Z',
     slaStatus: 'BREACHED',
+    closable: true,
     technicianId: 8,
     technicianName: 'Tiago',
   },
@@ -85,46 +86,6 @@ export const OPEN_TICKETS = [
     slaStatus: 'ON_TIME',
     technicianId: null,
     technicianName: null,
-  },
-]
-
-/** The charges to the chain of HE-206, the most recent first: one of each status. */
-export const CHARGES = [
-  {
-    id: 3,
-    bookingId: 9,
-    type: 'OVERTIME',
-    amount: 2,
-    currency: 'EUR',
-    status: 'PENDING',
-    chargedTo: 'CHAIN',
-    scooterCode: 'AV-05',
-    storeName: 'Aveiro',
-    createdAt: '2026-12-11T10:00:00Z',
-  },
-  {
-    id: 2,
-    bookingId: 7,
-    type: 'OVERTIME',
-    amount: 4,
-    currency: 'EUR',
-    status: 'PAID',
-    chargedTo: 'CHAIN',
-    scooterCode: 'AV-02',
-    storeName: 'Aveiro',
-    createdAt: '2026-12-10T21:00:00Z',
-  },
-  {
-    id: 1,
-    bookingId: 5,
-    type: 'OVERTIME',
-    amount: 2,
-    currency: 'EUR',
-    status: 'FAILED',
-    chargedTo: 'CHAIN',
-    scooterCode: 'IL-01',
-    storeName: 'Ílhavo',
-    createdAt: '2026-12-09T20:15:00Z',
   },
 ]
 
@@ -207,6 +168,75 @@ export const MAINTENANCE_TICKETS = [
   { id: 1, scooterCode: 'AV-04', reason: 'LOW_BATTERY', status: 'OPEN', technicianId: null },
   { id: 2, scooterCode: 'AV-05', reason: 'FAULT', status: 'ASSIGNED', technicianId: 22 },
   { id: 3, scooterCode: 'AV-06', reason: 'LOW_BATTERY', status: 'RESOLVED', technicianId: 21 },
+]
+
+/** The business KPIs of two stores in November 2026 (HE-484); Ílhavo has no data, so its KPIs are zero. */
+export const BUSINESS_KPIS = [
+  {
+    storeId: 1,
+    storeName: 'Aveiro',
+    from: '2026-11-01',
+    to: '2026-11-30',
+    uses: 45,
+    usesPerDay: 1.5,
+    utilizationPercent: 3.13,
+    slaCompliancePercent: 87.5,
+    averageTimeToRepairMinutes: 95,
+  },
+  {
+    storeId: 2,
+    storeName: 'Ílhavo',
+    from: '2026-11-01',
+    to: '2026-11-30',
+    uses: 0,
+    usesPerDay: 0,
+    utilizationPercent: 0,
+    slaCompliancePercent: null,
+    averageTimeToRepairMinutes: 0,
+  },
+]
+
+/** The charges to the chain (HE-205): a damage charge paid, an overtime one Stripe refused, one pending. */
+export const CHARGES = [
+  {
+    id: 3,
+    bookingId: null,
+    maintenanceTicketId: 1,
+    type: 'DAMAGE',
+    amount: 900,
+    currency: 'EUR',
+    status: 'PAID',
+    chargedTo: 'CHAIN',
+    scooterCode: 'AV-03',
+    storeName: 'Aveiro',
+    createdAt: '2026-12-13T15:05:00Z',
+  },
+  {
+    id: 2,
+    bookingId: 7,
+    maintenanceTicketId: null,
+    type: 'OVERTIME',
+    amount: 2.5,
+    currency: 'EUR',
+    status: 'FAILED',
+    chargedTo: 'CHAIN',
+    scooterCode: 'AV-02',
+    storeName: 'Aveiro',
+    createdAt: '2026-12-12T18:40:00Z',
+  },
+  {
+    id: 1,
+    bookingId: 5,
+    maintenanceTicketId: null,
+    type: 'OVERTIME',
+    amount: 0.5,
+    currency: 'EUR',
+    status: 'PENDING',
+    chargedTo: 'CHAIN',
+    scooterCode: 'IL-01',
+    storeName: 'Ílhavo',
+    createdAt: '2026-12-12T10:15:00Z',
+  },
 ]
 
 /** The active technicians an operator can assign a ticket to (HE-202). */

@@ -5,10 +5,10 @@ import FleetStatePage from './pages/FleetStatePage'
 import MaintenanceTicketsPage from './pages/MaintenanceTicketsPage'
 import MyShiftPage from './pages/MyShiftPage'
 import MyUsePage from './pages/MyUsePage'
-import PlaceholderPage from './pages/PlaceholderPage'
 import PlatformHealthPage from './pages/PlatformHealthPage'
 import RegisterScooterPage from './pages/RegisterScooterPage'
 import RegisterStorePage from './pages/RegisterStorePage'
+import ReportsPage from './pages/ReportsPage'
 import ScootersPage from './pages/ScootersPage'
 import TechnologyMetricsPage from './pages/TechnologyMetricsPage'
 import TicketsPage from './pages/TicketsPage'
@@ -81,20 +81,16 @@ export const PAGES = [
     roles: ['OPERATOR', 'TECHNICIAN'],
     component: UnlockCommandsPage,
   },
-  { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER'], component: PlaceholderPage },
+  { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER', 'ADMIN'], component: ReportsPage },
+  // HE-205: the overtime (BR7) and damage (BR11) charges to the chain, with the scooter and the store of each (HE-206);
+  // the backend lets these two roles list them.
+  { id: 'charges', path: '/charges', title: 'Charges', roles: ['CHAIN_MANAGER', 'ADMIN'], component: ChargesPage },
   {
     id: 'technology-metrics',
     path: '/technology-metrics',
     title: 'Technology metrics',
     roles: ['CHAIN_MANAGER', 'ADMIN'],
     component: TechnologyMetricsPage,
-  },
-  {
-    id: 'charges',
-    path: '/charges',
-    title: 'Charges to the chain',
-    roles: ['CHAIN_MANAGER', 'ADMIN'],
-    component: ChargesPage,
   },
 ]
 

@@ -66,7 +66,7 @@ class ChargeControllerTest {
 
         assertThat(result).hasStatus(HttpStatus.OK);
         assertThat(result).bodyJson().isStrictlyEqualTo("""
-                [{"id": 7, "bookingId": 12, "type": "OVERTIME", "amount": 4.00, "currency": "EUR",
+                [{"id": 7, "bookingId": 12, "maintenanceTicketId": null, "type": "OVERTIME", "amount": 4.00, "currency": "EUR",
                   "status": "PAID", "chargedTo": "CHAIN", "scooterCode": "AV-01", "storeName": "Aveiro",
                   "createdAt": "2026-12-14T10:00:00Z"}]
                 """);
