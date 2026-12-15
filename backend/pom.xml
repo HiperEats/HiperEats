@@ -124,6 +124,13 @@
 			<scope>test</scope>
 		</dependency>
 		<!-- Waiting in tests until a condition holds, instead of a fixed sleep. -->
+		<!-- Contract test of the public GBFS feed against the official JSON schemas (HE-873, T9). -->
+		<dependency>
+			<groupId>com.networknt</groupId>
+			<artifactId>json-schema-validator</artifactId>
+			<version>3.0.9</version>
+			<scope>test</scope>
+		</dependency>
 		<dependency>
 			<groupId>org.awaitility</groupId>
 			<artifactId>awaitility</artifactId>
