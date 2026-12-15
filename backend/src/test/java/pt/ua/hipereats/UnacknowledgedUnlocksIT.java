@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -142,6 +143,19 @@ class UnacknowledgedUnlocksIT {
 
     @Test
     @Requirement("HE-63")
+    @DisplayName("BR12: a scooter given up twice is listed once, with its later command")
+    void whenTwoCommandsOfAScooterAreUnacknowledged_thenTheScooterIsListedOnceWithTheLaterOne() {
+        String scooter = aScooter();
+        command(scooter, "UNACKNOWLEDGED", NOON);
+        command(scooter, "UNACKNOWLEDGED", NOON.plusSeconds(3600));
+
+        assertThat(listed())
+                .extracting(Listed::scooterCode, Listed::firstSentAt)
+                .containsExactly(tuple(scooter, NOON.plusSeconds(3600)));
+    }
+
+    @Test
+    @Requirement("HE-63")
     @DisplayName("BR12: the scooter that has waited longest comes first")
     void whenSeveralScootersAreListed_thenTheLongestWaitingComesFirst() {
         String later = aScooter();
@@ -175,8 +189,7 @@ class UnacknowledgedUnlocksIT {
 
         assertThat(listed())
                 .extracting(Listed::scooterCode)
-                .containsExactly(
-                        first.compareTo(second) < 0 ? first : second, first.compareTo(second) < 0 ? second : first);
+                .containsExactlyElementsOf(Stream.of(first, second).sorted().toList());
     }
 
     @Test
