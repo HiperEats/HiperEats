@@ -175,6 +175,32 @@ describe('Rules of use page', () => {
       expect(await screen.findByTestId('rules-failure')).toHaveTextContent('The rules of use could not be saved')
     })
 
+    it('while the rules are being saved, the fields cannot be edited, so the page never confirms a value that was not saved', async () => {
+      let answer
+      await openAsChainManager({
+        [RULES]: (request) =>
+          request?.method === 'PUT'
+            ? new Promise((resolve) => {
+                answer = () => resolve(json(200, { reservationValidityMinutes: 10, lowBatteryAlertLevelPercent: 15 }))
+              })
+            : json(200, DEFAULTS),
+      })
+      const validity = screen.getByLabelText('Reservation validity (minutes)')
+      const alertLevel = screen.getByLabelText('Low-battery alert level (%)')
+
+      fillIn({ validity: '10' })
+      save()
+      await waitFor(() => expect(validity).toBeDisabled())
+      expect(alertLevel).toBeDisabled()
+      fillIn({ validity: '30' })
+      answer()
+
+      expect(await screen.findByTestId('rules-saved')).toHaveTextContent('Rules of use saved.')
+      expect(validity).toHaveValue('10')
+      expect(validity).toBeEnabled()
+      expect(alertLevel).toBeEnabled()
+    })
+
     it('when a value is edited after saving, the confirmation goes away', async () => {
       await openAsChainManager({
         [RULES]: (request) => (request?.method === 'PUT' ? json(200, DEFAULTS) : json(200, DEFAULTS)),

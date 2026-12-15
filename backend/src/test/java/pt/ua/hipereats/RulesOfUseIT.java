@@ -109,4 +109,42 @@ class RulesOfUseIT {
                         .single())
                 .isZero();
     }
+
+    @Test
+    @Requirement("HE-483")
+    @DisplayName("BR5, BR8: a fractional value is refused, not cut to a whole number, and the rules stay")
+    void whenAValueHasADecimalPart_then400AndTheRulesStayTheSame() {
+        change(10, 20);
+
+        for (String body : new String[] {
+            "{\"reservationValidityMinutes\": 60.9, \"lowBatteryAlertLevelPercent\": 99.9}",
+            "{\"reservationValidityMinutes\": 30.5, \"lowBatteryAlertLevelPercent\": 20}",
+            "{\"reservationValidityMinutes\": 30, \"lowBatteryAlertLevelPercent\": 20.5}"
+        }) {
+            client.put()
+                    .uri("/api/v1/rules")
+                    .header("Authorization", "Bearer " + chainManagerToken)
+                    .header("Content-Type", "application/json")
+                    .body(body)
+                    .exchange()
+                    .expectStatus()
+                    .isBadRequest();
+        }
+
+        assertThat(jdbc.sql("SELECT count(*) FROM rules_of_use")
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(1);
+        client.get()
+                .uri("/api/v1/rules")
+                .header("Authorization", "Bearer " + chainManagerToken)
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.reservationValidityMinutes")
+                .isEqualTo(10)
+                .jsonPath("$.lowBatteryAlertLevelPercent")
+                .isEqualTo(20);
+    }
 }
