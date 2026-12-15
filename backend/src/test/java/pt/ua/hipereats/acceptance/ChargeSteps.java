@@ -25,6 +25,7 @@ public class ChargeSteps {
     private final AccountSteps accounts;
     private final TicketSteps tickets;
     private final FakePaymentGateway payments;
+    private final SeeAvailableScootersSteps fleet;
     private final JdbcClient jdbc;
 
     /** The response of the last listing of the charges. */
@@ -35,11 +36,13 @@ public class ChargeSteps {
             AccountSteps accounts,
             TicketSteps tickets,
             FakePaymentGateway payments,
+            SeeAvailableScootersSteps fleet,
             DataSource dataSource) {
         this.client = client;
         this.accounts = accounts;
         this.tickets = tickets;
         this.payments = payments;
+        this.fleet = fleet;
         this.jdbc = JdbcClient.create(dataSource);
     }
 
@@ -148,6 +151,51 @@ public class ChargeSteps {
                 .value(
                         List.class,
                         chargedTo -> assertThat(chargedTo).isNotEmpty().containsOnly("CHAIN"));
+    }
+
+    @Then("the first charge of the list is of type {word} for scooter {string} from store {string}")
+    public void theFirstChargeOfTheListIsOf(String type, String scooter, String store) {
+        listing.expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$[0].type")
+                .isEqualTo(type)
+                .jsonPath("$[0].scooterCode")
+                .isEqualTo(fleet.code(scooter))
+                .jsonPath("$[0].storeName")
+                .isEqualTo(storeNameOf(store));
+    }
+
+    @Then("the first charge of the list has a date")
+    public void theFirstChargeOfTheListHasADate() {
+        listing.expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$[0].createdAt")
+                .value(String.class, createdAt -> assertThat(createdAt).isNotBlank());
+    }
+
+    @When("the admin lists the charges")
+    public void theAdminListsTheCharges() {
+        accounts.lastResponse(list(accounts.accessToken()));
+    }
+
+    @When("the technician lists the charges")
+    public void theTechnicianListsTheCharges() {
+        accounts.lastResponse(list(accounts.accessToken()));
+    }
+
+    @When("someone without a token lists the charges")
+    public void someoneWithoutATokenListsTheCharges() {
+        accounts.lastResponse(client.get().uri("/api/v1/charges").exchange());
+    }
+
+    /** The name the store of this feature name has in the database; the features name stores by a short name. */
+    private String storeNameOf(String featureStore) {
+        return jdbc.sql("SELECT name FROM stores WHERE id = :id")
+                .param("id", fleet.store(featureStore))
+                .query(String.class)
+                .single();
     }
 
     private ResponseSpec list(String token) {

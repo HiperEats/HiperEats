@@ -371,6 +371,15 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expectNoSeriousViolations(page, testInfo, 'technology metrics unavailable')
   })
 
+  /** HE-206: the charges to the chain could not be loaded (US26). */
+  test('whenTheChargesCannotBeLoaded_thenTheErrorHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/charges': reply(500, { title: 'Internal Server Error', status: 500 }) })
+    await logInAs(page, 'ADMIN')
+    await page.goto('/charges')
+    await expect(page.getByTestId('charges-message')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'charges not loaded')
+  })
+
   test('whenARoleOpensAPageOfAnotherRole_thenTheForbiddenPageHasNoSeriousViolations', async ({ page }, testInfo) => {
     await stubApi(page)
     await logInAs(page, 'COURIER')

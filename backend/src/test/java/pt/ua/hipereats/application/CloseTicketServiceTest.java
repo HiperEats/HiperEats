@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionOperations;
 import pt.ua.hipereats.FakePaymentGateway;
 import pt.ua.hipereats.application.port.in.ClosedTicket;
+import pt.ua.hipereats.application.port.out.ChargeAtStore;
 import pt.ua.hipereats.application.port.out.ChargeRepository;
 import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
@@ -385,8 +386,10 @@ class CloseTicketServiceTest {
         }
 
         @Override
-        public List<Charge> findAllNewestFirst() {
-            return List.copyOf(charges);
+        public List<ChargeAtStore> findAllNewestFirst() {
+            return charges.stream()
+                    .map(charge -> new ChargeAtStore(charge, "AV-01", "Aveiro"))
+                    .toList();
         }
 
         @Override

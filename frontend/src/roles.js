@@ -85,7 +85,8 @@ export const PAGES = [
     component: UnlockCommandsPage,
   },
   { id: 'reports', path: '/reports', title: 'Reports', roles: ['CHAIN_MANAGER', 'ADMIN'], component: ReportsPage },
-  // HE-205: the overtime (BR7) and damage (BR11) charges to the chain; the backend lets these two roles list them.
+  // HE-205: the overtime (BR7) and damage (BR11) charges to the chain, with the scooter and the store of each (HE-206);
+  // the backend lets these two roles list them.
   { id: 'charges', path: '/charges', title: 'Charges', roles: ['CHAIN_MANAGER', 'ADMIN'], component: ChargesPage },
   {
     id: 'rules-of-use',

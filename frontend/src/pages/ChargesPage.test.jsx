@@ -17,6 +17,8 @@ const DAMAGE = {
   currency: 'EUR',
   status: 'PAID',
   chargedTo: 'CHAIN',
+  scooterCode: 'AV-03',
+  storeName: 'Aveiro',
   createdAt: '2026-12-13T15:05:00Z',
 }
 
@@ -29,6 +31,8 @@ const OVERTIME = {
   currency: 'EUR',
   status: 'FAILED',
   chargedTo: 'CHAIN',
+  scooterCode: 'IL-01',
+  storeName: 'Ílhavo',
   createdAt: '2026-07-01T09:30:00Z',
 }
 
@@ -67,6 +71,19 @@ describe('Charges page', () => {
         expect(request.headers.get('Authorization')).toBe(`Bearer token-of-${role}`)
       },
     )
+  })
+
+  it('shows the scooter and the store of each charge, whether it is for a use or a ticket (HE-206)', async () => {
+    openAs('CHAIN_MANAGER')
+
+    const damage = within(await screen.findByTestId('charge-12'))
+    expect(screen.getByRole('columnheader', { name: 'Scooter' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Store' })).toBeInTheDocument()
+    expect(damage.getByText('AV-03')).toBeInTheDocument()
+    expect(damage.getByText('Aveiro')).toBeInTheDocument()
+    const overtime = within(screen.getByTestId('charge-11'))
+    expect(overtime.getByText('IL-01')).toBeInTheDocument()
+    expect(overtime.getByText('Ílhavo')).toBeInTheDocument()
   })
 
   it('when a scooter was damaged or missing, shows the damage charge with its ticket, its amount and that it was paid (BR11)', async () => {

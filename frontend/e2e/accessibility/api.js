@@ -199,7 +199,6 @@ export const BUSINESS_KPIS = [
   },
 ]
 
-/** The active technicians an operator can assign a ticket to (HE-202). */
 /** The charges to the chain (HE-205): a damage charge paid, an overtime one Stripe refused, one pending. */
 export const CHARGES = [
   {
@@ -211,6 +210,8 @@ export const CHARGES = [
     currency: 'EUR',
     status: 'PAID',
     chargedTo: 'CHAIN',
+    scooterCode: 'AV-03',
+    storeName: 'Aveiro',
     createdAt: '2026-12-13T15:05:00Z',
   },
   {
@@ -222,6 +223,8 @@ export const CHARGES = [
     currency: 'EUR',
     status: 'FAILED',
     chargedTo: 'CHAIN',
+    scooterCode: 'AV-02',
+    storeName: 'Aveiro',
     createdAt: '2026-12-12T18:40:00Z',
   },
   {
@@ -233,10 +236,13 @@ export const CHARGES = [
     currency: 'EUR',
     status: 'PENDING',
     chargedTo: 'CHAIN',
+    scooterCode: 'IL-01',
+    storeName: 'Ílhavo',
     createdAt: '2026-12-12T10:15:00Z',
   },
 ]
 
+/** The active technicians an operator can assign a ticket to (HE-202). */
 export const TECHNICIANS = [
   { id: 21, name: 'Ana Costa', email: 'ana@example.test' },
   { id: 22, name: null, email: 'bruno@example.test' },

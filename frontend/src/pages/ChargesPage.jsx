@@ -5,7 +5,7 @@ import './ChargesPage.css'
 // The charges to the hypermarket chain (HE-205, with the overtime charges of HE-204): the overtime of a use
 // (BR7) and a scooter damaged by negligence or missing when its ticket was closed (BR11). They come from
 // GET /api/v1/charges, the most recent first, for the chain manager and the admin. Nothing is ever charged
-// to a courier.
+// to a courier. Each charge shows the scooter and the store it is for (HE-206).
 
 const CHARGES = '/api/v1/charges'
 const LOAD_FAILED = 'The charges could not be read. Try again.'
@@ -67,6 +67,8 @@ function ChargeRow({ charge }) {
       <th scope="row">{charge.id}</th>
       <td>{TYPES[charge.type] ?? charge.type}</td>
       <td>{subjectOf(charge)}</td>
+      <td>{charge.scooterCode}</td>
+      <td>{charge.storeName}</td>
       <td className="charge-amount">{euros(charge.amount)}</td>
       <td>
         <span className={`charge-status charge-${charge.status.toLowerCase()}`}>
@@ -134,6 +136,8 @@ export default function ChargesPage({ title }) {
                 <th scope="col">Charge</th>
                 <th scope="col">Type</th>
                 <th scope="col">For</th>
+                <th scope="col">Scooter</th>
+                <th scope="col">Store</th>
                 <th scope="col" className="charge-amount">
                   Amount
                 </th>
