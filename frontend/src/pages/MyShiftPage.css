@@ -1,99 +1,99 @@
-/* "My shift" (HE-214). The colours are those of App.css (status badges, borders). */
-
-.my-shift-header {
-  margin-bottom: 1.5rem;
-}
-
-.my-shift-header h2 {
-  margin: 0;
-}
-
-.my-shift-date {
-  margin: 0.25rem 0 0;
-  color: #59636e;
-}
-
-.shift-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
-}
-
-.shift-badge {
-  margin: 0;
-  padding: 0.4rem 0.9rem;
-  border-radius: 999px;
-  background: #eaeef2;
-  color: #1f2328;
-  font-weight: 600;
-}
-
-.shift-badge-on {
-  background: #dafbe1;
-  color: #116329;
-}
-
-.shift-hint {
-  margin: 0;
-  color: #59636e;
-}
-
-.shift-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
+.shift-summary,
+.shift-summary h3,
 .shift-card {
   display: flex;
   align-items: center;
+  gap: var(--s3);
+}
+
+.shift-summary {
+  flex-wrap: wrap;
+}
+
+.shift-summary h3 {
+  margin-right: auto;
+}
+
+.shift-summary svg {
+  color: var(--primary);
+}
+
+.shift-hint {
+  color: var(--muted);
+  font-size: var(--sm);
+}
+
+.shift-list {
+  margin: var(--s6) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--s3);
+}
+
+.shift-card {
+  position: relative;
+  margin-left: var(--s6);
+  flex-wrap: wrap;
   justify-content: space-between;
-  padding: 1rem 1.25rem;
-  border: 1px solid #d0d7de;
-  border-radius: 0.75rem;
+  padding: var(--s4) var(--pad);
+  border-radius: var(--r);
+  background: var(--canvas);
+}
+
+/* Connect the centres of consecutive shifts, even when a time wraps. */
+.shift-card::before,
+.shift-card::after {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--s4));
+  translate: -50% 0;
+  background: var(--line);
+}
+
+.shift-card::before {
+  top: 0;
+  bottom: calc(-1 * var(--s3));
+  width: 2px;
+}
+
+.shift-card:first-child::before {
+  top: 50%;
+}
+
+.shift-card:last-child::before {
+  bottom: 50%;
+}
+
+.shift-card::after {
+  top: 50%;
+  width: var(--s3);
+  height: var(--s3);
+  translate: -50% -50%;
+  border-radius: var(--pill);
+  box-shadow: 0 0 0 var(--s1) var(--surface);
 }
 
 .shift-time {
-  font-size: 1.5rem;
-  font-weight: 600;
+  font: 700 var(--xl) var(--title);
   font-variant-numeric: tabular-nums;
 }
 
-.shift-tag {
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.875rem;
-  font-weight: 600;
+.shift-card.shift-current {
+  background: var(--primary);
+  color: var(--surface);
 }
 
-.shift-current {
-  border: 2px solid #1a7f37;
-  background: #f6fff8;
+.shift-current::after {
+  background: var(--primary);
+  box-shadow: 0 0 0 var(--s1) var(--accent);
 }
 
 .shift-current .shift-tag {
-  background: #1a7f37;
-  color: #ffffff;
+  background: var(--accent);
+  color: var(--ink);
 }
 
 .shift-past {
-  color: #59636e;
-  background: #f6f8fa;
-}
-
-.shift-past .shift-tag {
-  background: #eaeef2;
-}
-
-.shift-empty {
-  padding: 1.5rem;
-  border: 1px dashed #d0d7de;
-  border-radius: 0.75rem;
-  color: #59636e;
-  text-align: center;
+  color: var(--muted);
 }

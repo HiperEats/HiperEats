@@ -1,100 +1,100 @@
-/* "Available scooters" (HE-183). The colours are those of App.css (status badges, borders). */
+.available-scooters {
+  container-type: inline-size;
+}
 
 .scooter-search {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem;
-  margin: 1rem 0 1.5rem;
+  display: grid;
+  align-items: end;
+  gap: var(--s4);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .scooter-search .field {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.scooter-search label,
+.scooter-main,
+.scooter-battery,
+.reservation-made-row {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  align-items: center;
+  gap: var(--s2);
 }
 
-.scooter-search input,
-.scooter-search select {
-  padding: 0.5rem;
-  font: inherit;
-  border: 1px solid #d0d7de;
-  border-radius: 0.5rem;
+.scooter-search label svg {
+  color: var(--primary);
+  width: var(--md);
+  height: var(--md);
 }
 
-.scooter-search input {
-  width: 8rem;
+.scooter-search .hint {
+  grid-column: 1 / -1;
 }
 
-.scooter-search button {
-  border: 1px solid #1a7f37;
-  border-radius: 0.5rem;
-  background: #1a7f37;
-  color: #ffffff;
-  font-weight: 600;
+@container (min-width: 32rem) {
+  .scooter-search {
+    grid-template-columns: 1fr 1.4fr;
+  }
 }
 
-.scooter-search button:disabled {
-  opacity: 0.6;
-  cursor: wait;
+@container (min-width: 50rem) {
+  .scooter-search {
+    grid-template-columns: 1.1fr 1.8fr 1fr auto;
+  }
 }
 
 .scooter-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--s4);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .scooter-card {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 1rem 1.25rem;
-  border: 1px solid #d0d7de;
-  border-radius: 0.75rem;
+  display: grid;
+  gap: var(--s5);
+  align-content: space-between;
+  min-width: 0;
 }
 
-.scooter-main {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
+.scooter-main,
+.reservation-made-row {
+  flex-wrap: wrap;
+}
+
+.scooter-main svg {
+  color: var(--primary);
+  height: var(--xl);
+  width: var(--xl);
 }
 
 .scooter-code {
-  font-size: 1.25rem;
-  font-weight: 600;
+  font: 700 var(--lg) var(--title);
+  overflow-wrap: anywhere;
 }
 
 .scooter-type {
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  background: #eaeef2;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.scooter-type-long_range {
-  background: #ddf4ff;
-  color: #0a3069;
+  margin-left: auto;
 }
 
 .scooter-battery {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  color: var(--muted);
+  font-size: var(--sm);
 }
 
 .battery-bar {
-  width: 6rem;
-  height: 0.6rem;
+  flex: 1;
+  height: var(--s3);
+  border-radius: var(--s1);
+  background: var(--line);
   overflow: hidden;
-  border-radius: 999px;
-  background: #eaeef2;
+  /* Divide the full track into ten cells without rounding the reported percentage. */
+  mask-image: repeating-linear-gradient(to right, black 0 calc(10% - 2px), transparent calc(10% - 2px) 10%);
 }
 
 .battery-fill {
@@ -103,78 +103,35 @@
 }
 
 .battery-high {
-  background: #1a7f37;
+  background: var(--success);
 }
 
 .battery-medium {
-  background: #bf8700;
+  background: var(--warning);
 }
 
 .battery-low {
-  background: #cf222e;
+  background: var(--danger);
 }
 
 .battery-percent {
-  min-width: 3ch;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  color: var(--ink);
 }
-
-.scooters-empty {
-  padding: 1.5rem;
-  border: 1px dashed #d0d7de;
-  border-radius: 0.75rem;
-  color: #59636e;
-  text-align: center;
-}
-
-/* Start a use (HE-32). */
-
-.scooter-search input.delivery-address {
-  width: 16rem;
-}
-
-.start-use {
-  border: 1px solid #1a7f37;
-  border-radius: 0.5rem;
-  background: #ffffff;
-  color: #1a7f37;
-  font-weight: 600;
-  padding: 0.4rem 0.75rem;
-}
-
-.start-use:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-.use-started {
-  color: #1a7f37;
-  font-weight: 600;
-}
-
-/* Reserve a scooter (HE-33). */
 
 .scooter-actions {
-  display: flex;
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
 }
 
-.reserve-scooter {
-  border: 1px solid #0a3069;
-  border-radius: 0.5rem;
-  background: #ffffff;
-  color: #0a3069;
-  font-weight: 600;
-  padding: 0.4rem 0.75rem;
-}
-
-.reserve-scooter:disabled {
-  opacity: 0.6;
-  cursor: wait;
+.scooter-actions button {
+  padding-inline: var(--s2);
 }
 
 .reservation-made {
-  color: #0a3069;
+  flex-basis: 100%;
+  margin: 0 0 var(--s2);
   font-weight: 600;
 }
