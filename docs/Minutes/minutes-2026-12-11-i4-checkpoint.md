@@ -15,8 +15,6 @@ Record what we closed in I4 and the decisions about staging, the SLOs and the ma
 | API documentation and end-to-end testing | OpenAPI documentation and the core Playwright workflow merged. [API docs PR #74](https://github.com/HiperEats/HiperEats/pull/74) · [Playwright PR #71](https://github.com/HiperEats/HiperEats/pull/71) |
 | Load tests and observability | The team added k6 load tests, Prometheus alerts and a Grafana dashboard. These changes provide scripts and monitoring for the agreed SLOs. [Load-test PR #77](https://github.com/HiperEats/HiperEats/pull/77) · [Observability PR #78](https://github.com/HiperEats/HiperEats/pull/78) |
 
-**Professor's feedback at the 11 Dec checkpoint:** no feedback or response from the team is recorded in the available sources.
-
 ## 3. Decisions made
 
 | # | Topic | Decision |

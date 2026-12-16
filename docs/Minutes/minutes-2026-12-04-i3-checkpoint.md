@@ -15,7 +15,6 @@ Record what we closed in I3 and the decision about delivery distance. We reconst
 | Operator views | Fleet state and scooter registration, activation, deactivation and retirement merged. [Fleet state PR #53](https://github.com/HiperEats/HiperEats/pull/53) · [Registration PR #47](https://github.com/HiperEats/HiperEats/pull/47) · [Activation and deactivation PR #48](https://github.com/HiperEats/HiperEats/pull/48) · [Retirement PR #49](https://github.com/HiperEats/HiperEats/pull/49) |
 | Courier views | Available scooters and the courier shift merged. [Available scooters PR #51](https://github.com/HiperEats/HiperEats/pull/51) · [Shift PR #50](https://github.com/HiperEats/HiperEats/pull/50) |
 
-**Professor's feedback at the 4 Dec checkpoint:** no feedback or response from the team is recorded in the available sources.
 
 ## 3. Decisions made
 
