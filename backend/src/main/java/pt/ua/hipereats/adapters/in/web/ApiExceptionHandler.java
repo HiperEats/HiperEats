@@ -20,6 +20,9 @@ import pt.ua.hipereats.application.InvalidCredentialsException;
 import pt.ua.hipereats.application.InvalidRulesOfUseException;
 import pt.ua.hipereats.application.NoActiveUseException;
 import pt.ua.hipereats.application.NotAnActiveTechnicianException;
+import pt.ua.hipereats.application.OrderAlreadyTakenException;
+import pt.ua.hipereats.application.OrderNotFoundException;
+import pt.ua.hipereats.application.OrderOfAnotherStoreException;
 import pt.ua.hipereats.application.PasswordRejectedException;
 import pt.ua.hipereats.application.PlatformMetricsUnavailableException;
 import pt.ua.hipereats.application.ReservationExpiredException;
@@ -173,6 +176,30 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
         problem.setTitle("Booking refused");
         problem.setProperty("rule", e.rule());
+        return problem;
+    }
+
+    /** No delivery order with this id (HE-215). */
+    @ExceptionHandler(OrderNotFoundException.class)
+    ProblemDetail orderNotFound(OrderNotFoundException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+        problem.setTitle("Delivery order not found");
+        return problem;
+    }
+
+    /** The delivery order is for another store than the courier's (HE-215). */
+    @ExceptionHandler(OrderOfAnotherStoreException.class)
+    ProblemDetail orderOfAnotherStore(OrderOfAnotherStoreException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
+        problem.setTitle("Delivery order of another store");
+        return problem;
+    }
+
+    /** Another booking already holds the delivery order (HE-215). */
+    @ExceptionHandler(OrderAlreadyTakenException.class)
+    ProblemDetail orderAlreadyTaken(OrderAlreadyTakenException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problem.setTitle("Delivery order already taken");
         return problem;
     }
 

@@ -14,7 +14,6 @@ const USERS = 50
 const DURATION_S = Number(__ENV.DURATION_S || 300)
 const LOGINS = DURATION_S // 1 per second
 
-const DELIVERY_KM = 1.5 // within reach of a standard scooter (BR14)
 
 // p95 in milliseconds and expected number of requests (null: as many as the users make).
 const FLOWS = {
@@ -100,8 +99,11 @@ function params(flow, token) {
 
 const getShift = (token, flow) => http.get(`${BASE_URL}/api/v1/couriers/me/shift`, params(flow, token))
 
-const getAvailable = (token, flow) =>
-  http.get(`${BASE_URL}/api/v1/scooters?available=true&deliveryDistanceKm=${DELIVERY_KM}`, params(flow, token))
+/** The open delivery orders of the load test store (HE-215), 1.5 km away: prepare.sh loads one per courier. */
+const getOrders = (token) => http.get(`${BASE_URL}/api/v1/orders?open=true`, params(null, token))
+
+const getAvailable = (token, flow, orderId) =>
+  http.get(`${BASE_URL}/api/v1/scooters?available=true&orderId=${orderId}`, params(flow, token))
 
 /** The tags of a request do not reach custom metrics nor checks, so the flow is given again. */
 function measure(flow, response, expectedStatus) {
@@ -129,38 +131,41 @@ export function setup() {
   if (shift.status !== 200 || !shift.json('onShift')) {
     fail(`The couriers are not on shift (status ${shift.status}): run prepare.sh`)
   }
-  const available = getAvailable(tokens[0])
+  const open = getOrders(tokens[0])
+  const orders = open.status === 200 ? open.json().map((order) => order.id) : []
+  if (orders.length < USERS) {
+    fail(`${orders.length} open delivery orders instead of ${USERS}: run prepare.sh, then the test within the hour`)
+  }
+  const available = getAvailable(tokens[0], undefined, orders[0])
   const scooters = available.status === 200 ? available.json().length : 0
   if (scooters !== USERS) {
     fail(`${scooters} available scooters instead of ${USERS}: run prepare.sh before every run`)
   }
-  return { tokens }
+  return { tokens, orders }
 }
 
-export function browse({ tokens }) {
+export function browse({ tokens, orders }) {
   const token = tokens[exec.vu.idInTest % USERS]
   measure('my_shift', getShift(token, 'my_shift'), 200)
-  measure('available_scooters', getAvailable(token, 'available_scooters'), 200)
+  // Listing for an order does not take it, so every courier can list for the same one.
+  measure('available_scooters', getAvailable(token, 'available_scooters', orders[0]), 200)
   sleep(1)
 }
 
-export function reserveAndStartUse({ tokens }) {
+export function reserveAndStartUse({ tokens, orders }) {
   const index = exec.scenario.iterationInTest
   if (index >= USERS) {
     return // every courier has started a use
   }
   const reservation = http.post(
     `${BASE_URL}/api/v1/bookings/reservations`,
-    JSON.stringify({
-      scooterCode: scooterCode(index),
-      deliveryAddress: `Load test street ${index + 1}`,
-      deliveryDistanceKm: DELIVERY_KM,
-    }),
+    // Each courier its own order (HE-215): an order taken by another booking is refused.
+    JSON.stringify({ scooterCode: scooterCode(index), orderId: orders[index] }),
     params('reserve', tokens[index]),
   )
   measure('reserve', reservation, 201)
   sleep(1)
-  // No delivery: the use keeps the one of the reservation.
+  // No order: the use keeps the one of the reservation.
   const use = http.post(
     `${BASE_URL}/api/v1/bookings`,
     JSON.stringify({ scooterCode: scooterCode(index) }),
