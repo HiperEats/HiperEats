@@ -1,7 +1,9 @@
 package pt.ua.hipereats;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -80,6 +82,42 @@ public final class FleetTestData {
                 .param("storeId", storeId)
                 .update();
         return code;
+    }
+
+    /**
+     * A delivery order of the store at this distance, as if the order generator had sent it (HE-215); its
+     * id, the {@code orderId} a courier sends.
+     */
+    public long addOrder(long storeId, String deliveryAddress, BigDecimal distanceKm, Instant createdAt) {
+        return jdbc.sql("INSERT INTO delivery_orders"
+                        + " (external_id, store_id, delivery_address, latitude, longitude, distance_km, created_at)"
+                        + " VALUES (:externalId, :storeId, :address, 40.6405, -8.6538, :km, :createdAt) RETURNING id")
+                .param("externalId", "test-" + UUID.randomUUID())
+                .param("storeId", storeId)
+                .param("address", deliveryAddress)
+                .param("km", distanceKm)
+                .param("createdAt", createdAt.atOffset(ZoneOffset.UTC))
+                .query(Long.class)
+                .single();
+    }
+
+    /**
+     * A delivery order at this distance for the store of the scooter, or, when there is no such scooter,
+     * for the store of the courier (HE-215): what the order generator would have sent for a delivery the
+     * courier books that scooter for. Its id.
+     */
+    public long addOrderFor(String scooterCode, String courierEmail, BigDecimal distanceKm, Instant createdAt) {
+        Long storeId = jdbc.sql("SELECT COALESCE("
+                        + " (SELECT store_id FROM scooters WHERE code = :code),"
+                        + " (SELECT store_id FROM user_accounts WHERE lower(email) = lower(:email)),"
+                        + " (SELECT min(id) FROM stores))")
+                .param("code", scooterCode)
+                .param("email", courierEmail == null ? "" : courierEmail)
+                .query(Long.class)
+                .optional()
+                .orElse(null);
+        long store = storeId != null ? storeId : createStore(10);
+        return addOrder(store, "Rua Direita 10, Aveiro", distanceKm, createdAt);
     }
 
     public ScooterState stateOf(String code) {

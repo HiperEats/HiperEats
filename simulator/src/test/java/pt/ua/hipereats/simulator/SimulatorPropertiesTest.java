@@ -15,6 +15,7 @@ import org.springframework.boot.test.context.ConfigDataApplicationContextInitial
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import pt.ua.hipereats.simulator.SimulatorProperties.Delivery;
 import pt.ua.hipereats.simulator.SimulatorProperties.Mqtt;
+import pt.ua.hipereats.simulator.SimulatorProperties.Orders;
 import pt.ua.hipereats.simulator.SimulatorProperties.StoreProperties;
 
 /** A wrong configuration must stop the simulator at startup, not publish scooters named "null-01". */
@@ -22,10 +23,13 @@ class SimulatorPropertiesTest {
 
     private static final Mqtt MQTT = new Mqtt("tcp://localhost:1883", "hipereats-simulator", Duration.ofSeconds(5));
     private static final Delivery DELIVERY = new Delivery(0.60, 0.35, 2.0, 3.0, 1.2);
+    private static final Orders ORDERS = new Orders(
+            true, "10:00-23:00", List.of("11:30-14:30", "19:00-22:00"), Duration.ofMinutes(3), Duration.ofMinutes(15));
     private static final StoreProperties AVEIRO = new StoreProperties("AV", "Aveiro", 40.6405, -8.6538, 7, 3);
 
     private static SimulatorProperties withStores(List<StoreProperties> stores) {
-        return new SimulatorProperties(MQTT, Duration.ofSeconds(5), 20, 42, 0.02, 4, 2, 20, 100, DELIVERY, stores);
+        return new SimulatorProperties(
+                MQTT, Duration.ofSeconds(5), 20, 42, 0.02, 4, 2, 20, 100, DELIVERY, ORDERS, stores);
     }
 
     @Test
@@ -112,5 +116,24 @@ class SimulatorPropertiesTest {
         Mqtt mqtt = new Mqtt("tcp://localhost:1883", "test", interval);
 
         assertThat(mqtt.maxReconnectDelayMillis()).isEqualTo(expectedMillis);
+    }
+
+    @Test
+    void whenTheOrdersAreMissing_thenStartupFails() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new SimulatorProperties(
+                        MQTT, Duration.ofSeconds(5), 20, 42, 0.02, 4, 2, 20, 100, DELIVERY, null, List.of(AVEIRO)));
+    }
+
+    @Test
+    void whenTheOrderHoursOrIntervalsAreInvalid_thenStartupFails() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() ->
+                        new Orders(true, "23:00-10:00", List.of(), Duration.ofMinutes(3), Duration.ofMinutes(15)));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new Orders(
+                        true, "10:00-23:00", List.of("noon"), Duration.ofMinutes(3), Duration.ofMinutes(15)));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new Orders(true, "10:00-23:00", List.of(), Duration.ZERO, Duration.ofMinutes(15)));
     }
 }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalTime;
@@ -123,7 +124,11 @@ class MaintenanceTicketIT {
         return post(
                 path,
                 token,
-                Map.of("scooterCode", scooter, "deliveryAddress", "Rua Direita 10, Aveiro", "deliveryDistanceKm", 1));
+                Map.of(
+                        "scooterCode",
+                        scooter,
+                        "orderId",
+                        data.addOrderFor(scooter, null, BigDecimal.ONE, Instant.now())));
     }
 
     private int countTickets(String scooter) {

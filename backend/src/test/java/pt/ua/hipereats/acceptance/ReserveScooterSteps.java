@@ -7,6 +7,7 @@ import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -93,10 +94,9 @@ public class ReserveScooterSteps {
                 .body(Map.of(
                         "scooterCode",
                         fleet.code(featureCode),
-                        "deliveryAddress",
-                        "Rua Direita 10, Aveiro",
-                        "deliveryDistanceKm",
-                        distanceKm))
+                        "orderId",
+                        // HE-215: the delivery is an order of the generator at that distance.
+                        data.addOrderFor(fleet.code(featureCode), accounts.loggedInEmail(), distanceKm, Instant.now())))
                 .exchange();
     }
 
@@ -146,7 +146,9 @@ public class ReserveScooterSteps {
         testAccounts.create(email, Role.COURIER, fleet.store(store));
         String token = testAccounts.tokenOf(email, TestAccounts.PASSWORD);
         List<Map<String, Object>> listed = client.get()
-                .uri("/api/v1/scooters?available=true&deliveryDistanceKm={km}", "1")
+                .uri(
+                        "/api/v1/scooters?available=true&orderId={order}",
+                        data.addOrder(fleet.store(store), "Rua Direita 10, Aveiro", BigDecimal.ONE, Instant.now()))
                 .header("Authorization", "Bearer " + token)
                 .exchange()
                 .expectStatus()

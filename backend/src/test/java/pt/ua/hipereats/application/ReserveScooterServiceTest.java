@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -59,6 +60,7 @@ class ReserveScooterServiceTest {
     private final Map<String, UserAccount> accounts = new HashMap<>();
     private final InMemoryScooters scooters = new InMemoryScooters();
     private final List<Shift> shifts = new ArrayList<>();
+    private final InMemoryDeliveryOrders orders = new InMemoryDeliveryOrders();
     private final InMemoryBookings bookings = new InMemoryBookings();
     private final Map<String, TelemetryReading> telemetry = new HashMap<>();
     private Instant now = at("19:00");
@@ -96,6 +98,7 @@ class ReserveScooterServiceTest {
                 scooters,
                 shiftRepository,
                 bookings,
+                orders,
                 telemetryRepository,
                 new RangeRule(new BigDecimal("25"), new BigDecimal("50"), new BigDecimal("1.2")),
                 new ScooterTypeRule(new BigDecimal("2")),
@@ -113,7 +116,7 @@ class ReserveScooterServiceTest {
     }
 
     private Booking reserve(String code, String distanceKm) {
-        return service().reserve(RITA, new ReserveScooterCommand(code, ADDRESS, new BigDecimal(distanceKm)));
+        return service().reserve(RITA, new ReserveScooterCommand(code, orders.add(AVEIRO, ADDRESS, distanceKm)));
     }
 
     private static void assertRefusedBy(Runnable action, String rule) {
@@ -326,6 +329,53 @@ class ReserveScooterServiceTest {
     }
 
     /** Test fakes, as in StartUseServiceTest. */
+    /** HE-215: a reservation is for a delivery order of the courier's store, with the platform's distance. */
+    @Nested
+    @Requirement("HE-215")
+    class DeliveryOrders {
+
+        @Test
+        void whenTheScooterIsReservedForAnOrder_thenTheReservationHasItsDeliveryAndHoldsTheOrder() {
+            scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
+            long order = orders.add(AVEIRO, "Rua de Aveiro 5", "1.75");
+
+            Booking reservation = service().reserve(RITA, new ReserveScooterCommand("AV-01", order));
+
+            assertThat(reservation.deliveryAddress()).isEqualTo("Rua de Aveiro 5");
+            assertThat(reservation.deliveryDistanceKm()).isEqualByComparingTo("1.75");
+            assertThat(orders.bookingOf(order)).contains(reservation.id());
+        }
+
+        @Test
+        void whenTheOrderDoesNotExist_thenTheReservationIsRefused() {
+            scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
+
+            assertThatThrownBy(() -> service().reserve(RITA, new ReserveScooterCommand("AV-01", 999L)))
+                    .isInstanceOf(OrderNotFoundException.class);
+            assertThat(scooters.state("AV-01")).isEqualTo(ScooterState.AVAILABLE);
+        }
+
+        @Test
+        void whenTheOrderIsOfAnotherStore_thenTheReservationIsRefused() {
+            scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
+            long order = orders.add(ILHAVO, ADDRESS, "1");
+
+            assertThatThrownBy(() -> service().reserve(RITA, new ReserveScooterCommand("AV-01", order)))
+                    .isInstanceOf(OrderOfAnotherStoreException.class);
+        }
+
+        @Test
+        void whenAnotherBookingHoldsTheOrder_thenTheReservationIsRefused() {
+            scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
+            long order = orders.add(AVEIRO, ADDRESS, "1");
+            orders.assign(order, 500L);
+
+            assertThatThrownBy(() -> service().reserve(RITA, new ReserveScooterCommand("AV-01", order)))
+                    .isInstanceOf(OrderAlreadyTakenException.class);
+            assertThat(scooters.state("AV-01")).isEqualTo(ScooterState.AVAILABLE);
+        }
+    }
+
     private static final class InMemoryScooters implements ScooterRepository {
         private final Map<String, Scooter> byCode = new HashMap<>();
 

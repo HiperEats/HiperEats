@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -108,7 +109,10 @@ class FaultFromTelemetryIT {
                 .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of(
-                        "scooterCode", scooter, "deliveryAddress", "Rua Direita 10, Aveiro", "deliveryDistanceKm", 1))
+                        "scooterCode",
+                        scooter,
+                        "orderId",
+                        data.addOrderFor(scooter, null, BigDecimal.ONE, Instant.now())))
                 .exchange()
                 .returnResult(String.class)
                 .getStatus()

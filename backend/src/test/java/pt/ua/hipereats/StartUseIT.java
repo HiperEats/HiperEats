@@ -3,6 +3,8 @@ package pt.ua.hipereats;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -74,8 +76,10 @@ class StartUseIT {
         clock.reset();
     }
 
-    private static Map<String, Object> body(String code) {
-        return Map.of("scooterCode", code, "deliveryAddress", "Rua Direita 10, Aveiro", "deliveryDistanceKm", 1.5);
+    private Map<String, Object> body(String code) {
+        // HE-215: the delivery is an order of the generator for the scooter's store, 1.5 km away.
+        return Map.of(
+                "scooterCode", code, "orderId", data.addOrderFor(code, null, new BigDecimal("1.5"), Instant.now()));
     }
 
     @Test

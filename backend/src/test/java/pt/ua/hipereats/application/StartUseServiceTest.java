@@ -62,6 +62,7 @@ class StartUseServiceTest {
     private final Map<String, UserAccount> accounts = new HashMap<>();
     private final InMemoryScooters scooters = new InMemoryScooters();
     private final List<Shift> shifts = new ArrayList<>();
+    private final InMemoryDeliveryOrders orders = new InMemoryDeliveryOrders();
     private final InMemoryBookings bookings = new InMemoryBookings();
     private final Map<String, TelemetryReading> telemetry = new HashMap<>();
     private final List<String> unlocked = new ArrayList<>();
@@ -107,6 +108,7 @@ class StartUseServiceTest {
                 scooters,
                 shiftRepository,
                 bookings,
+                orders,
                 telemetryRepository,
                 commands,
                 new RangeRule(new BigDecimal("25"), new BigDecimal("50"), new BigDecimal("1.2")),
@@ -129,8 +131,8 @@ class StartUseServiceTest {
                 .start(
                         RITA,
                         distanceKm == null
-                                ? new StartUseCommand(code, null, null)
-                                : new StartUseCommand(code, ADDRESS, new BigDecimal(distanceKm)));
+                                ? new StartUseCommand(code, null)
+                                : new StartUseCommand(code, orders.add(AVEIRO, ADDRESS, distanceKm)));
     }
 
     private static void assertRefusedBy(Runnable action, String rule) {
@@ -399,6 +401,63 @@ class StartUseServiceTest {
         assertRefusedBy(() -> start("AV-01", "1"), "BR1");
         assertThat(unlocked).isEmpty();
         assertThat(bookings.all()).isEmpty();
+    }
+
+    /** HE-215: the delivery of a use is a delivery order of the courier's store, with the platform's distance. */
+    @Nested
+    @Requirement("HE-215")
+    class DeliveryOrders {
+
+        @Test
+        void whenTheUseStartsForAnOrder_thenItHasTheOrdersAddressAndDistanceAndHoldsTheOrder() {
+            scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
+            long order = orders.add(AVEIRO, "Rua de Aveiro 5", "1.75");
+
+            Booking use = service().start(RITA, new StartUseCommand("AV-01", order));
+
+            assertThat(use.deliveryAddress()).isEqualTo("Rua de Aveiro 5");
+            assertThat(use.deliveryDistanceKm()).isEqualByComparingTo("1.75");
+            assertThat(orders.bookingOf(order)).contains(use.id());
+        }
+
+        @Test
+        void whenTheOrderDoesNotExist_thenTheUseIsRefusedAndTheScooterStaysAvailable() {
+            scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
+
+            assertThatThrownBy(() -> service().start(RITA, new StartUseCommand("AV-01", 999L)))
+                    .isInstanceOf(OrderNotFoundException.class);
+            assertThat(scooters.state("AV-01")).isEqualTo(ScooterState.AVAILABLE);
+            assertThat(unlocked).isEmpty();
+        }
+
+        @Test
+        void whenTheOrderIsOfAnotherStore_thenTheUseIsRefused() {
+            scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
+            long order = orders.add(ILHAVO, ADDRESS, "1");
+
+            assertThatThrownBy(() -> service().start(RITA, new StartUseCommand("AV-01", order)))
+                    .isInstanceOf(OrderOfAnotherStoreException.class);
+            assertThat(scooters.state("AV-01")).isEqualTo(ScooterState.AVAILABLE);
+        }
+
+        @Test
+        void whenAnotherBookingHoldsTheOrder_thenTheUseIsRefused() {
+            scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
+            long order = orders.add(AVEIRO, ADDRESS, "1");
+            orders.assign(order, 500L);
+
+            assertThatThrownBy(() -> service().start(RITA, new StartUseCommand("AV-01", order)))
+                    .isInstanceOf(OrderAlreadyTakenException.class);
+            assertThat(scooters.state("AV-01")).isEqualTo(ScooterState.AVAILABLE);
+        }
+
+        @Test
+        void whenNoOrderIsSentForAScooterNotReserved_thenTheUseIsRefused() {
+            scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
+
+            assertThatThrownBy(() -> service().start(RITA, new StartUseCommand("AV-01", null)))
+                    .isInstanceOf(DeliveryRequiredException.class);
+        }
     }
 
     private static final class InMemoryScooters implements ScooterRepository {
