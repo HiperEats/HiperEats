@@ -3,9 +3,10 @@ package pt.ua.hipereats.adapters.in.web;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import pt.ua.hipereats.application.port.in.PublicFeedQuery;
 import pt.ua.hipereats.application.port.in.PublicStation;
+import pt.ua.hipereats.domain.fleet.RangeRule;
 import pt.ua.hipereats.domain.fleet.ScooterType;
 
 /**
@@ -26,6 +28,7 @@ import pt.ua.hipereats.domain.fleet.ScooterType;
  */
 @RestController
 @RequestMapping(path = "/gbfs", produces = MediaType.APPLICATION_JSON_VALUE)
+@SecurityRequirements
 @Tag(name = "GBFS feed", description = "The public GBFS v3.0 feed of the stores and their available scooters")
 public class PublicFeedController {
 
@@ -47,14 +50,19 @@ public class PublicFeedController {
             PublicFeedQuery feed,
             Clock clock,
             @Value("${hipereats.gbfs.feed-contact-email}") String contactEmail,
-            @Value("${hipereats.rules.range.standard-full-km}") int standardRangeKm,
-            @Value("${hipereats.rules.range.long-range-full-km}") int longRangeKm) {
+            RangeRule rangeRule) {
         this.feed = feed;
         this.clock = clock;
         this.contactEmail = contactEmail;
         // The range of a full battery, as configured for the range rule of the platform (BR1).
-        this.rangeMeters =
-                Map.of(ScooterType.STANDARD, standardRangeKm * 1000, ScooterType.LONG_RANGE, longRangeKm * 1000);
+        this.rangeMeters = Map.of(
+                ScooterType.STANDARD, meters(rangeRule.standardFullRangeKm()),
+                ScooterType.LONG_RANGE, meters(rangeRule.longRangeFullRangeKm()));
+    }
+
+    /** Kilometres to metres, rounded only at the end, so that 25.5 km are 25500 m. */
+    private static int meters(BigDecimal km) {
+        return km.movePointRight(3).setScale(0, java.math.RoundingMode.HALF_UP).intValueExact();
     }
 
     @GetMapping("/gbfs.json")
@@ -62,7 +70,6 @@ public class PublicFeedController {
             summary = "The discovery file of the GBFS feed (public)",
             description = "HE-873: lists the other files of the GBFS v3.0 feed with their URLs. No token needed.")
     @ApiResponse(responseCode = "200", description = "The files of the feed")
-    @ApiResponse(responseCode = "401", description = "Never: the feed is public")
     public Envelope<Feeds> discovery() {
         List<FeedLink> links = List.of(
                 link("system_information"), link("vehicle_types"), link("station_information"), link("station_status"));
@@ -74,7 +81,6 @@ public class PublicFeedController {
             summary = "The system information of the GBFS feed (public)",
             description = "HE-873: the name, language, time zone and contact of the platform. No token needed.")
     @ApiResponse(responseCode = "200", description = "The system information")
-    @ApiResponse(responseCode = "401", description = "Never: the feed is public")
     public Envelope<SystemInformation> systemInformation() {
         return envelope(
                 STATIC_TTL,
@@ -92,7 +98,6 @@ public class PublicFeedController {
             summary = "The vehicle types of the GBFS feed (public)",
             description = "HE-873: the standard and the long-range electric scooters. No token needed.")
     @ApiResponse(responseCode = "200", description = "The vehicle types")
-    @ApiResponse(responseCode = "401", description = "Never: the feed is public")
     public Envelope<VehicleTypes> vehicleTypes() {
         return envelope(
                 STATIC_TTL,
@@ -105,7 +110,6 @@ public class PublicFeedController {
             description = "HE-873: the stores that have a position, with their name, position and capacity."
                     + " No token needed.")
     @ApiResponse(responseCode = "200", description = "The stations")
-    @ApiResponse(responseCode = "401", description = "Never: the feed is public")
     public Envelope<StationInformationData> stationInformation() {
         List<StationInformation> stations = feed.stations().stream()
                 .map(station -> new StationInformation(
@@ -121,17 +125,19 @@ public class PublicFeedController {
     @GetMapping("/station_status.json")
     @Operation(
             summary = "The scooters available at each station of the GBFS feed (public)",
-            description = "HE-873: how many scooters of each type can be reserved at each store now. No token needed.")
+            description =
+                    "HE-873: how many scooters of each type can be reserved at each store now, and when one of them last reported. A store none of whose scooters has reported is left out. No token needed.")
     @ApiResponse(responseCode = "200", description = "The status of the stations")
-    @ApiResponse(responseCode = "401", description = "Never: the feed is public")
     public Envelope<StationStatusData> stationStatus() {
-        Instant now = clock.instant();
-        List<StationStatus> stations =
-                feed.stations().stream().map(station -> statusOf(station, now)).toList();
+        // A station none of whose scooters has reported has no status to show yet.
+        List<StationStatus> stations = feed.stations().stream()
+                .filter(station -> station.lastReported() != null)
+                .map(PublicFeedController::statusOf)
+                .toList();
         return envelope(LIVE_TTL, new StationStatusData(stations));
     }
 
-    private static StationStatus statusOf(PublicStation station, Instant now) {
+    private static StationStatus statusOf(PublicStation station) {
         List<TypeCount> byType = station.available().entrySet().stream()
                 .map(entry -> new TypeCount(vehicleTypeId(entry.getKey()), entry.getValue()))
                 .toList();
@@ -143,7 +149,7 @@ public class PublicFeedController {
                 true,
                 true,
                 true,
-                now.toString());
+                station.lastReported().toString());
     }
 
     private VehicleType vehicleType(ScooterType type) {

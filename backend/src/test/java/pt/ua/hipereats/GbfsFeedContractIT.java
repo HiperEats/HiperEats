@@ -9,6 +9,10 @@ import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
@@ -19,9 +23,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import pt.ua.hipereats.application.port.out.TelemetryRepository;
 import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.fleet.ScooterState;
 import pt.ua.hipereats.domain.fleet.ScooterType;
+import pt.ua.hipereats.domain.telemetry.TelemetryReading;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -54,12 +60,21 @@ class GbfsFeedContractIT {
     @Autowired
     private TestAccounts accounts;
 
+    @Autowired
+    private TelemetryRepository telemetry;
+
+    @Autowired
+    private TestClock clock;
+
     @ParameterizedTest
     @ValueSource(strings = {"gbfs", "system_information", "vehicle_types", "station_information", "station_status"})
     @Requirement("HE-873")
     void whenAFileOfTheFeedIsRequestedWithoutToken_thenItIsValidAgainstTheOfficialSchema(String file) {
         long store = storeAt("Contract " + UUID.randomUUID(), 8, 40.6405, -8.6538);
         new FleetTestData(dataSource).addScooters(store, 2);
+        String scooter = FleetTestData.uniqueCode();
+        new FleetTestData(dataSource).addScooter(store, scooter, ScooterType.STANDARD, ScooterState.AVAILABLE);
+        report(scooter, 80, Instant.now());
 
         JsonNode document = fetch(file);
 
@@ -112,9 +127,12 @@ class GbfsFeedContractIT {
         String name = "Station " + UUID.randomUUID();
         long store = storeAt(name, 10, 40.6405, -8.6538);
         FleetTestData fleet = new FleetTestData(dataSource);
+        availableWithBattery(fleet, store, ScooterType.STANDARD, 80);
+        availableWithBattery(fleet, store, ScooterType.STANDARD, 1);
+        availableWithBattery(fleet, store, ScooterType.LONG_RANGE, 50);
+        // Available, but BR1 refuses them for every delivery: no battery reading yet, and 0 %.
         fleet.addScooter(store, FleetTestData.uniqueCode(), ScooterType.STANDARD, ScooterState.AVAILABLE);
-        fleet.addScooter(store, FleetTestData.uniqueCode(), ScooterType.STANDARD, ScooterState.AVAILABLE);
-        fleet.addScooter(store, FleetTestData.uniqueCode(), ScooterType.LONG_RANGE, ScooterState.AVAILABLE);
+        availableWithBattery(fleet, store, ScooterType.LONG_RANGE, 0);
         fleet.addScooter(store, FleetTestData.uniqueCode(), ScooterType.STANDARD, ScooterState.RESERVED);
         fleet.addScooter(store, FleetTestData.uniqueCode(), ScooterType.STANDARD, ScooterState.IN_USE);
         fleet.addScooter(store, FleetTestData.uniqueCode(), ScooterType.STANDARD, ScooterState.MAINTENANCE);
@@ -135,6 +153,44 @@ class GbfsFeedContractIT {
         JsonNode byType = status.get("vehicle_types_available");
         assertThat(countOfType(byType, "standard")).isEqualTo(2);
         assertThat(countOfType(byType, "long_range")).isEqualTo(1);
+    }
+
+    @Test
+    @Requirement("HE-873")
+    void whenTheClockAdvancesWithoutANewReport_thenLastReportedStaysAtTheLastReport() {
+        long store = storeAt("Report " + UUID.randomUUID(), 5, 40.64, -8.65);
+        String scooter = FleetTestData.uniqueCode();
+        new FleetTestData(dataSource).addScooter(store, scooter, ScooterType.STANDARD, ScooterState.AVAILABLE);
+        Instant reported = clock.instant().minusSeconds(120).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        report(scooter, 70, reported);
+        try {
+            String before =
+                    stationOf("station_status", store).get("last_reported").asString();
+            clock.advance(Duration.ofHours(1));
+            String after =
+                    stationOf("station_status", store).get("last_reported").asString();
+
+            assertThat(Instant.parse(before)).isEqualTo(reported);
+            assertThat(Instant.parse(after)).isEqualTo(reported);
+            assertThat(Instant.parse(fetch("station_status").get("last_updated").asString()))
+                    .as("the file itself was generated an hour later")
+                    .isAfter(reported.plus(Duration.ofMinutes(59)));
+        } finally {
+            clock.reset();
+        }
+    }
+
+    @Test
+    @Requirement("HE-873")
+    void whenNoScooterOfAStationHasReported_thenTheStationHasNoStatusYet() {
+        long store = storeAt("Silent " + UUID.randomUUID(), 5, 40.64, -8.65);
+        new FleetTestData(dataSource)
+                .addScooter(store, FleetTestData.uniqueCode(), ScooterType.STANDARD, ScooterState.AVAILABLE);
+
+        assertThat(stationsOf("station_information"))
+                .anyMatch(station -> station.get("station_id").asString().equals(String.valueOf(store)));
+        assertThat(stationsOf("station_status"))
+                .noneMatch(station -> station.get("station_id").asString().equals(String.valueOf(store)));
     }
 
     @Test
@@ -162,6 +218,18 @@ class GbfsFeedContractIT {
             assertThat(body).as(file).doesNotContain(email.toLowerCase()).doesNotContain(scooter.toLowerCase());
             assertThat(body).as(file).doesNotContain("courier", "booking", "bearer");
         }
+    }
+
+    /** An available scooter that has reported this battery level now. */
+    private void availableWithBattery(FleetTestData fleet, long store, ScooterType type, int battery) {
+        String code = FleetTestData.uniqueCode();
+        fleet.addScooter(store, code, type, ScooterState.AVAILABLE);
+        report(code, battery, Instant.now());
+    }
+
+    private void report(String code, int battery, Instant at) {
+        telemetry.saveLatest(new TelemetryReading(
+                code, OffsetDateTime.ofInstant(at, ZoneOffset.UTC), battery, 40.64, -8.65, true, null));
     }
 
     private long storeAt(String name, int capacity, double latitude, double longitude) {

@@ -12,7 +12,7 @@ import pt.ua.hipereats.domain.fleet.RegisteredStore;
 import pt.ua.hipereats.domain.fleet.ScooterState;
 import pt.ua.hipereats.domain.fleet.ScooterType;
 
-/** What the public GBFS feed shows (HE-873), in PostgreSQL: one query for every located store and its scooters. */
+/** What the public GBFS feed shows (HE-873), in PostgreSQL: one query for every located store and its scooters (with their codes). */
 @Component
 class JdbcPublicFeedRepository implements PublicFeedRepository {
 
@@ -22,7 +22,7 @@ class JdbcPublicFeedRepository implements PublicFeedRepository {
      */
     private static final String LOCATED_STORES_WITH_THEIR_SCOOTERS = """
             SELECT st.id, st.name, st.address, st.latitude, st.longitude, st.fleet_capacity,
-                   sc.type, sc.state, count(sc.id) AS scooters
+                   sc.type, sc.state, array_agg(sc.code ORDER BY sc.code) AS codes
               FROM stores st
               LEFT JOIN scooters sc ON sc.store_id = st.id
              WHERE st.latitude IS NOT NULL AND st.longitude IS NOT NULL
@@ -53,7 +53,7 @@ class JdbcPublicFeedRepository implements PublicFeedRepository {
                                     : new ScooterCount(
                                             ScooterType.valueOf(type),
                                             ScooterState.valueOf(rs.getString("state")),
-                                            rs.getInt("scooters")));
+                                            codesOf(rs.getArray("codes"))));
                 })
                 .list();
         Map<RegisteredStore, List<ScooterCount>> byStore = new LinkedHashMap<>();
@@ -66,6 +66,10 @@ class JdbcPublicFeedRepository implements PublicFeedRepository {
         return byStore.entrySet().stream()
                 .map(entry -> new LocatedStore(entry.getKey(), List.copyOf(entry.getValue())))
                 .toList();
+    }
+
+    private static List<String> codesOf(java.sql.Array codes) throws java.sql.SQLException {
+        return List.of((String[]) codes.getArray());
     }
 
     /** One row of the query: a store and, unless it has no scooters, one type and state of them. */
