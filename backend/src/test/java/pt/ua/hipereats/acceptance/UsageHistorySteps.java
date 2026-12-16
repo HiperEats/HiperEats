@@ -24,8 +24,8 @@ import pt.ua.hipereats.domain.fleet.ScooterState;
 public class UsageHistorySteps {
 
     /*
-     * The store of the scenario has a name of its own, not the "Aveiro" the feature writes: other features
-     * look their stores up by that name, and the stores of the scenarios stay in the shared database.
+     * The uses are at a store of the scenario's own, with a name no other feature looks up, because the
+     * stores of the scenarios stay in the shared database. The feature does not name it.
      */
 
     /** A month in the past, so that no other scenario puts uses of its own in the period. */
@@ -66,8 +66,8 @@ public class UsageHistorySteps {
         }
     }
 
-    @Then("the usage history of store {string} still has the {int} uses of {string}")
-    public void theUsageHistoryStillHasTheUses(String storeName, int uses, String email) {
+    @Then("the usage history still has the {int} uses of {string}")
+    public void theUsageHistoryStillHasTheUses(int uses, String email) {
         List<Map<String, Object>> stores = client.get()
                 .uri("/api/v1/reports/usage?from={from}&to={to}", FROM, TO)
                 .header("Authorization", "Bearer " + accounts.accessToken())
@@ -81,7 +81,7 @@ public class UsageHistorySteps {
         Map<String, Object> store = stores.stream()
                 .filter(s -> ((Number) s.get("storeId")).longValue() == storeId)
                 .findFirst()
-                .orElseThrow(() -> new AssertionError("The store " + storeName + " is not in the usage report"));
+                .orElseThrow(() -> new AssertionError("The store of the scenario is not in the usage report"));
         assertThat(((Number) store.get("uses")).intValue())
                 .as("uses of %s", email)
                 .isEqualTo(uses);

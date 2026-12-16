@@ -24,4 +24,4 @@ Feature: Deactivate account
   Scenario: The past bookings of a deactivated user stay in the history
     Given "rita@example.test" has 3 past uses
     When the admin deactivates the account "rita@example.test"
-    Then the usage history of store "Aveiro" still has the 3 uses of "rita@example.test"
+    Then the usage history still has the 3 uses of "rita@example.test"
