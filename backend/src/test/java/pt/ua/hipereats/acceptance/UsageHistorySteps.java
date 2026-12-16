@@ -66,14 +66,12 @@ public class UsageHistorySteps {
             KeyHolder keys = new GeneratedKeyHolder();
             jdbc.update(
                     connection -> {
-                        var statement = connection.prepareStatement(
-                                """
+                        var statement = connection.prepareStatement("""
                                 INSERT INTO bookings (courier_id, scooter_code, status, delivery_address,
                                                       delivery_distance_km, shift_id, started_at, ended_at,
                                                       overtime_charge)
                                 VALUES (?, ?, 'ENDED', 'Rua do Teste', 1.0, ?, ?, ?, 0)
-                                """,
-                                Statement.RETURN_GENERATED_KEYS);
+                                """, Statement.RETURN_GENERATED_KEYS);
                         statement.setLong(1, courierId);
                         statement.setString(2, scooter);
                         statement.setLong(3, shiftId);
