@@ -104,3 +104,13 @@
     flex: 1 1 100%;
   }
 }
+
+.ticket-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+.ticket-confirm p {
+  flex-basis: 100%;
+  color: var(--warning);
+}

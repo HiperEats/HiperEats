@@ -1,5 +1,12 @@
 import { NavLink, Outlet } from 'react-router'
 import {
+  Activity,
+  ChartLine,
+  History,
+  Store,
+  SlidersHorizontal,
+  LockOpen,
+  FileText,
   BarChart3,
   CalendarClock,
   ClipboardList,
@@ -20,6 +27,12 @@ import { Brand } from './UI'
 
 const icons = {
   accounts: Users,
+  'platform-health': Activity,
+  'register-store': Store,
+  'my-trips': History,
+  'unlock-commands': LockOpen,
+  'rules-of-use': SlidersHorizontal,
+  'technology-metrics': ChartLine,
   scooters: Scooter,
   'register-scooter': PlusCircle,
   'available-scooters': Search,
@@ -41,7 +54,7 @@ export default function Layout() {
         <nav aria-label="Main">
           <ul>
             {menuOf(session.role).map((page) => {
-              const Icon = icons[page.id]
+              const Icon = icons[page.id] ?? FileText
               return (
                 <li key={page.id}>
                   <NavLink end to={page.path} data-testid={`menu-${page.id}`}>
