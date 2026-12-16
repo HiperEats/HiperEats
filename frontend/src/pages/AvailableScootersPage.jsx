@@ -100,7 +100,7 @@ export default function AvailableScootersPage({ title }) {
 
   useEffect(() => {
     mounted.current = true
-    loadOrders()
+    void loadOrders()
     return () => {
       mounted.current = false
       lastSearch.current = -1
@@ -217,7 +217,7 @@ export default function AvailableScootersPage({ title }) {
   async function sendBooking(code, { path, failed }) {
     return postBooking(path, { scooterCode: code, orderId: searchedOrder }, failed, (status) => {
       if (status === 404 || status === 409) {
-        loadOrders()
+        void loadOrders()
       }
     })
   }
@@ -227,7 +227,7 @@ export default function AvailableScootersPage({ title }) {
     setOrderId('')
     setScooters(null)
     setSearchedOrder(null)
-    loadOrders()
+    void loadOrders()
   }
 
   /**
