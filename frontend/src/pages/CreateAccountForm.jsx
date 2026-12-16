@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Plus, UserRoundPlus } from 'lucide-react'
 import { problemMessage, sendJson } from '../api/client'
 import { useStores } from '../stores'
 
@@ -63,29 +64,43 @@ export default function CreateAccountForm({ onCreated }) {
   }
 
   return (
-    <form onSubmit={submit} aria-label="Create account" className="create-account" data-testid="create-account-form">
-      <h3>Create account</h3>
-      <label htmlFor="new-email">Email</label>
-      <input
-        id="new-email"
-        type="email"
-        required
-        value={values.email}
-        onChange={set('email')}
-        data-testid="new-email"
-      />
-      <label htmlFor="new-name">Name</label>
-      <input id="new-name" type="text" required value={values.name} onChange={set('name')} data-testid="new-name" />
-      <label htmlFor="new-role">Role</label>
-      <select id="new-role" required value={values.role} onChange={set('role')} data-testid="new-role">
-        {ROLES.map((role) => (
-          <option key={role.value} value={role.value}>
-            {role.label}
-          </option>
-        ))}
-      </select>
+    <form
+      onSubmit={submit}
+      aria-label="Create account"
+      className="panel create-account"
+      data-testid="create-account-form"
+    >
+      <h3>
+        <UserRoundPlus aria-hidden="true" />
+        Create account
+      </h3>
+      <div>
+        <label htmlFor="new-email">Email</label>
+        <input
+          id="new-email"
+          type="email"
+          required
+          value={values.email}
+          onChange={set('email')}
+          data-testid="new-email"
+        />
+      </div>
+      <div>
+        <label htmlFor="new-name">Name</label>
+        <input id="new-name" type="text" required value={values.name} onChange={set('name')} data-testid="new-name" />
+      </div>
+      <div>
+        <label htmlFor="new-role">Role</label>
+        <select id="new-role" required value={values.role} onChange={set('role')} data-testid="new-role">
+          {ROLES.map((role) => (
+            <option key={role.value} value={role.value}>
+              {role.label}
+            </option>
+          ))}
+        </select>
+      </div>
       {needsStore && (
-        <>
+        <div>
           <label htmlFor="new-store">Store</label>
           <select id="new-store" required value={values.storeId} onChange={set('storeId')} data-testid="new-store">
             <option value="">Choose a store</option>
@@ -95,27 +110,30 @@ export default function CreateAccountForm({ onCreated }) {
               </option>
             ))}
           </select>
-        </>
+        </div>
       )}
-      <label htmlFor="new-password">Initial password</label>
-      <input
-        id="new-password"
-        type="password"
-        autoComplete="new-password"
-        required
-        minLength={8}
-        value={values.password}
-        onChange={set('password')}
-        data-testid="new-password"
-      />
+      <div>
+        <label htmlFor="new-password">Initial password</label>
+        <input
+          id="new-password"
+          type="password"
+          autoComplete="new-password"
+          required
+          minLength={8}
+          value={values.password}
+          onChange={set('password')}
+          data-testid="new-password"
+        />
+      </div>
+      <button type="submit" disabled={busy} data-testid="create-account-submit">
+        <Plus aria-hidden="true" />
+        Create account
+      </button>
       {(error || storesError) && (
         <p role="alert" className="error" data-testid="create-account-error">
           {error ?? storesError}
         </p>
       )}
-      <button type="submit" disabled={busy} data-testid="create-account-submit">
-        Create account
-      </button>
     </form>
   )
 }
