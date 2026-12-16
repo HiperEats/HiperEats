@@ -1,0 +1,95 @@
+.find-scooter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--s3);
+}
+
+.find-scooter > div {
+  display: grid;
+  gap: var(--s2);
+}
+
+.find-scooter .error {
+  grid-column: 1/-1;
+}
+
+.scooter-record {
+  display: grid;
+  gap: var(--s5);
+}
+
+.scooter-record > .actions,
+.scooter-record > form {
+  border-top: 1px solid var(--line);
+  padding-top: var(--s5);
+}
+
+.scooter-record > h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--success);
+}
+
+.scooter-details {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s4);
+}
+
+.scooter-details dt {
+  font-size: var(--sm);
+  color: var(--muted);
+  margin-bottom: var(--s2);
+}
+
+.scooter-details dd:not(.badge) {
+  font: 700 var(--lg)/1.3 var(--title);
+}
+
+.scooter-details [data-state='AVAILABLE'] {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.scooter-details [data-state='MAINTENANCE'] {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.scooter-details [data-state='IN_USE'],
+.scooter-details [data-state='RESERVED'] {
+  background: var(--info-bg);
+  color: var(--info);
+}
+
+.confirmation svg {
+  color: var(--danger);
+  width: var(--s8);
+  height: var(--s8);
+}
+
+.register-form {
+  width: min(100%, 36rem);
+}
+
+.register-form button {
+  align-self: flex-start;
+}
+
+@media (max-width: 40rem) {
+  .scooter-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 30rem) {
+  .find-scooter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scooter-record .actions button,
+  .register-form button {
+    width: 100%;
+  }
+}
