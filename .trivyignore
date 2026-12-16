@@ -7,3 +7,11 @@
 #   CVE-YYYY-NNNNN
 #
 # An exception without an expiry date does not belong here.
+
+# reason: usr/bin/pebble of the base image eclipse-temurin:21-jre is built with Go 1.27.3; fixed in Go 1.27.5,
+# which needs a rebuild of the base image. Remove when the image has the fix; expires: 2026-12-31
+CVE-2026-97044
+CVE-2026-97047
+CVE-2026-97048
+CVE-2026-97049
+CVE-2026-97053
