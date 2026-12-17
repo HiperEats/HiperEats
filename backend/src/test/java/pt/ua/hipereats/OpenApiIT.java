@@ -246,7 +246,6 @@ class OpenApiIT {
     }
 
     @Test
-    @Requirement("HE-873")
     void whenTheApiDescriptionIsRequested_thenTheFiveGbfsRoutesAreListedAsPublicWithoutA401() {
         JsonNode paths = apiDocs().get("paths");
 
@@ -269,7 +268,6 @@ class OpenApiIT {
     }
 
     @Test
-    @Requirement("HE-873")
     void whenTheApiDescriptionIsRequested_thenTheProtectedOperationsStillHaveTheir401() {
         JsonNode operation = apiDocs().at("/paths/~1api~1v1~1stores/get");
 
