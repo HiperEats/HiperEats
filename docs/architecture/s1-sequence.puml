@@ -46,20 +46,23 @@ UI --> Courier : scooter unlocking, go
 BRK -> SIM : unlock command
 SIM -> BRK : acknowledgement (…/X/acks)
 BRK -> MQ : acknowledgement
-MQ -> DB : command ACKNOWLEDGED\n(resent while unacknowledged)
+MQ -> SVC : acknowledgement
+SVC -> DB : command ACKNOWLEDGED\n(resent while unacknowledged)
 
 == During the trip ==
 loop every few seconds
   SIM -> BRK : telemetry (battery, position, lock state, fault)
   BRK -> MQ : telemetry
-  MQ -> DB : telemetry reading
+  MQ -> SVC : telemetry reading
+  SVC -> SVC : keep the latest reading\nof the scooter (in memory)
+  SVC -> DB : distance of the use;\nfault or low-battery alert, if any
 end
 
 == End the use ==
 Courier -> SIM : lock the scooter at the store
 SIM -> BRK : telemetry (locked, position)
 BRK -> MQ : telemetry
-MQ -> DB : telemetry reading
+MQ -> SVC : telemetry reading (latest kept in memory)
 Courier -> UI : end the use
 UI -> API : PATCH /api/v1/bookings/{id}\n{"status": "ENDED"}
 API -> SVC : end use

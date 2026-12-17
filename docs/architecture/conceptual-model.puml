@@ -127,20 +127,24 @@ class "UsageReport" as UsageReport <<computed>> {
 HypermarketChain "1" *-- "1..*" Store
 HypermarketChain "1" -- "1" RulesOfUse : sets >
 Store "1" o-- "0..*" Scooter : fixed fleet >
-Store "1" -- "0..*" UserAccount : employs >
+Store "0..1" -- "0..*" UserAccount : employs >
 Store "1" -- "0..*" DeliveryOrder : receives >
 Store "1" -- "0..*" UsageReport : summarised in >
 UserAccount "1" *-- "0..*" Shift : courier works >
 UserAccount "1" -- "0..*" Booking : courier makes >
 Booking "0..*" -- "1" Scooter : for >
-Booking "0..1" -- "1" DeliveryOrder : serves >
+Booking "0..*" -- "1" DeliveryOrder : serves >
 Booking "0..*" -- "1" Shift : within >
 Scooter "1" *-- "0..*" TelemetryReading : reports >
 UnlockCommand "0..*" -- "1" Scooter : sent to >
 Scooter "1" -- "0..*" MaintenanceTicket
 MaintenanceTicket "0..*" -- "0..1" UserAccount : assigned to (technician) >
 Booking "0..1" -- "0..1" MaintenanceTicket : opens >
-Charge "0..1" -- "1" Booking : overtime >
-Charge "0..1" -- "1" MaintenanceTicket : damage >
+Charge "0..1" -- "0..1" Booking : overtime >
+Charge "0..1" -- "0..1" MaintenanceTicket : damage >
+note right of Charge
+  {xor} a booking (OVERTIME)
+  or a ticket (DAMAGE)
+end note
 Charge "0..*" -- "1" HypermarketChain : billed to >
 @enduml
