@@ -70,7 +70,7 @@ export default function Layout() {
           <CircleUserRound aria-hidden="true" />
           <div>
             <strong>{session.role.toLowerCase().replaceAll('_', ' ')}</strong>
-            <span>
+            <span className="current-email" title={session.email}>
               <span className="visually-hidden">Logged in as </span>
               {session.email}
             </span>

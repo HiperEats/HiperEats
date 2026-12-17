@@ -87,6 +87,17 @@
   height: var(--s8);
 }
 
+.current-user > div {
+  min-width: 0;
+}
+
+.current-email {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .current-user strong {
   display: block;
   text-transform: capitalize;
@@ -132,6 +143,7 @@
     font-size: var(--xs);
   }
   .current-user {
+    min-width: 0;
     grid-column: 1/-1;
     grid-row: 3;
     padding: var(--s2) 0 0;
@@ -140,8 +152,10 @@
     width: var(--s5);
     height: var(--s5);
   }
-  .current-user strong {
-    display: inline;
-    margin-right: var(--s2);
+  .current-user > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--s2);
   }
 }
