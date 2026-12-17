@@ -17,6 +17,7 @@ public class FakePlatformMetrics implements PlatformMetricsSource {
 
     private final Map<PlatformSlo, Double> values = new EnumMap<>(PlatformSlo.class);
     private volatile boolean unavailable;
+    private volatile boolean broken;
 
     public synchronized void measure(PlatformSlo slo, double value) {
         values.put(slo, value);
@@ -26,14 +27,23 @@ public class FakePlatformMetrics implements PlatformMetricsSource {
         unavailable = true;
     }
 
+    /** Fails with an exception that no handler knows, as a bug would (HE-1427). */
+    public void breakUnexpectedly() {
+        broken = true;
+    }
+
     /** No value for any SLO, and reachable again. */
     public synchronized void reset() {
         values.clear();
         unavailable = false;
+        broken = false;
     }
 
     @Override
     public synchronized Map<PlatformSlo, OptionalDouble> current(List<PlatformSlo> slos) {
+        if (broken) {
+            throw new IllegalStateException("The fake Prometheus is broken");
+        }
         if (unavailable) {
             throw new PlatformMetricsUnavailableException("The fake Prometheus is down", null);
         }
