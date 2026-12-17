@@ -1,3 +1,6 @@
+import { Search, TriangleAlert } from 'lucide-react'
+import { PageHeader } from '../components/UI'
+import './ScootersPage.css'
 import { useEffect, useRef, useState } from 'react'
 import { problemMessage, sendJson, apiFetch } from '../api/client'
 import ScooterDetails from '../components/ScooterDetails'
@@ -249,19 +252,26 @@ export default function ScootersPage({ title }) {
 
   return (
     <section>
-      <h2>{title}</h2>
-      <form className="inline-form" onSubmit={find} noValidate>
-        <label htmlFor="find-code">Scooter code</label>
-        <input
-          id="find-code"
-          required
-          autoComplete="off"
-          value={code}
-          onChange={(event) => setCode(event.target.value)}
-          data-testid="find-code"
-          {...(codeError ? { 'aria-invalid': true, 'aria-describedby': 'find-code-error' } : {})}
-        />
+      <PageHeader
+        title={title}
+        description="Look up a scooter to check its store, change its state or request maintenance."
+        illustrated
+      />
+      <form className="panel find-scooter" onSubmit={find} noValidate>
+        <div>
+          <label htmlFor="find-code">Scooter code</label>
+          <input
+            id="find-code"
+            required
+            autoComplete="off"
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            data-testid="find-code"
+            {...(codeError ? { 'aria-invalid': true, 'aria-describedby': 'find-code-error' } : {})}
+          />
+        </div>
         <button type="submit" disabled={busy} data-testid="find-submit">
+          <Search aria-hidden="true" />
           Find
         </button>
         {codeError && (
@@ -278,7 +288,7 @@ export default function ScootersPage({ title }) {
       )}
 
       {scooter && (
-        <section aria-label={`Scooter ${scooter.code}`} data-testid="scooter">
+        <section className="panel scooter-record" aria-label={`Scooter ${scooter.code}`} data-testid="scooter">
           <ScooterDetails scooter={scooter} storeName={storeNames.get(scooter.storeId)} />
           {notice && (
             <p role="status" className="notice" tabIndex={-1} ref={noticeRef} data-testid="scooter-notice">
@@ -292,6 +302,7 @@ export default function ScootersPage({ title }) {
               {STATE_ACTIONS.map(({ label, target, from, testId, asks }) => (
                 <button
                   key={target}
+                  className={target === 'RETIRED' ? 'destructive' : target === 'AVAILABLE' ? undefined : 'secondary'}
                   type="button"
                   disabled={busy || asking !== null || !from.includes(scooter.state)}
                   aria-describedby={from.includes(scooter.state) ? undefined : `${testId}-hint`}
@@ -322,6 +333,7 @@ export default function ScootersPage({ title }) {
               data-testid="retire-confirmation"
               onKeyDown={confirmationKeyDown}
             >
+              <TriangleAlert aria-hidden="true" />
               <h3 id="retire-title">Retire scooter {scooter.code}?</h3>
               <p id="retire-text">This cannot be undone: a retired scooter never changes state again.</p>
               <div className="actions">
@@ -329,11 +341,12 @@ export default function ScootersPage({ title }) {
                   type="button"
                   disabled={busy}
                   onClick={() => changeState('RETIRED')}
+                  className="destructive"
                   data-testid="retire-confirm"
                 >
                   Yes, retire {scooter.code}
                 </button>
-                <button type="button" autoFocus onClick={cancel} data-testid="retire-cancel">
+                <button type="button" autoFocus onClick={cancel} className="secondary" data-testid="retire-cancel">
                   Cancel
                 </button>
               </div>

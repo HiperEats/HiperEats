@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
+import { UserRoundPlus } from 'lucide-react'
 import { apiFetch, problemMessage, sendJson } from '../api/client'
+import { PageHeader, TableRegion } from '../components/UI'
+import './MaintenanceTicketsPage.css'
 
 // The operator assigns each maintenance ticket to an active technician (HE-202). The tickets come from
 // GET /api/v1/maintenance-tickets, the technicians from GET /api/v1/technicians, and an assignment is
@@ -21,6 +24,7 @@ const REASONS = {
   COURIER_REPORT: 'Courier report',
 }
 const STATUSES = { OPEN: 'Open', ASSIGNED: 'Assigned', RESOLVED: 'Resolved' }
+const STATUS_TONES = { OPEN: 'warning', ASSIGNED: 'info', RESOLVED: 'success' }
 
 /** The technician as the operator sees them: the name, or the email when there is no name. */
 function technicianLabel(technician) {
@@ -58,9 +62,13 @@ function TicketRow({ ticket, technicians, selected, busy, onSelect, onAssign }) 
   return (
     <tr data-testid={`ticket-${ticket.id}`}>
       <th scope="row">{ticket.id}</th>
-      <td>{ticket.scooterCode}</td>
+      <td>
+        <strong>{ticket.scooterCode}</strong>
+      </td>
       <td>{REASONS[ticket.reason] ?? ticket.reason}</td>
-      <td>{STATUSES[ticket.status] ?? ticket.status}</td>
+      <td>
+        <span className={`badge ${STATUS_TONES[ticket.status] ?? ''}`}>{STATUSES[ticket.status] ?? ticket.status}</span>
+      </td>
       <td>
         <div className="actions">
           <select
@@ -89,6 +97,7 @@ function TicketRow({ ticket, technicians, selected, busy, onSelect, onAssign }) 
             onClick={() => onAssign(ticket)}
             data-testid={`ticket-${ticket.id}-assign`}
           >
+            <UserRoundPlus aria-hidden="true" />
             {`Assign ticket ${ticket.id}`}
           </button>
         </div>
@@ -163,7 +172,7 @@ export default function MaintenanceTicketsPage({ title }) {
 
   return (
     <section>
-      <h2>{title}</h2>
+      <PageHeader title={title} description="Review repair requests and assign technicians to scooters." />
       {message && (
         <p role="alert" className="error" data-testid="tickets-message">
           {message}
@@ -174,33 +183,35 @@ export default function MaintenanceTicketsPage({ title }) {
           {notice}
         </p>
       )}
-      {!loading && !message && tickets.length === 0 && <p>{NO_TICKETS}</p>}
-      {!loading && !techniciansFailed && technicians.length === 0 && <p>{NO_TECHNICIANS}</p>}
+      {!loading && !message && tickets.length === 0 && <p className="panel">{NO_TICKETS}</p>}
+      {!loading && !techniciansFailed && technicians.length === 0 && <p className="panel">{NO_TECHNICIANS}</p>}
       {tickets.length > 0 && (
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Ticket</th>
-              <th scope="col">Scooter</th>
-              <th scope="col">Reason</th>
-              <th scope="col">Status</th>
-              <th scope="col">Technician</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tickets.map((ticket) => (
-              <TicketRow
-                key={ticket.id}
-                ticket={ticket}
-                technicians={technicians}
-                selected={selectedFor(ticket, choices)}
-                busy={busy}
-                onSelect={choose}
-                onAssign={assign}
-              />
-            ))}
-          </tbody>
-        </table>
+        <TableRegion label={title}>
+          <table className="maintenance-table">
+            <thead>
+              <tr>
+                <th scope="col">Ticket</th>
+                <th scope="col">Scooter</th>
+                <th scope="col">Reason</th>
+                <th scope="col">Status</th>
+                <th scope="col">Technician</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tickets.map((ticket) => (
+                <TicketRow
+                  key={ticket.id}
+                  ticket={ticket}
+                  technicians={technicians}
+                  selected={selectedFor(ticket, choices)}
+                  busy={busy}
+                  onSelect={choose}
+                  onAssign={assign}
+                />
+              ))}
+            </tbody>
+          </table>
+        </TableRegion>
       )}
     </section>
   )

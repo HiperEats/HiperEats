@@ -1,5 +1,7 @@
 import { useEffect, useId, useState } from 'react'
+import { CircleCheckBig, Clock3, Scooter } from 'lucide-react'
 import { apiFetch, problemMessage, sendJson } from '../api/client'
+import { PageHeader } from '../components/UI'
 import { dueTime, reasonText } from '../tickets'
 import './TicketsPage.css'
 
@@ -12,8 +14,8 @@ const REFRESH_MS = 60_000
 
 /** The tickets that are marked (BR16); one that is on time has no mark. */
 const MARKS = {
-  AT_RISK: { text: 'At risk', className: 'ticket-at-risk' },
-  BREACHED: { text: 'SLA breached', className: 'ticket-breached' },
+  AT_RISK: { text: 'At risk', className: 'warning' },
+  BREACHED: { text: 'SLA breached', className: 'danger' },
 }
 
 /** What the technician records about a scooter when closing its ticket (BR11). */
@@ -49,17 +51,19 @@ function closingNotice(ticket, damage, closed) {
 function Ticket({ ticket, damage, busy, confirming, onDamage, onClose, onConfirm, onCancel }) {
   const mark = MARKS[ticket.slaStatus]
   return (
-    <li className={mark ? `ticket ${mark.className}` : 'ticket'}>
+    <li className="ticket panel" data-sla={ticket.slaStatus}>
       <div className="ticket-header">
         <span className="ticket-scooter" data-testid="ticket-scooter">
+          <Scooter aria-hidden="true" />
           {ticket.scooterCode}
         </span>
         {mark && (
-          <span className="ticket-mark" data-testid="ticket-mark">
+          <span className={`badge ${mark.className}`} data-testid="ticket-mark">
             {mark.text}
           </span>
         )}
         <span className="ticket-due" data-testid="ticket-due">
+          <Clock3 aria-hidden="true" />
           Due <time dateTime={ticket.dueAt}>{dueTime(ticket.dueAt)}</time>
         </span>
       </div>
@@ -109,6 +113,7 @@ function Ticket({ ticket, damage, busy, confirming, onDamage, onClose, onConfirm
               onClick={() => onClose(ticket)}
               data-testid={`ticket-${ticket.id}-close`}
             >
+              <CircleCheckBig aria-hidden="true" />
               {`Close ticket ${ticket.id}`}
             </button>
           )}
@@ -209,7 +214,11 @@ export default function TicketsPage({ title }) {
 
   return (
     <section className="tickets-page">
-      <h2 id={titleId}>{title}</h2>
+      <PageHeader
+        id={titleId}
+        title={title}
+        description="Open maintenance tickets, with the earliest deadlines first."
+      />
       {error && (
         <p role="alert" className="error" data-testid="tickets-error">
           {error}
@@ -226,7 +235,7 @@ export default function TicketsPage({ title }) {
         </p>
       )}
       {tickets === null && !error && <p>Loading the tickets…</p>}
-      {tickets?.length === 0 && <p>There are no open tickets.</p>}
+      {tickets?.length === 0 && <p className="panel">There are no open tickets.</p>}
       {tickets?.length > 0 && (
         <ol className="tickets" aria-labelledby={titleId}>
           {tickets.map((ticket) => (

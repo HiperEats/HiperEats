@@ -1,4 +1,6 @@
 import { useEffect, useId, useState } from 'react'
+import { Scooter, Store } from 'lucide-react'
+import { PageHeader } from '../components/UI'
 import { apiFetch } from '../api/client'
 import './MyTripsPage.css'
 
@@ -37,27 +39,39 @@ function kilometres(distance) {
 function Trip({ trip }) {
   const inProgress = trip.state === 'IN_PROGRESS'
   return (
-    <li className={inProgress ? 'trip trip-in-progress' : 'trip'}>
+    <li className="panel trip" data-state={trip.state}>
       <div className="trip-header">
         <span className="trip-scooter" data-testid="trip-scooter">
+          <Scooter aria-hidden="true" />
           {trip.scooterCode}
         </span>
         <span className="trip-store" data-testid="trip-store">
+          <Store aria-hidden="true" />
           {trip.storeName}
         </span>
-        {inProgress && <span className="trip-state">In progress</span>}
+        {inProgress && <span className="badge success">In progress</span>}
       </div>
       <dl className="trip-details">
-        <dt>Start</dt>
-        <dd data-testid="trip-start">{lisbonDateTime(trip.startedAt)}</dd>
-        <dt>End</dt>
-        <dd data-testid="trip-end">{trip.endedAt ? lisbonDateTime(trip.endedAt) : NO_VALUE}</dd>
-        <dt>Duration</dt>
-        <dd data-testid="trip-duration">{`${trip.durationMinutes} min`}</dd>
-        <dt>Distance</dt>
-        <dd data-testid="trip-distance">{trip.distanceKm === null ? NO_VALUE : kilometres(trip.distanceKm)}</dd>
-        <dt>Overtime to the chain</dt>
-        <dd data-testid="trip-overtime">{trip.overtimeCharge === null ? NO_VALUE : euros(trip.overtimeCharge)}</dd>
+        <div>
+          <dt>Start</dt>
+          <dd data-testid="trip-start">{lisbonDateTime(trip.startedAt)}</dd>
+        </div>
+        <div>
+          <dt>End</dt>
+          <dd data-testid="trip-end">{trip.endedAt ? lisbonDateTime(trip.endedAt) : NO_VALUE}</dd>
+        </div>
+        <div>
+          <dt>Duration</dt>
+          <dd data-testid="trip-duration">{`${trip.durationMinutes} min`}</dd>
+        </div>
+        <div>
+          <dt>Distance</dt>
+          <dd data-testid="trip-distance">{trip.distanceKm === null ? NO_VALUE : kilometres(trip.distanceKm)}</dd>
+        </div>
+        <div>
+          <dt>Overtime to the chain</dt>
+          <dd data-testid="trip-overtime">{trip.overtimeCharge === null ? NO_VALUE : euros(trip.overtimeCharge)}</dd>
+        </div>
       </dl>
     </li>
   )
@@ -104,14 +118,18 @@ export default function MyTripsPage({ title }) {
 
   return (
     <section className="my-trips">
-      <h2 id={titleId}>{title}</h2>
+      <PageHeader
+        id={titleId}
+        title={title}
+        description="Your current and past scooter trips. Times are shown in Lisbon time."
+      />
       {error && (
         <p role="alert" className="error" data-testid="trips-error">
           {error}
         </p>
       )}
       {trips === null && !error && <p>Loading your trips…</p>}
-      {trips?.length === 0 && <p className="trips-empty">{NONE_YET}</p>}
+      {trips?.length === 0 && <p className="panel hint">{NONE_YET}</p>}
       {trips?.length > 0 && (
         <ol className="trips" aria-labelledby={titleId}>
           {trips.map((trip) => (

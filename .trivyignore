@@ -7,10 +7,3 @@
 #   CVE-YYYY-NNNNN
 #
 # An exception without an expiry date does not belong here.
-
-# reason: usr/bin/pebble of eclipse-temurin:21-jre is built with Go 1.27.3 (fixed in 1.27.5); remove with #114; expires: 2026-12-31
-CVE-2026-97044
-CVE-2026-97047
-CVE-2026-97048
-CVE-2026-97049
-CVE-2026-97053

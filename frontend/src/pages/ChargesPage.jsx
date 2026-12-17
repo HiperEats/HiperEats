@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { CircleAlert, Clock3, ReceiptEuro } from 'lucide-react'
 import { apiFetch, problemMessage } from '../api/client'
+import { PageHeader, TableRegion } from '../components/UI'
 import './ChargesPage.css'
 
 // The charges to the hypermarket chain (HE-205, with the overtime charges of HE-204): the overtime of a use
@@ -14,6 +16,7 @@ const BILLED_TO_CHAIN = 'Every charge is billed to the hypermarket chain, never 
 
 const TYPES = { OVERTIME: 'Overtime', DAMAGE: 'Damage' }
 const STATUSES = { PENDING: 'Pending', PAID: 'Paid', FAILED: 'Failed' }
+const STATUS_TONES = { PENDING: 'warning', PAID: 'success', FAILED: 'danger' }
 
 /** When a charge was created, in Europe/Lisbon, whatever the zone of the browser. */
 const LISBON_DATE_TIME = new Intl.DateTimeFormat('en-GB', {
@@ -71,9 +74,7 @@ function ChargeRow({ charge }) {
       <td>{charge.storeName}</td>
       <td className="charge-amount">{euros(charge.amount)}</td>
       <td>
-        <span className={`charge-status charge-${charge.status.toLowerCase()}`}>
-          {STATUSES[charge.status] ?? charge.status}
-        </span>
+        <span className={`badge ${STATUS_TONES[charge.status] ?? ''}`}>{STATUSES[charge.status] ?? charge.status}</span>
       </td>
       <td>{LISBON_DATE_TIME.format(new Date(charge.createdAt))}</td>
     </tr>
@@ -105,52 +106,62 @@ export default function ChargesPage({ title }) {
 
   return (
     <section className="charges-page">
-      <h2>{title}</h2>
-      <p>{BILLED_TO_CHAIN}</p>
+      <PageHeader title={title} description={BILLED_TO_CHAIN} />
       {message && (
         <p role="alert" className="error" data-testid="charges-message">
           {message}
         </p>
       )}
-      {!loading && !message && charges.length === 0 && <p>{NO_CHARGES}</p>}
+      {!loading && !message && charges.length === 0 && <p className="panel">{NO_CHARGES}</p>}
       {charges.length > 0 && (
         <>
           <dl className="charges-summary" data-testid="charges-summary">
-            <div>
-              <dt>Paid: </dt>
+            <div className="panel charges-paid">
+              <dt>
+                <ReceiptEuro aria-hidden="true" />
+                Paid:{' '}
+              </dt>
               <dd>{euros(summary.paid)}</dd>
             </div>
-            <div>
-              <dt>Failed: </dt>
+            <div className="panel charges-failed">
+              <dt>
+                <CircleAlert aria-hidden="true" />
+                Failed:{' '}
+              </dt>
               <dd>{summary.failed}</dd>
             </div>
-            <div>
-              <dt>Pending: </dt>
+            <div className="panel charges-pending">
+              <dt>
+                <Clock3 aria-hidden="true" />
+                Pending:{' '}
+              </dt>
               <dd>{summary.pending}</dd>
             </div>
           </dl>
-          <table>
-            <caption className="visually-hidden">Charges to the chain, the most recent first</caption>
-            <thead>
-              <tr>
-                <th scope="col">Charge</th>
-                <th scope="col">Type</th>
-                <th scope="col">For</th>
-                <th scope="col">Scooter</th>
-                <th scope="col">Store</th>
-                <th scope="col" className="charge-amount">
-                  Amount
-                </th>
-                <th scope="col">Status</th>
-                <th scope="col">Created</th>
-              </tr>
-            </thead>
-            <tbody>
-              {charges.map((charge) => (
-                <ChargeRow key={charge.id} charge={charge} />
-              ))}
-            </tbody>
-          </table>
+          <TableRegion label={title}>
+            <table>
+              <caption className="visually-hidden">Charges to the chain, the most recent first</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Charge</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">For</th>
+                  <th scope="col">Scooter</th>
+                  <th scope="col">Store</th>
+                  <th scope="col" className="charge-amount">
+                    Amount
+                  </th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Created</th>
+                </tr>
+              </thead>
+              <tbody>
+                {charges.map((charge) => (
+                  <ChargeRow key={charge.id} charge={charge} />
+                ))}
+              </tbody>
+            </table>
+          </TableRegion>
         </>
       )}
     </section>
