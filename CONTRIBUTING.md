@@ -80,6 +80,7 @@ Format the code and run the tests of every part you changed before opening a pul
 | `frontend/` | `npm test` | unit tests (Vitest) |
 | `frontend/` | `npm run coverage` | unit tests with coverage, the report SonarCloud reads (`coverage/lcov.info`) |
 | `frontend/` | `npm run test:a11y` | accessibility checks: axe on every page in Chromium, WCAG 2.1 AA, fails on serious violations (HE-479; once: `npx playwright install chromium`) |
+| `frontend/` | `npm run test:visual` | visual regression: a screenshot of each main page of every role, compared with its reference in `e2e/visual/` (HE-1428). After an intended change of the look, update the references in the same pull request: `npm run test:visual -- --update-snapshots` |
 | `frontend/` | `npm run test:e2e` | end-to-end tests of the core use cases against the running stack (HE-476; how: `frontend/e2e/core/README.md`); CI runs them daily, not on every build |
 | `frontend/` | `npm run build` | production build |
 
