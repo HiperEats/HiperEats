@@ -2,10 +2,14 @@ package pt.ua.hipereats.adapters.in.web;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import pt.ua.hipereats.application.AccountDeactivatedException;
 import pt.ua.hipereats.application.AccountNotFoundException;
@@ -50,6 +54,19 @@ import pt.ua.hipereats.domain.report.InvalidReportPeriodException;
  */
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+
+    /**
+     * Spring MVC answers some server errors itself (for example, a response that cannot be written as JSON), so no
+     * exception reaches {@link RequestIdFilter}: their cause is logged here (HE-1427).
+     */
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(
+            Exception exception, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (status.is5xxServerError()) {
+            logger.error("Server error answered by Spring MVC: " + status, exception);
+        }
+        return super.handleExceptionInternal(exception, body, headers, status, request);
+    }
 
     @ExceptionHandler(InvalidCredentialsException.class)
     ProblemDetail invalidCredentials(InvalidCredentialsException exception) {
