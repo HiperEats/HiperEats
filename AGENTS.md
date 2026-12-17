@@ -159,6 +159,7 @@ Frontend (in `frontend/`, Node 22):
 - `npm run format`: format the code (Prettier); CI runs `npm run format:check`
 - `npm run lint`: lint (oxlint)
 - `npm run test:a11y`: accessibility checks with Playwright and axe (`e2e/accessibility/`, WCAG 2.1 AA, fails on serious or critical violations; first time: `npx playwright install chromium`)
+- `npm run lighthouse`: Lighthouse CI on the log-in page and the home page of each role, after `npm run build` (`lighthouserc.cjs`, HE-1426): performance and best practices, minimum score 0.9; reports in `lighthouse-report/`. A change of a role's home page (`HOME` in `src/roles.js`) changes its address there
 - `npm run test:e2e`: end-to-end tests of the core use cases (`e2e/core/`, HE-476) against a running Docker Compose stack with `docker-compose.e2e.yml`; not on every build (workflow `E2E`, daily and by hand). How to run them: `e2e/core/README.md`
 - `npm run dev`: development server on `localhost:5173`
 - `npm run build`: production build into `dist/`

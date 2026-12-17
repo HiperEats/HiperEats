@@ -224,6 +224,48 @@ jobs:
           path: frontend/playwright-report/
           retention-days: 30
 
+  # Performance and best practices (HE-1426): Lighthouse CI opens the log-in page and the home page of
+  # each role, three times each, with the API answered by a local server, and fails when the median
+  # score of a page is below the minimum in frontend/lighthouserc.cjs. A job of its own, so that
+  # nothing else runs while it measures and it can be re-run alone.
+  lighthouse:
+    name: Lighthouse (performance and best practices)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Lighthouse CI
+        run: npm run lighthouse
+
+      # The HTML and JSON report of every run, also when a score is below its minimum, as evidence.
+      - name: Upload the Lighthouse reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse-report
+          path: frontend/lighthouse-report/
+          retention-days: 30
+
   # The ruleset of dev and main requires "Quality gate (SonarCloud)". Only pull request runs have
   # that name: the push run of a merge to dev or main must never report a result under the required
   # name. A feature branch is analysed once, in its pull request. dev and main are analysed on push
