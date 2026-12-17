@@ -38,6 +38,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      # Docker Hub refuses anonymous pulls from the shared GitHub runners when they pass its limit.
+      - uses: ./.github/actions/docker-hub-mirror
 
       - name: Build and scan the images
         uses: ./.github/actions/image-scan
