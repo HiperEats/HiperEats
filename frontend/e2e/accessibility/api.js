@@ -356,11 +356,11 @@ export async function stubApi(page, answers = {}) {
 }
 
 /** Opens the app logged in with this role: the session the log-in page keeps (HE-184). */
-export async function logInAs(page, role) {
+export async function logInAs(page, role, email = 'user@example.test') {
   const session = {
     accessToken: `token-of-${role}`,
     expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
-    email: 'user@example.test',
+    email,
     role,
   }
   await page.addInitScript((value) => {

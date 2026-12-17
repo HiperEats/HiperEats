@@ -34,12 +34,24 @@ test('whenAnOperatorOpensTheFleetOnMobile_thenNavigationAndStoreCountsFit', asyn
   }
 })
 
-test('whenACourierSearchesOnMobile_thenBothActionsHaveRoomForTouch', async ({ page }) => {
+async function searchAvailableScooters(page) {
   await stubApi(page, { '/api/v1/scooters?available=true&deliveryDistanceKm=1.5': AVAILABLE_SCOOTERS })
   await logInAs(page, 'COURIER')
   await page.goto('/available-scooters')
   await page.getByLabel('Delivery distance (km)').fill('1.5')
   await page.getByRole('button', { name: 'Search' }).click()
+}
+
+test('whenTheBatteryIsMedium_thenTheBarIsAmberAndLowBatteryStaysRed', async ({ page }) => {
+  await searchAvailableScooters(page)
+  const cards = page.getByRole('list', { name: 'Available scooters' }).getByRole('listitem')
+  const barFor = (code) => cards.filter({ hasText: code }).locator('.battery-fill')
+  await expect(barFor('AV-08')).toHaveCSS('background-color', 'rgb(138, 90, 0)')
+  await expect(barFor('AV-03')).toHaveCSS('background-color', 'rgb(161, 37, 50)')
+})
+
+test('whenACourierSearchesOnMobile_thenBothActionsHaveRoomForTouch', async ({ page }) => {
+  await searchAvailableScooters(page)
   const actions = page.getByRole('list', { name: 'Available scooters' }).getByRole('button')
   await expect(actions).toHaveCount(6)
   for (const action of await actions.all()) {
