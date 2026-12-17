@@ -1,0 +1,100 @@
+name: CI failure triage
+
+# HE-874 / AI7: GitHub makes the source run's job logs available after CI completes.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  workflow_call:
+    inputs:
+      run_id:
+        type: number
+        required: true
+      run_attempt:
+        type: number
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: ci-triage-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+
+env:
+  CI_RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+  CI_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt || inputs.run_attempt }}
+
+jobs:
+  diagnose:
+    name: Diagnose failed CI (Claude)
+    if: >-
+      inputs.run_id ||
+      (github.event.workflow_run.conclusion == 'failure' &&
+       github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      pull_request: ${{ steps.diagnostics.outputs.pull_request }}
+      diagnosis: ${{ steps.claude.outputs.structured_output }}
+    steps:
+      # On workflow_run this checks out the default branch, so no PR files run with secrets.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Extract diagnostics from the failed jobs of this attempt
+        id: diagnostics
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/ci-triage.py
+
+      - name: Diagnose the failure from the extracted signals
+        id: claude
+        if: steps.diagnostics.outputs.pull_request != ''
+        uses: anthropics/claude-code-action/base-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt_file: ${{ runner.temp }}/ci-triage-prompt.txt
+          claude_args: >-
+            --tools "" --strict-mcp-config --setting-sources "" --max-turns 2
+            --json-schema '{"type":"object","properties":{"cause":{"type":"string"},"suggestion":{"type":"string"}},"required":["cause","suggestion"],"additionalProperties":false}'
+
+  comment:
+    name: Post the CI triage comment
+    needs: diagnose
+    if: needs.diagnose.outputs.diagnosis != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Publish one comment per CI run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.diagnose.outputs.pull_request }}
+          DIAGNOSIS: ${{ needs.diagnose.outputs.diagnosis }}
+        run: |
+          set -euo pipefail
+          cause=$(jq -er '.cause | strings | select(test("\\S")) | if length > 1200 then .[:1197] + "..." else . end' <<< "$DIAGNOSIS")
+          suggestion=$(jq -er '.suggestion | strings | select(test("\\S")) | if length > 1200 then .[:1197] + "..." else . end' <<< "$DIAGNOSIS")
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID/attempts/$CI_RUN_ATTEMPT"
+          marker="<!-- hipereats-ci-triage:$CI_RUN_ID -->"
+          body=$(printf '%s\n\n### CI failure triage\n\n[CI run, attempt %s](%s)\n\n**Likely cause**\n\n%s\n\n**Suggested next step**\n\n%s\n' \
+            "$marker" "$CI_RUN_ATTEMPT" "$run_url" "$cause" "$suggestion")
+
+          endpoint="repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments"
+          comment_id=$(gh api --paginate "$endpoint?per_page=100" |
+            jq -sr --arg marker "$marker" '
+              first(.[][] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker))) | .id) // empty
+            ')
+          if [[ -n "$comment_id" ]]; then
+            gh api --silent --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" --raw-field body="$body"
+          else
+            gh api --silent --method POST "$endpoint" --raw-field body="$body"
+          fi

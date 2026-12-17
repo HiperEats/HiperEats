@@ -10,6 +10,35 @@ triage = importlib.import_module("ci-triage")
 
 
 class CiTriageTest(unittest.TestCase):
+    @patch.object(triage, "github_json")
+    def test_only_selects_a_same_repository_pull_request_from_a_failed_ci_run(self, github_json):
+        repository = "HiperEats/HiperEats"
+        failed_run = {
+            "path": ".github/workflows/ci.yml",
+            "event": "pull_request",
+            "conclusion": "failure",
+            "head_repository": {"full_name": repository},
+            "pull_requests": [{"number": 115}],
+        }
+        source_pr = {"head": {"repo": {"full_name": repository}}, "user": {"login": "contributor"}}
+        github_json.side_effect = [failed_run, source_pr]
+        self.assertEqual(115, triage.source_pull_request(repository, 99, 2))
+        github_json.assert_called_with(f"repos/{repository}/pulls/115")
+
+        for field, value in [
+            ("path", ".github/workflows/another.yml"),
+            ("event", "push"),
+            ("conclusion", "success"),
+            ("head_repository", {"full_name": "contributor/HiperEats"}),
+            ("pull_requests", [{"number": 115}, {"number": 116}]),
+        ]:
+            with self.subTest(field=field):
+                github_json.side_effect = [failed_run | {field: value}]
+                self.assertIsNone(triage.source_pull_request(repository, 99, 2))
+
+        github_json.side_effect = [failed_run, source_pr | {"user": {"login": "dependabot[bot]"}}]
+        self.assertIsNone(triage.source_pull_request(repository, 99, 2))
+
     @patch.object(triage.subprocess, "Popen")
     def test_extracts_only_fixed_labels_from_job_logs(self, open_process):
         process = open_process.return_value.__enter__.return_value

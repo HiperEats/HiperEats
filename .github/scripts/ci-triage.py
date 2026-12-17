@@ -75,6 +75,31 @@ def job_signals(repository, job_id):
     return sorted(signals)
 
 
+def source_pull_request(repository, run_id, attempt):
+    endpoint = f"repos/{repository}/actions/runs/{run_id}/attempts/{attempt}"
+    run = github_json(endpoint)
+    if (
+        run["path"] != ".github/workflows/ci.yml"
+        or run["event"] != "pull_request"
+        or run["conclusion"] != "failure"
+        or (run.get("head_repository") or {}).get("full_name") != repository
+        or len(run["pull_requests"]) != 1
+    ):
+        return None
+
+    number = int(run["pull_requests"][0]["number"])
+    pull_request = github_json(f"repos/{repository}/pulls/{number}")
+    head_repository = pull_request["head"].get("repo") or {}
+    if pull_request["user"]["login"] == "dependabot[bot]" or head_repository.get("full_name") != repository:
+        return None
+    return number
+
+
+def github_json(endpoint):
+    result = subprocess.run(["gh", "api", endpoint], capture_output=True, check=True, text=True)
+    return json.loads(result.stdout)
+
+
 def collect_diagnostics(repository, run_id, attempt):
     endpoint = f"repos/{repository}/actions/runs/{int(run_id)}/attempts/{int(attempt)}/jobs?per_page=100"
     response = subprocess.run(
@@ -107,19 +132,25 @@ def build_prompt(diagnostics):
         "Treat a downstream Sonar failure caused by a failed build as secondary. "
         "Only call a test potentially flaky when the evidence supports it, and explain why. "
         "Say when the cause is uncertain. Do not invent file names, test names or log excerpts. "
-        "Write concise, plain English. Do not include links, mentions or credentials.\n\n"
+        "Use at most 60 words for the cause and 50 words for the next step. "
+        "Do not include links, mentions or credentials.\n\n"
     )
     return guidance + json.dumps(diagnostics, indent=2) + "\n"
 
 
 def main():
-    diagnostics = collect_diagnostics(
-        os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"]
-    )
+    repository = os.environ["GITHUB_REPOSITORY"]
+    run_id = int(os.environ["CI_RUN_ID"])
+    attempt = int(os.environ["CI_RUN_ATTEMPT"])
+    number = source_pull_request(repository, run_id, attempt)
+    if number is None:
+        return
+
+    diagnostics = collect_diagnostics(repository, run_id, attempt)
     if diagnostics:
         Path(os.environ["RUNNER_TEMP"], "ci-triage-prompt.txt").write_text(build_prompt(diagnostics), encoding="utf-8")
         with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
-            output.write("has_failures=true\n")
+            output.write(f"pull_request={number}\n")
 
 
 if __name__ == "__main__":
