@@ -10,7 +10,9 @@ import ch.qos.logback.core.read.ListAppender;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import java.io.IOException;
+import java.net.SocketException;
 import java.util.concurrent.atomic.AtomicReference;
+import org.apache.catalina.connector.ClientAbortException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -118,5 +120,30 @@ class RequestIdFilterTest {
                 .isInstanceOf(IOException.class)
                 .hasMessage("connection lost");
         assertThat(logs.list).hasSize(1);
+    }
+
+    /** A browser that closes the page is not an error of the backend: it must not be among the 500s in Grafana. */
+    @Test
+    void whenTheClientLeavesDuringTheAnswer_thenItIsNotLoggedAsAnError() throws Exception {
+        FilterChain clientLeaves = (req, res) -> {
+            res.flushBuffer();
+            throw new ServletException(
+                    "Request processing failed", new ClientAbortException(new IOException("Broken pipe")));
+        };
+
+        filter.doFilter(request, response, clientLeaves);
+
+        assertThat(logs.list).extracting(ILoggingEvent::getLevel).doesNotContain(Level.ERROR, Level.WARN);
+    }
+
+    /** The database can lose its connection with the same message: that is an error of the backend. */
+    @Test
+    void whenTheConnectionToAnotherServiceBreaks_thenItIsLoggedAsAnError() throws Exception {
+        filter.doFilter(request, response, (req, res) -> {
+            throw new ServletException("Request processing failed", new SocketException("Connection reset"));
+        });
+
+        assertThat(response.getStatus()).isEqualTo(500);
+        assertThat(logs.list).extracting(ILoggingEvent::getLevel).containsExactly(Level.ERROR);
     }
 }

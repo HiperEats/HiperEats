@@ -1,6 +1,7 @@
 package pt.ua.hipereats;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
@@ -11,6 +12,7 @@ import java.io.ByteArrayInputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterEach;
@@ -19,7 +21,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * What the backend sends to Loki (HE-1427, logback-loki.xml), read by an HTTP server in its place. Everyone on the
- * university network can read it in Grafana, so it must have the errors only, and no email.
+ * university network can read it in Grafana, so it must have the errors only, with no email and no value of a row.
  */
 class LokiAppenderTest {
 
@@ -88,12 +90,41 @@ class LokiAppenderTest {
                 "No account for rita.silva+1@example.test",
                 new IllegalStateException(
                         "outer joana@example.test",
-                        new IllegalArgumentException("Key (email)=(rui@demo.example.test)")));
+                        new IllegalArgumentException("no shift for rui@demo.example.test today")));
 
         assertThat(sentToLoki())
                 .contains("No account for <email>")
-                .contains("Key (email)=(<email>)")
+                .contains("no shift for <email> today")
                 .doesNotContain("example.test");
+    }
+
+    /** PostgreSQL writes the values of the row in its errors. */
+    @Test
+    void whenAnErrorOfTheDatabaseHasTheValuesOfARow_thenTheyAreHiddenAndTheColumnsStay() {
+        logger.error(
+                "ERROR: duplicate key value\n  Detail: Key (name, address)=(Rita (Silva), Rua Nova 3) already exists.",
+                new IllegalStateException("ERROR: null value in column \"role\" of relation \"user_accounts\"\n"
+                        + "  Detail: Failing row contains (7, Joana, Rua Direita 1, null)."));
+
+        assertThat(sentToLoki())
+                .contains("Key (name, address)=(...) already exists.")
+                .contains("null value in column")
+                .contains("Failing row contains (...).")
+                .doesNotContain("Rita", "Silva", "Rua Nova", "Joana", "Rua Direita");
+    }
+
+    /** The backend goes on without Loki: logging an error neither waits for it nor fails. */
+    @Test
+    void whenLokiIsDown_thenLoggingAnErrorReturnsAtOnce() {
+        loki.stop(0);
+
+        assertTimeout(Duration.ofSeconds(1), () -> {
+            for (int i = 0; i < 20; i++) {
+                logger.error("Unexpected error", new IllegalStateException("broken on purpose"));
+            }
+        });
+
+        assertThat(received).isEmpty();
     }
 
     /** With the hundreds of lines of Spring and Tomcat, nobody would find the cause in the panel of Grafana. */
