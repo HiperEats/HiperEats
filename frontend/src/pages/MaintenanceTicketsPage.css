@@ -1,0 +1,19 @@
+.maintenance-table .actions {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) max-content;
+}
+
+.maintenance-table .actions select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+
+.maintenance-table .hint {
+  margin-top: var(--s2);
+}
+
+@media (max-width: 60rem) {
+  .maintenance-table .actions {
+    grid-template-columns: minmax(12rem, 1fr);
+  }
+}

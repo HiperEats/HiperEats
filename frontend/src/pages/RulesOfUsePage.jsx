@@ -147,7 +147,7 @@ export default function RulesOfUsePage({ title }) {
       )}
       {!values && !loadError && <p>Loading the rules of use…</p>}
       {values && (
-        <form className="stacked-form" onSubmit={submit} noValidate>
+        <form className="panel stacked-form register-form" onSubmit={submit} noValidate>
           <p>These rules are the same for every store. A reservation already made keeps the validity it had.</p>
 
           <label htmlFor="rules-validity">Reservation validity (minutes)</label>

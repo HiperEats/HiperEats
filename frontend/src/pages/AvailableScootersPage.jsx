@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { ListFilter, MapPin, Scooter, Search } from 'lucide-react'
+import { PageHeader } from '../components/UI'
 import { apiFetch, problemMessage, sendJson } from '../api/client'
 import './AvailableScootersPage.css'
 
@@ -26,14 +28,18 @@ function batteryLevel(percent) {
 
 function ScooterCard({ scooter, onStart, onReserve, starting }) {
   return (
-    <li className="scooter-card">
+    <li className="panel scooter-card">
       <div className="scooter-main">
+        <Scooter aria-hidden="true" />
         <span className="scooter-code" data-testid="scooter-code">
           {scooter.code}
         </span>
-        <span className={`scooter-type scooter-type-${scooter.type.toLowerCase()}`}>{TYPE_NAMES[scooter.type]}</span>
+        <span className={`badge scooter-type ${scooter.type === 'LONG_RANGE' ? 'info' : ''}`}>
+          {TYPE_NAMES[scooter.type]}
+        </span>
       </div>
       <div className="scooter-battery">
+        Battery
         <span className="battery-bar" aria-hidden="true">
           <span
             className={`battery-fill battery-${batteryLevel(scooter.batteryPercent)}`}
@@ -45,7 +51,7 @@ function ScooterCard({ scooter, onStart, onReserve, starting }) {
       <div className="scooter-actions">
         <button
           type="button"
-          className="reserve-scooter"
+          className="secondary"
           disabled={starting}
           aria-label={`Reserve ${scooter.code}`}
           onClick={() => onReserve(scooter.code)}
@@ -54,7 +60,6 @@ function ScooterCard({ scooter, onStart, onReserve, starting }) {
         </button>
         <button
           type="button"
-          className="start-use"
           disabled={starting}
           aria-label={`Start use of ${scooter.code}`}
           onClick={() => onStart(scooter.code)}
@@ -301,13 +306,21 @@ export default function AvailableScootersPage({ title }) {
 
   return (
     <section className="available-scooters">
-      <h2>{title}</h2>
-      <form className="scooter-search" onSubmit={search} noValidate>
+      <PageHeader
+        title={title}
+        description="Find a scooter at your store with enough range for the delivery."
+        illustrated
+      />
+      <form className="panel scooter-search" onSubmit={search} noValidate>
         <div className="field">
-          <label htmlFor="delivery-order">Delivery order</label>
+          <label htmlFor="delivery-order">
+            <MapPin aria-hidden="true" />
+            Delivery order
+          </label>
           <select
             id="delivery-order"
             data-testid="delivery-order"
+            aria-describedby="order-hint"
             value={orderId}
             onChange={(event) => changeOrder(event.target.value)}
           >
@@ -320,7 +333,10 @@ export default function AvailableScootersPage({ title }) {
           </select>
         </div>
         <div className="field">
-          <label htmlFor="scooter-type">Type</label>
+          <label htmlFor="scooter-type">
+            <ListFilter aria-hidden="true" />
+            Type
+          </label>
           <select id="scooter-type" value={type} onChange={(event) => setType(event.target.value)}>
             <option value="">All</option>
             <option value="STANDARD">Standard</option>
@@ -328,14 +344,17 @@ export default function AvailableScootersPage({ title }) {
           </select>
         </div>
         <button type="submit" disabled={busy}>
-          Search
+          <Search aria-hidden="true" /> Search
         </button>
-        <button type="button" className="refresh-orders" onClick={() => loadOrders()}>
+        <button type="button" className="secondary" onClick={() => loadOrders()}>
           Refresh orders
         </button>
+        <p id="order-hint" className="hint">
+          Choose the order to deliver. The search shows the scooters with enough range for it.
+        </p>
       </form>
       {orders !== null && orders.length === 0 && (
-        <p className="orders-empty" data-testid="orders-empty">
+        <p className="panel hint" data-testid="orders-empty">
           No delivery order is waiting at your store.
         </p>
       )}
@@ -345,18 +364,17 @@ export default function AvailableScootersPage({ title }) {
         </p>
       )}
       {started && (
-        <p role="status" className="use-started" data-testid="use-started">
+        <p role="status" className="notice" data-testid="use-started">
           {`Use of ${started.scooterCode} started: the scooter is unlocked.`}
         </p>
       )}
       {reserved && (
-        <div className="reservation-made-row">
+        <div className="panel reservation-made-row">
           <p role="status" className="reservation-made" data-testid="reservation-made">
             {`Reservation of ${reserved.scooterCode} made: the scooter is held for you.`}
           </p>
           <button
             type="button"
-            className="start-reserved-use"
             disabled={starting}
             aria-label={`Start use of ${reserved.scooterCode}`}
             onClick={() => startReservedUse(reserved.scooterCode)}
@@ -365,7 +383,7 @@ export default function AvailableScootersPage({ title }) {
           </button>
           <button
             type="button"
-            className="cancel-reservation"
+            className="secondary"
             disabled={starting}
             aria-label={`Cancel reservation of ${reserved.scooterCode}`}
             onClick={() => cancelReservation(reserved)}
@@ -375,15 +393,15 @@ export default function AvailableScootersPage({ title }) {
         </div>
       )}
       {cancelled && (
-        <p role="status" className="reservation-cancelled" data-testid="reservation-cancelled">
+        <p role="status" className="notice" data-testid="reservation-cancelled">
           {`Reservation of ${cancelled} cancelled: the scooter is available again.`}
         </p>
       )}
       {scooters !== null && scooters.length === 0 && (
-        <p className="scooters-empty">No scooter is available for this delivery.</p>
+        <p className="panel hint">No scooter is available for this delivery.</p>
       )}
       {scooters !== null && scooters.length > 0 && shown.length === 0 && (
-        <p className="scooters-empty">No scooter of this type is available for this delivery.</p>
+        <p className="panel hint">No scooter of this type is available for this delivery.</p>
       )}
       {shown.length > 0 && (
         <ul aria-label="Available scooters" className="scooter-list">

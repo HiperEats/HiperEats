@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { Bookmark, CircleCheck, CircleParking, Clock, LockKeyhole, MapPin, Scooter } from 'lucide-react'
+import { PageHeader } from '../components/UI'
 import { apiFetch, problemMessage, sendJson } from '../api/client'
 import './MyUsePage.css'
 
@@ -55,8 +57,11 @@ function EndedUse({ ended }) {
     result.current?.focus()
   }, [])
   return (
-    <div role="status" className="use-ended" data-testid="use-ended" tabIndex={-1} ref={result}>
-      <p className="use-ended-title">{`Use of ${ended.scooterCode} ended at ${lisbonTime(ended.endedAt)}.`}</p>
+    <div role="status" className="panel use-ended" data-testid="use-ended" tabIndex={-1} ref={result}>
+      <p className="use-ended-title">
+        <CircleCheck aria-hidden="true" />
+        {`Use of ${ended.scooterCode} ended at ${lisbonTime(ended.endedAt)}.`}
+      </p>
       <p data-testid="overtime-charge">
         {charge > 0 ? `Overtime charged to the chain: ${euros(charge)}. You pay nothing.` : 'No overtime charged.'}
       </p>
@@ -266,7 +271,7 @@ export default function MyUsePage({ title }) {
 
   return (
     <section className="my-use">
-      <h2>{title}</h2>
+      <PageHeader title={title} description="View your booking and end your use back at the store." />
       {loadError && (
         <p role="alert" className="error" data-testid="use-error">
           {loadError}
@@ -275,37 +280,62 @@ export default function MyUsePage({ title }) {
       {booking === undefined && !loadError && <p>Loading your use…</p>}
       {ended && <EndedUse ended={ended} />}
       {booking === null && !ended && (
-        <p className="use-empty" data-testid="no-use">
+        <p className="panel use-empty" data-testid="no-use">
+          <Scooter aria-hidden="true" />
           You have no use in progress.
         </p>
       )}
       {booking?.status === 'RESERVED' && (
-        <p className="use-empty" data-testid="reservation">
+        <p className="panel use-empty" data-testid="reservation">
+          <Bookmark aria-hidden="true" />
           {`You reserved ${booking.scooterCode}. Start its use from Available scooters.`}
         </p>
       )}
       {inUse && (
-        <div className="use-card" data-testid="use-in-progress">
+        <div className="panel use-card" data-testid="use-in-progress">
+          <div className="use-header">
+            <h3>Current delivery</h3>
+            <span className="badge success">In progress</span>
+          </div>
           {booking.lowBattery && (
             <p role="alert" className="low-battery" data-testid="low-battery">
               {LOW_BATTERY}
             </p>
           )}
           <dl className="use-details">
-            <dt>Scooter</dt>
-            <dd data-testid="use-scooter">{booking.scooterCode}</dd>
-            <dt>Started at</dt>
-            <dd data-testid="use-started">{lisbonTime(booking.startedAt)}</dd>
-            <dt>Delivery</dt>
-            <dd>{booking.deliveryAddress}</dd>
+            <div>
+              <dt>
+                <Scooter aria-hidden="true" />
+                Scooter
+              </dt>
+              <dd data-testid="use-scooter">{booking.scooterCode}</dd>
+            </div>
+            <div>
+              <dt>
+                <Clock aria-hidden="true" />
+                Started at
+              </dt>
+              <dd data-testid="use-started">{lisbonTime(booking.startedAt)}</dd>
+            </div>
+            <div>
+              <dt>
+                <MapPin aria-hidden="true" />
+                Delivery
+              </dt>
+              <dd>{booking.deliveryAddress}</dd>
+            </div>
           </dl>
-          <p className="use-hint">Lock the scooter in the parking area of your store, then end the use.</p>
+          <p className="use-hint">
+            <CircleParking aria-hidden="true" />
+            Lock the scooter in the parking area of your store, then end the use.
+          </p>
           {error && (
             <p role="alert" className="error" data-testid="end-error">
               {error}
             </p>
           )}
           <button type="button" className="end-use" disabled={ending} onClick={endUse}>
+            <LockKeyhole aria-hidden="true" />
             {ending ? 'Ending…' : 'End use'}
           </button>
           <ReportProblem

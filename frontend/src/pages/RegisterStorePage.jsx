@@ -130,7 +130,7 @@ export default function RegisterStorePage({ title }) {
   return (
     <section>
       <h2>{title}</h2>
-      <form className="stacked-form" onSubmit={submit} noValidate>
+      <form className="panel stacked-form register-form" onSubmit={submit} noValidate>
         <Field
           name="name"
           label="Name"
@@ -185,19 +185,27 @@ export default function RegisterStorePage({ title }) {
       </form>
 
       {registered && (
-        <section role="status" aria-labelledby="registered-store-heading">
+        <section className="panel scooter-record" role="status" aria-labelledby="registered-store-heading">
           <h3 id="registered-store-heading">Store registered</h3>
           <dl className="scooter-details" data-testid="registered-store">
-            <dt>Name</dt>
-            <dd>{registered.name}</dd>
-            <dt>Address</dt>
-            <dd>{registered.address}</dd>
-            <dt>Location</dt>
-            <dd>
-              {registered.latitude}, {registered.longitude}
-            </dd>
-            <dt>Fleet capacity</dt>
-            <dd>{registered.fleetCapacity}</dd>
+            <div>
+              <dt>Name</dt>
+              <dd>{registered.name}</dd>
+            </div>
+            <div>
+              <dt>Address</dt>
+              <dd>{registered.address}</dd>
+            </div>
+            <div>
+              <dt>Location</dt>
+              <dd>
+                {registered.latitude}, {registered.longitude}
+              </dd>
+            </div>
+            <div>
+              <dt>Fleet capacity</dt>
+              <dd>{registered.fleetCapacity}</dd>
+            </div>
           </dl>
         </section>
       )}
