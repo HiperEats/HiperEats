@@ -1,3 +1,6 @@
+import { PlusCircle, CircleCheck } from 'lucide-react'
+import { PageHeader } from '../components/UI'
+import './ScootersPage.css'
 import { useState } from 'react'
 import { flushSync } from 'react-dom'
 import { problemMessage, sendJson } from '../api/client'
@@ -95,8 +98,8 @@ export default function RegisterScooterPage({ title }) {
 
   return (
     <section>
-      <h2>{title}</h2>
-      <form className="stacked-form" onSubmit={submit} noValidate>
+      <PageHeader title={title} description="Add a scooter to a store. New scooters start inactive." />
+      <form className="panel stacked-form register-form" onSubmit={submit} noValidate>
         <label htmlFor="register-code">Code</label>
         <input
           id="register-code"
@@ -165,13 +168,17 @@ export default function RegisterScooterPage({ title }) {
           </p>
         )}
         <button type="submit" disabled={busy} data-testid="register-submit">
+          <PlusCircle aria-hidden="true" />
           Register
         </button>
       </form>
 
       {registered && (
-        <section aria-labelledby="registered-heading">
-          <h3 id="registered-heading">Scooter registered</h3>
+        <section className="panel scooter-record" aria-labelledby="registered-heading">
+          <h3 id="registered-heading">
+            <CircleCheck aria-hidden="true" />
+            Scooter registered
+          </h3>
           <ScooterDetails
             scooter={registered}
             testId="registered-scooter"

@@ -1,50 +1,64 @@
-/* The charges to the chain (HE-205): a summary above the table, the status as a mark. */
-
-.charges-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
-  margin: 0 0 1rem;
+.charges-page {
+  container-type: inline-size;
 }
 
-.charges-summary > div {
-  display: flex;
-  gap: 0.25rem;
+.charges-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+  gap: var(--s4);
 }
 
 .charges-summary dt {
-  color: #59636e;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--sm);
+  font-weight: 600;
 }
 
 .charges-summary dd {
-  margin: 0;
-  font-weight: 600;
-}
-
-.charge-amount {
+  margin: var(--s2) 0 0;
+  font-family: var(--title);
+  font-size: var(--xxl);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  overflow-wrap: anywhere;
 }
 
-/* The text has a contrast of at least 4.5:1 on its background (WCAG 2.1 AA, checked by axe). */
-.charge-status {
-  padding: 0.1rem 0.5rem;
-  border-radius: 0.5rem;
-  font-size: 0.85rem;
+.charges-summary .charges-paid {
+  color: var(--surface);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.charges-paid svg {
+  color: var(--accent);
+}
+
+.charges-failed svg {
+  color: var(--danger);
+}
+
+.charges-pending svg {
+  color: var(--warning);
+}
+
+.charges-page .charge-amount {
+  text-align: end;
   font-weight: 600;
 }
 
-.charge-paid {
-  background: #dafbe1;
-  color: #116329;
+.charges-page td {
+  white-space: nowrap;
 }
 
-.charge-pending {
-  background: #fff8c5;
-  color: #7d4e00;
-}
+@container (max-width: 35rem) {
+  .charges-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s2);
+  }
 
-.charge-failed {
-  background: #ffebe9;
-  color: #a40e26;
+  .charges-paid {
+    grid-column: 1 / -1;
+  }
 }

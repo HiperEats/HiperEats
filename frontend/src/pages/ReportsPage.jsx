@@ -1,5 +1,8 @@
 import { useState } from 'react'
+import { CalendarRange, ChartColumn, Store } from 'lucide-react'
 import { apiFetch, problemMessage } from '../api/client'
+import { PageHeader, TableRegion } from '../components/UI'
+import './ReportsPage.css'
 
 // The business KPIs of each store in a period (HE-484), for the chain manager and the admin:
 // GET /api/v1/reports/usage?from=YYYY-MM-DD&to=YYYY-MM-DD, both days included. The backend computes the
@@ -30,6 +33,15 @@ function firstOfThisMonth() {
 
 const decimal = (value) => Number(value).toFixed(2)
 
+function Percentage({ value }) {
+  return (
+    <td>
+      {`${decimal(value)} %`}
+      <span className="kpi-track" aria-hidden="true" style={{ '--percent': `${value}%` }} />
+    </td>
+  )
+}
+
 export default function ReportsPage({ title }) {
   const [from, setFrom] = useState(firstOfThisMonth)
   const [to, setTo] = useState(todayInLisbon)
@@ -59,9 +71,17 @@ export default function ReportsPage({ title }) {
   }
 
   return (
-    <section>
-      <h2>{title}</h2>
-      <form className="report-period" onSubmit={show}>
+    <section className="reports-page">
+      <PageHeader
+        illustrated
+        title={title}
+        description="Compare scooter use and maintenance performance across stores."
+      />
+      <form className="panel report-period" onSubmit={show}>
+        <h3>
+          <CalendarRange aria-hidden="true" />
+          Reporting period
+        </h3>
         <label>
           From
           <input type="date" required value={from} onChange={(event) => setFrom(event.target.value)} />
@@ -71,6 +91,7 @@ export default function ReportsPage({ title }) {
           <input type="date" required value={to} onChange={(event) => setTo(event.target.value)} />
         </label>
         <button type="submit" disabled={busy}>
+          <ChartColumn aria-hidden="true" />
           Show KPIs
         </button>
       </form>
@@ -79,37 +100,46 @@ export default function ReportsPage({ title }) {
           {message}
         </p>
       )}
-      {report?.stores.length === 0 && <p>{NO_STORES}</p>}
+      {report?.stores.length === 0 && <p className="panel">{NO_STORES}</p>}
       {report?.stores.length > 0 && (
-        <table>
-          <caption className="visually-hidden">{`Business KPIs from ${report.from} to ${report.to}`}</caption>
-          <thead>
-            <tr>
-              <th scope="col">Store</th>
-              <th scope="col">Uses</th>
-              <th scope="col">Uses per day</th>
-              <th scope="col">Utilization</th>
-              <th scope="col">SLA compliance</th>
-              <th scope="col">Average time to repair</th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.stores.map((store) => (
-              <tr key={store.storeId} data-testid={`kpis-${store.storeId}`}>
-                <th scope="row">{store.storeName}</th>
-                <td>{store.uses}</td>
-                <td>{decimal(store.usesPerDay)}</td>
-                <td>{`${decimal(store.utilizationPercent)} %`}</td>
-                {store.slaCompliancePercent === null ? (
-                  <td aria-label="no tickets due">—</td>
-                ) : (
-                  <td>{`${decimal(store.slaCompliancePercent)} %`}</td>
-                )}
-                <td>{`${store.averageTimeToRepairMinutes} min`}</td>
+        <TableRegion label={title}>
+          <table>
+            <caption>
+              <span>{`Business KPIs from ${report.from} to ${report.to}`}</span>
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Store</th>
+                <th scope="col">Uses</th>
+                <th scope="col">Uses per day</th>
+                <th scope="col">Utilization</th>
+                <th scope="col">SLA compliance</th>
+                <th scope="col">Average time to repair</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {report.stores.map((store) => (
+                <tr key={store.storeId} data-testid={`kpis-${store.storeId}`}>
+                  <th scope="row">
+                    <span className="kpi-store">
+                      <Store aria-hidden="true" />
+                      {store.storeName}
+                    </span>
+                  </th>
+                  <td>{store.uses}</td>
+                  <td>{decimal(store.usesPerDay)}</td>
+                  <Percentage value={store.utilizationPercent} />
+                  {store.slaCompliancePercent === null ? (
+                    <td aria-label="no tickets due">—</td>
+                  ) : (
+                    <Percentage value={store.slaCompliancePercent} />
+                  )}
+                  <td>{`${store.averageTimeToRepairMinutes} min`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableRegion>
       )}
     </section>
   )
