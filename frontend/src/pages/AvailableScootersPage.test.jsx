@@ -18,6 +18,24 @@ const ORDER_8 = {
   createdAt: '2026-12-18T12:01:00Z',
 }
 
+/** Orders next to the delivery radius of 3 km (BR2), as the platform says: 3.00 km is accepted, 3.01 km is not (HE-1464). */
+const ORDER_AT_RADIUS = {
+  id: 9,
+  deliveryAddress: 'Rua do Limite 3, Aveiro',
+  deliveryDistanceKm: 3,
+  deliveryRadiusKm: 3,
+  withinDeliveryRadius: true,
+  createdAt: '2026-12-18T12:02:00Z',
+}
+const ORDER_BEYOND_RADIUS = {
+  id: 10,
+  deliveryAddress: 'Rua Longe 99, Aveiro',
+  deliveryDistanceKm: 3.23,
+  deliveryRadiusKm: 3,
+  withinDeliveryRadius: false,
+  createdAt: '2026-12-18T12:03:00Z',
+}
+
 /** The active booking of the courier (a reservation or a use); none in most tests. */
 const ACTIVE_BOOKING = '/api/v1/bookings?active=true'
 
@@ -165,6 +183,51 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Refresh orders' }))
 
       expect(await screen.findByRole('option', { name: 'Rua Nova 3, Aveiro (2.25 km)' })).toBeInTheDocument()
+    })
+  })
+
+  describe('orders beyond the delivery radius (HE-1464, BR2)', () => {
+    const BOTH = { [ORDERS]: ordersAnswer([ORDER_AT_RADIUS, ORDER_BEYOND_RADIUS]) }
+
+    it('when the chosen order is beyond the radius, says so before searching and does not allow the search', async () => {
+      await openPage(BOTH)
+      await screen.findByRole('option', { name: 'Rua Longe 99, Aveiro (3.23 km)' })
+
+      fireEvent.change(screen.getByLabelText('Delivery order'), { target: { value: '10' } })
+
+      expect(screen.getByTestId('order-beyond-radius')).toHaveTextContent(
+        'This order is 3.23 km from the store, beyond the delivery radius of 3 km (BR2). No scooter can be used for it.',
+      )
+      expect(screen.getByLabelText('Delivery order')).toHaveAccessibleDescription(/beyond the delivery radius of 3 km/)
+      expect(screen.getByRole('button', { name: 'Search' })).toBeDisabled()
+      expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/v1/scooters'), expect.anything())
+    })
+
+    it('an order exactly at the radius is accepted: no warning and the search works', async () => {
+      await openPage({
+        ...BOTH,
+        '/api/v1/scooters?available=true&orderId=9': json(200, [SC002]),
+      })
+      await screen.findByRole('option', { name: 'Rua do Limite 3, Aveiro (3.00 km)' })
+
+      fireEvent.change(screen.getByLabelText('Delivery order'), { target: { value: '9' } })
+
+      expect(screen.queryByTestId('order-beyond-radius')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Search' })).toBeEnabled()
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+      expect(await screen.findByText('SC-002')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Start use of SC-002' })).toBeEnabled()
+    })
+
+    it('choosing another order within the radius removes the warning', async () => {
+      await openPage(BOTH)
+      await screen.findByRole('option', { name: 'Rua Longe 99, Aveiro (3.23 km)' })
+      fireEvent.change(screen.getByLabelText('Delivery order'), { target: { value: '10' } })
+
+      fireEvent.change(screen.getByLabelText('Delivery order'), { target: { value: '9' } })
+
+      expect(screen.queryByTestId('order-beyond-radius')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Search' })).toBeEnabled()
     })
   })
 
