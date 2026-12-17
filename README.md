@@ -53,6 +53,8 @@ Every member is also a developer.
 | Static analysis dashboard (SonarCloud) | [HiperEats on SonarCloud](https://sonarcloud.io/summary/new_code?id=HiperEats_HiperEats) |
 | Observability dashboard (Grafana) | [HiperEats - SLOs](http://deti-tqs-19.ua.pt:3002/d/hipereats-slos) (UA network or VPN): API latency, error rate, telemetry lag and availability against the SLOs; see [docs/deployment.md](docs/deployment.md#observability-he-478) |
 | Deployed application | http://deti-tqs-19.ua.pt:3000 (UA network or VPN), deployed from `main` by the [CD workflow](.github/workflows/cd.yml); see [docs/deployment.md](docs/deployment.md) |
+| Presentation | [HiperEats - Presentation.pdf](docs/HiperEats%20-%20Presentation.pdf) |
+| Demo video | [HiperEats - Demo.mp4](docs/HiperEats%20-%20Demo.mp4) |
 
 ## Architecture
 
@@ -74,7 +76,7 @@ The backend is one deployable built with ports and adapters: the domain and serv
 backend/      Spring Boot (Java 21) platform
 frontend/     web UI (React)
 simulator/    fleet telemetry simulator (own container)
-docs/         Product Specification report, QA Manual, presentation (PDF), architecture diagrams
+docs/         Product Specification report, QA Manual, presentation (PDF), demo video, architecture diagrams
 .github/      CI workflows, pull request template, Dependabot
 AGENTS.md     instructions for AI agents
 CONTRIBUTING.md  code style, workflow and review checklist
