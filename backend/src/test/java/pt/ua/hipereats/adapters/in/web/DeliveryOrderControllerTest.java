@@ -12,7 +12,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -25,7 +27,7 @@ import pt.ua.hipereats.domain.order.DeliveryOrder;
 
 /** GET /api/v1/orders?open=true: the open delivery orders (HE-215) say whether they are within the radius (HE-1464). */
 @WebMvcTest(DeliveryOrderController.class)
-@Import(SecurityConfiguration.class)
+@Import({SecurityConfiguration.class, DeliveryOrderControllerTest.RealRule.class})
 class DeliveryOrderControllerTest {
 
     private static final String RITA = "rita@example.test";
@@ -36,8 +38,15 @@ class DeliveryOrderControllerTest {
     @MockitoBean
     private OpenOrdersQuery openOrders;
 
-    @MockitoBean
-    private DeliveryRadiusRule radiusRule;
+    /** The real rule, with the 3 km of the specification: the boundary values test the rule itself. */
+    @TestConfiguration
+    static class RealRule {
+
+        @Bean
+        DeliveryRadiusRule deliveryRadiusRule() {
+            return new DeliveryRadiusRule(new BigDecimal("3"));
+        }
+    }
 
     @Requirement("HE-215")
     @ParameterizedTest(name = "an order {0} km away: within the radius is {1}")
@@ -52,8 +61,6 @@ class DeliveryOrderControllerTest {
         given(openOrders.openOrdersFor(RITA))
                 .willReturn(
                         List.of(new DeliveryOrder(7, 1, "Rua de Aveiro 5", km, Instant.parse("2026-12-01T10:00:00Z"))));
-        given(radiusRule.covers(km)).willReturn(within);
-        given(radiusRule.radiusKm()).willReturn(new BigDecimal("3"));
 
         var result = mvc.get()
                 .uri("/api/v1/orders?open=true")
