@@ -27,7 +27,7 @@ The meeting minutes in `docs/Minutes/` record why and when the team decided some
 - `frontend/`: web UI in React
 - `simulator/`: fleet telemetry simulator and order generator, own container (fleet simulator in HE-50; the order generator is not done yet); talks to the backend only through the telemetry integration interface (MQTT)
 - `infra/`: configuration of the other containers: the Mosquitto broker, the Keycloak realm (`infra/keycloak/hipereats-realm.json`, HE-195), and Prometheus with the alerts on the SLOs and the Grafana dashboard (`infra/prometheus`, `infra/grafana`, HE-478)
-- `load-tests/`: k6 load test of the critical flows, the checks of SLO2 to SLO4 (HE-862) and their data (`load-tests/README.md`)
+- `load-tests/`: k6 load test of the critical flows and its data (`load-tests/README.md`)
 - `docs/`: reports in PDF (Product Specification, QA Manual), architecture diagrams and the meeting minutes (`docs/Minutes/`)
 - `.github/`: CI workflows, pull request template, Dependabot
 

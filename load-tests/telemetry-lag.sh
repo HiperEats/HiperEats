@@ -6,7 +6,8 @@
 #
 #   ./telemetry-lag.sh [seconds]    300 by default
 #
-# PROJECT is the Compose project (hipereats).
+# PROJECT is the Compose project (hipereats). On the deployment VM that is production, never a target of a
+# load test (HE-863): use PROJECT=hipereats-staging there.
 set -euo pipefail
 
 SECONDS_MEASURED="${1:-300}"
