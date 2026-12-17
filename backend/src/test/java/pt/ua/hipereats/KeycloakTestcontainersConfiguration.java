@@ -1,6 +1,12 @@
 package pt.ua.hipereats;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.DynamicPropertyRegistrar;
@@ -20,8 +26,10 @@ import org.testcontainers.utility.MountableFile;
 @TestConfiguration(proxyBeanMethods = false)
 public class KeycloakTestcontainersConfiguration {
 
-    /** Same image as docker-compose.yml. */
-    static final String IMAGE = "quay.io/keycloak/keycloak:26.4.2";
+    private static final Path COMPOSE_FILE = Path.of("../docker-compose.yml");
+
+    /** From the start of the line, so that an image in a comment is not read. */
+    private static final Pattern IMAGE = Pattern.compile("(?m)^\\s*image: (quay\\.io/keycloak/keycloak:\\S+)");
 
     /** Secret of the backend's client in the tests only (synthetic, not used anywhere else). */
     static final String CLIENT_SECRET = "test-only-client-secret-of-at-least-32-chars";
@@ -30,7 +38,7 @@ public class KeycloakTestcontainersConfiguration {
 
     @Bean
     GenericContainer<?> keycloak() {
-        return new GenericContainer<>(IMAGE)
+        return new GenericContainer<>(imageOfDockerCompose())
                 .withEnv("KEYCLOAK_CLIENT_SECRET", CLIENT_SECRET)
                 .withCopyFileToContainer(
                         MountableFile.forHostPath("../infra/keycloak/hipereats-realm.json"),
@@ -41,6 +49,22 @@ public class KeycloakTestcontainersConfiguration {
                 .withCommand("start-dev", "--import-realm")
                 .withExposedPorts(PORT)
                 .waitingFor(Wait.forHttp("/realms/hipereats").forPort(PORT).withStartupTimeout(Duration.ofMinutes(3)));
+    }
+
+    /**
+     * Read from docker-compose.yml, not repeated here: a new version of Keycloak reaches production only after these
+     * tests ran with it (HE-872).
+     */
+    private static String imageOfDockerCompose() {
+        try {
+            Matcher image = IMAGE.matcher(Files.readString(COMPOSE_FILE));
+            if (!image.find()) {
+                throw new IllegalStateException("No Keycloak image in " + COMPOSE_FILE);
+            }
+            return image.group(1);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** Points the backend at this Keycloak, as {@code KEYCLOAK_URL} and the secret do in Docker Compose. */
