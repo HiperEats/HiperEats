@@ -360,6 +360,81 @@ jobs:
       - name: Build and scan the images
         uses: ./.github/actions/image-scan
 
+  # HE-874 / AI7: the existing checks remain the source of the CI result.
+  ci-triage:
+    name: Diagnose failed CI (Claude)
+    needs: [backend, simulator, monitoring, frontend, quality-gate, dependencies, images]
+    if: >-
+      failure() && !cancelled() &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      diagnosis: ${{ steps.claude.outputs.structured_output }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Extract diagnostics from the failed jobs of this attempt
+        id: diagnostics
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/ci-triage.py
+
+      - name: Diagnose the failure from the extracted signals
+        id: claude
+        if: steps.diagnostics.outputs.has_failures == 'true'
+        uses: anthropics/claude-code-action/base-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt_file: ${{ runner.temp }}/ci-triage-prompt.txt
+          claude_args: >-
+            --tools "" --strict-mcp-config --setting-sources "" --max-turns 2
+            --json-schema '{"type":"object","properties":{"cause":{"type":"string"},"suggestion":{"type":"string"}},"required":["cause","suggestion"],"additionalProperties":false}'
+
+  ci-triage-comment:
+    name: Post the CI triage comment
+    needs: ci-triage
+    if: >-
+      !cancelled() && needs.ci-triage.result == 'success' &&
+      needs.ci-triage.outputs.diagnosis != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Publish one comment per CI run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          DIAGNOSIS: ${{ needs.ci-triage.outputs.diagnosis }}
+        run: |
+          set -euo pipefail
+          cause=$(jq -er '.cause | strings | select(test("\\S")) | .[:600]' <<< "$DIAGNOSIS")
+          suggestion=$(jq -er '.suggestion | strings | select(test("\\S")) | .[:600]' <<< "$DIAGNOSIS")
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+          marker="<!-- hipereats-ci-triage:$GITHUB_RUN_ID -->"
+          body=$(printf '%s\n\n### CI failure triage\n\n[CI run, attempt %s](%s)\n\n**Likely cause**\n\n%s\n\n**Suggested next step**\n\n%s\n' \
+            "$marker" "$GITHUB_RUN_ATTEMPT" "$run_url" "$cause" "$suggestion")
+
+          endpoint="repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments"
+          comment_id=$(gh api --paginate "$endpoint?per_page=100" |
+            jq -sr --arg marker "$marker" '
+              first(.[][] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker))) | .id) // empty
+            ')
+          if [[ -n "$comment_id" ]]; then
+            gh api --silent --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" --raw-field body="$body"
+          else
+            gh api --silent --method POST "$endpoint" --raw-field body="$body"
+          fi
+
   # Xray traceability (HE-41): the backend tests linked to a story (@Requirement, or the @HE-n tag
   # of a Gherkin feature) become one Test Execution in Xray, in the Test Plan of the current
   # iteration. Tests that do not exist in Xray yet are created and linked to their story; tests
