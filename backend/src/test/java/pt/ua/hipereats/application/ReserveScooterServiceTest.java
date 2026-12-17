@@ -63,6 +63,9 @@ class ReserveScooterServiceTest {
     private final InMemoryDeliveryOrders orders = new InMemoryDeliveryOrders();
     private final InMemoryBookings bookings = new InMemoryBookings();
     private final Map<String, TelemetryReading> telemetry = new HashMap<>();
+    /** Wide enough that the orders of the fake, all created at the same moment, stay open at every hour of the tests. */
+    private static final Duration OPEN_FOR = Duration.ofDays(1);
+
     private Instant now = at("19:00");
 
     ReserveScooterServiceTest() {
@@ -105,7 +108,8 @@ class ReserveScooterServiceTest {
                 new DeliveryRadiusRule(new BigDecimal("3")),
                 new ReservationRule(Duration.ofMinutes(15)),
                 Clock.fixed(now, LISBON),
-                TransactionOperations.withoutTransaction());
+                TransactionOperations.withoutTransaction(),
+                OPEN_FOR);
     }
 
     private void scooter(String code, ScooterType type, ScooterState state, long store, int battery) {
@@ -362,6 +366,25 @@ class ReserveScooterServiceTest {
 
             assertThatThrownBy(() -> service().reserve(RITA, new ReserveScooterCommand("AV-01", order)))
                     .isInstanceOf(OrderOfAnotherStoreException.class);
+        }
+
+        @Test
+        void whenTheOrderIsOlderThanTheOpenWindow_thenTheReservationIsRefused() {
+            scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
+            long order = orders.add(AVEIRO, ADDRESS, "1", now.minus(OPEN_FOR).minusSeconds(1));
+
+            assertThatThrownBy(() -> service().reserve(RITA, new ReserveScooterCommand("AV-01", order)))
+                    .isInstanceOf(OrderClosedException.class);
+            assertThat(scooters.state("AV-01")).isEqualTo(ScooterState.AVAILABLE);
+        }
+
+        @Test
+        void whenTheOrderWasCreatedExactlyAtTheStartOfTheOpenWindow_thenTheReservationIsAccepted() {
+            scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
+            long order = orders.add(AVEIRO, ADDRESS, "1", now.minus(OPEN_FOR));
+
+            assertThat(service().reserve(RITA, new ReserveScooterCommand("AV-01", order)))
+                    .isNotNull();
         }
 
         @Test

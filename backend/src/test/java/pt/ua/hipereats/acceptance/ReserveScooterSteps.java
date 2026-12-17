@@ -7,7 +7,6 @@ import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import java.math.BigDecimal;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +25,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 import pt.ua.hipereats.FleetTestData;
 import pt.ua.hipereats.TestAccounts;
+import pt.ua.hipereats.TestClock;
 import pt.ua.hipereats.application.port.in.ExpireReservationsUseCase;
 import pt.ua.hipereats.domain.account.Role;
 import pt.ua.hipereats.domain.booking.ReservationRule;
@@ -57,6 +57,7 @@ public class ReserveScooterSteps {
     private final ReservationRule reservationRule;
     private final FleetTestData data;
     private final JdbcClient jdbc;
+    private final TestClock clock;
 
     private ResponseSpec response;
 
@@ -68,8 +69,10 @@ public class ReserveScooterSteps {
             StartUseSteps startUse,
             ExpireReservationsUseCase expire,
             ReservationRule reservationRule,
-            DataSource dataSource) {
+            DataSource dataSource,
+            TestClock clock) {
         this.client = client;
+        this.clock = clock;
         this.fleet = fleet;
         this.accounts = accounts;
         this.testAccounts = testAccounts;
@@ -96,7 +99,8 @@ public class ReserveScooterSteps {
                         fleet.code(featureCode),
                         "orderId",
                         // HE-215: the delivery is an order of the generator at that distance.
-                        data.addOrderFor(fleet.code(featureCode), accounts.loggedInEmail(), distanceKm, Instant.now())))
+                        data.addOrderFor(
+                                fleet.code(featureCode), accounts.loggedInEmail(), distanceKm, clock.instant())))
                 .exchange();
     }
 
@@ -148,7 +152,7 @@ public class ReserveScooterSteps {
         List<Map<String, Object>> listed = client.get()
                 .uri(
                         "/api/v1/scooters?available=true&orderId={order}",
-                        data.addOrder(fleet.store(store), "Rua Direita 10, Aveiro", BigDecimal.ONE, Instant.now()))
+                        data.addOrder(fleet.store(store), "Rua Direita 10, Aveiro", BigDecimal.ONE, clock.instant()))
                 .header("Authorization", "Bearer " + token)
                 .exchange()
                 .expectStatus()

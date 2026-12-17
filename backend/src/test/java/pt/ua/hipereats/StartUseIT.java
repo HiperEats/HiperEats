@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -79,7 +78,7 @@ class StartUseIT {
     private Map<String, Object> body(String code) {
         // HE-215: the delivery is an order of the generator for the scooter's store, 1.5 km away.
         return Map.of(
-                "scooterCode", code, "orderId", data.addOrderFor(code, null, new BigDecimal("1.5"), Instant.now()));
+                "scooterCode", code, "orderId", data.addOrderFor(code, null, new BigDecimal("1.5"), clock.instant()));
     }
 
     @Test

@@ -128,7 +128,7 @@ class MaintenanceTicketIT {
                         "scooterCode",
                         scooter,
                         "orderId",
-                        data.addOrderFor(scooter, null, BigDecimal.ONE, Instant.now())));
+                        data.addOrderFor(scooter, null, BigDecimal.ONE, clock.instant())));
     }
 
     private int countTickets(String scooter) {

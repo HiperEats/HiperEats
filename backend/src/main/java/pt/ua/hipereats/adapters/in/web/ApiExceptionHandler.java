@@ -21,6 +21,7 @@ import pt.ua.hipereats.application.InvalidRulesOfUseException;
 import pt.ua.hipereats.application.NoActiveUseException;
 import pt.ua.hipereats.application.NotAnActiveTechnicianException;
 import pt.ua.hipereats.application.OrderAlreadyTakenException;
+import pt.ua.hipereats.application.OrderClosedException;
 import pt.ua.hipereats.application.OrderNotFoundException;
 import pt.ua.hipereats.application.OrderOfAnotherStoreException;
 import pt.ua.hipereats.application.PasswordRejectedException;
@@ -200,6 +201,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail orderAlreadyTaken(OrderAlreadyTakenException e) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
         problem.setTitle("Delivery order already taken");
+        return problem;
+    }
+
+    /** The delivery order is older than the open window (HE-215). */
+    @ExceptionHandler(OrderClosedException.class)
+    ProblemDetail orderClosed(OrderClosedException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problem.setTitle("Delivery order no longer open");
         return problem;
     }
 

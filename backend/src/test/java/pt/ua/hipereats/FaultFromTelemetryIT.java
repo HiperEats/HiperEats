@@ -112,7 +112,7 @@ class FaultFromTelemetryIT {
                         "scooterCode",
                         scooter,
                         "orderId",
-                        data.addOrderFor(scooter, null, BigDecimal.ONE, Instant.now())))
+                        data.addOrderFor(scooter, null, BigDecimal.ONE, clock.instant())))
                 .exchange()
                 .returnResult(String.class)
                 .getStatus()

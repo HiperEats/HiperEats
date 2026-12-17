@@ -1,7 +1,9 @@
 package pt.ua.hipereats.application;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 import pt.ua.hipereats.application.port.in.ReserveScooterCommand;
@@ -49,6 +51,7 @@ public class ReserveScooterService implements ReserveScooterUseCase {
     private final ReservationExpiry expiry;
     private final ReservationRule reservationRule;
     private final Clock clock;
+    private final Duration openFor;
     private final TransactionOperations transaction;
 
     @SuppressWarnings("java:S107") // one port or rule per dependency
@@ -64,7 +67,8 @@ public class ReserveScooterService implements ReserveScooterUseCase {
             DeliveryRadiusRule radiusRule,
             ReservationRule reservationRule,
             Clock clock,
-            TransactionOperations transaction) {
+            TransactionOperations transaction,
+            @Value("${hipereats.orders.open-for}") Duration openFor) {
         this.accounts = accounts;
         this.scooters = scooters;
         this.bookings = bookings;
@@ -73,6 +77,7 @@ public class ReserveScooterService implements ReserveScooterUseCase {
         this.expiry = new ReservationExpiry(scooters, bookings, reservationRule);
         this.reservationRule = reservationRule;
         this.clock = clock;
+        this.openFor = openFor;
         this.transaction = transaction;
     }
 
@@ -96,7 +101,7 @@ public class ReserveScooterService implements ReserveScooterUseCase {
             throw new BookingRefusedException("BR4", "The courier already has an active booking");
         }
         Scooter reserved = scooter.reserve();
-        DeliveryOrder order = orders.lockFor(courier, command.orderId());
+        DeliveryOrder order = orders.lockFor(courier, command.orderId(), now.minus(openFor));
         eligibility.checkDelivery(scooter, order.distanceKm());
 
         Booking reservation = Booking.reservation(

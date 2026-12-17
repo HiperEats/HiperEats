@@ -1,10 +1,12 @@
 package pt.ua.hipereats.application;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
@@ -62,6 +64,7 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
     private final ReservationRule reservationRule;
     private final ReservationExpiry expiry;
     private final Clock clock;
+    private final Duration openFor;
     private final TransactionOperations transaction;
 
     @SuppressWarnings("java:S107") // one port or rule per dependency
@@ -78,7 +81,8 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
             DeliveryRadiusRule radiusRule,
             ReservationRule reservationRule,
             Clock clock,
-            TransactionOperations transaction) {
+            TransactionOperations transaction,
+            @Value("${hipereats.orders.open-for}") Duration openFor) {
         this.accounts = accounts;
         this.scooters = scooters;
         this.bookings = bookings;
@@ -88,6 +92,7 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
         this.reservationRule = reservationRule;
         this.expiry = new ReservationExpiry(scooters, bookings, reservationRule);
         this.clock = clock;
+        this.openFor = openFor;
         this.transaction = transaction;
     }
 
@@ -144,7 +149,7 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
             if (command.orderId() == null) {
                 throw new DeliveryRequiredException();
             }
-            DeliveryOrder order = orders.lockFor(courier, command.orderId());
+            DeliveryOrder order = orders.lockFor(courier, command.orderId(), now.minus(openFor));
             eligibility.checkDelivery(scooter, order.distanceKm());
             use = Booking.startUse(
                     courier.id(), scooter.code(), order.deliveryAddress(), order.distanceKm(), shiftId, now);
