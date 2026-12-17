@@ -18,6 +18,27 @@ const ORDER_8 = {
   createdAt: '2026-12-18T12:01:00Z',
 }
 
+/** Orders next to the delivery radius of 3 km (BR2), as the platform says: 3.00 km is accepted, 3.01 km is not (HE-1464). */
+const ORDER_AT_RADIUS = {
+  id: 9,
+  deliveryAddress: 'Rua do Limite 3, Aveiro',
+  deliveryDistanceKm: 3,
+  deliveryRadiusKm: 3,
+  withinDeliveryRadius: true,
+  createdAt: '2026-12-18T12:02:00Z',
+}
+const ORDER_BEYOND_RADIUS = {
+  id: 10,
+  deliveryAddress: 'Rua Longe 99, Aveiro',
+  deliveryDistanceKm: 3.23,
+  deliveryRadiusKm: 3,
+  withinDeliveryRadius: false,
+  createdAt: '2026-12-18T12:03:00Z',
+}
+
+/** The active booking of the courier (a reservation or a use); none in most tests. */
+const ACTIVE_BOOKING = '/api/v1/bookings?active=true'
+
 /** The API of HE-31 for order 7 (1.5 km away); the store is the courier's own, so none is sent. */
 const AVAILABLE_FOR_1_5_KM = '/api/v1/scooters?available=true&orderId=7'
 
@@ -30,7 +51,7 @@ function ordersAnswer(orders) {
 }
 
 async function openPage(responses = {}) {
-  stubApi({ [ORDERS]: ordersAnswer([ORDER_7, ORDER_8]), ...responses })
+  stubApi({ [ORDERS]: ordersAnswer([ORDER_7, ORDER_8]), [ACTIVE_BOOKING]: () => json(200, []), ...responses })
   loggedInAs('COURIER')
   renderAt('/available-scooters')
   await screen.findByRole('heading', { name: 'Available scooters' })
@@ -162,6 +183,51 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Refresh orders' }))
 
       expect(await screen.findByRole('option', { name: 'Rua Nova 3, Aveiro (2.25 km)' })).toBeInTheDocument()
+    })
+  })
+
+  describe('orders beyond the delivery radius (HE-1464, BR2)', () => {
+    const BOTH = { [ORDERS]: ordersAnswer([ORDER_AT_RADIUS, ORDER_BEYOND_RADIUS]) }
+
+    it('when the chosen order is beyond the radius, says so before searching and does not allow the search', async () => {
+      await openPage(BOTH)
+      await screen.findByRole('option', { name: 'Rua Longe 99, Aveiro (3.23 km)' })
+
+      fireEvent.change(screen.getByLabelText('Delivery order'), { target: { value: '10' } })
+
+      expect(screen.getByTestId('order-beyond-radius')).toHaveTextContent(
+        'This order is 3.23 km from the store, beyond the delivery radius of 3 km (BR2). No scooter can be used for it.',
+      )
+      expect(screen.getByLabelText('Delivery order')).toHaveAccessibleDescription(/beyond the delivery radius of 3 km/)
+      expect(screen.getByRole('button', { name: 'Search' })).toBeDisabled()
+      expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/v1/scooters'), expect.anything())
+    })
+
+    it('an order exactly at the radius is accepted: no warning and the search works', async () => {
+      await openPage({
+        ...BOTH,
+        '/api/v1/scooters?available=true&orderId=9': json(200, [SC002]),
+      })
+      await screen.findByRole('option', { name: 'Rua do Limite 3, Aveiro (3.00 km)' })
+
+      fireEvent.change(screen.getByLabelText('Delivery order'), { target: { value: '9' } })
+
+      expect(screen.queryByTestId('order-beyond-radius')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Search' })).toBeEnabled()
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+      expect(await screen.findByText('SC-002')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Start use of SC-002' })).toBeEnabled()
+    })
+
+    it('choosing another order within the radius removes the warning', async () => {
+      await openPage(BOTH)
+      await screen.findByRole('option', { name: 'Rua Longe 99, Aveiro (3.23 km)' })
+      fireEvent.change(screen.getByLabelText('Delivery order'), { target: { value: '10' } })
+
+      fireEvent.change(screen.getByLabelText('Delivery order'), { target: { value: '9' } })
+
+      expect(screen.queryByTestId('order-beyond-radius')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Search' })).toBeEnabled()
     })
   })
 
@@ -435,6 +501,68 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
 
       expect(await screen.findByRole('alert')).toHaveTextContent('The reservation could not be cancelled. Try again.')
       expect(screen.getByTestId('reservation-made')).toBeInTheDocument()
+    })
+  })
+
+  describe('a reservation made before the page was opened (HE-1466)', () => {
+    const RESERVED = { id: 43, scooterCode: 'SC-002', status: 'RESERVED' }
+
+    it('shows the reservation, to start its use', async () => {
+      await openPage({
+        [ACTIVE_BOOKING]: () => json(200, [RESERVED]),
+        '/api/v1/bookings': json(201, { id: 43, scooterCode: 'SC-002', status: 'IN_USE' }),
+      })
+
+      expect(await screen.findByTestId('reservation-made')).toHaveTextContent(
+        'Reservation of SC-002 made: the scooter is held for you.',
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Start use of SC-002' }))
+
+      expect(await screen.findByTestId('use-started')).toHaveTextContent(
+        'Use of SC-002 started: the scooter is unlocked.',
+      )
+    })
+
+    it('shows the reservation, to cancel it', async () => {
+      const cancel = '/api/v1/bookings/reservations/43'
+      await openPage({
+        [ACTIVE_BOOKING]: () => json(200, [RESERVED]),
+        [cancel]: json(200, { ...RESERVED, status: 'CANCELLED' }),
+      })
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Cancel reservation of SC-002' }))
+
+      expect(await screen.findByTestId('reservation-cancelled')).toBeInTheDocument()
+      expect(fetch.mock.calls.find(([url]) => url === cancel)[1].method).toBe('DELETE')
+    })
+
+    it('when the courier searches, keeps the reservation shown, as it is still active', async () => {
+      await openPage({
+        [ACTIVE_BOOKING]: () => json(200, [RESERVED]),
+        [AVAILABLE_FOR_1_5_KM]: json(200, [SC001]),
+      })
+      await screen.findByTestId('reservation-made')
+
+      await searchFor()
+
+      await screen.findByRole('list', { name: 'Available scooters' })
+      expect(screen.getByTestId('reservation-made')).toBeInTheDocument()
+    })
+
+    it('when the active booking is a use, shows no reservation', async () => {
+      await openPage({ [ACTIVE_BOOKING]: () => json(200, [{ ...RESERVED, status: 'IN_USE' }]) })
+
+      await screen.findByRole('option', { name: 'Rua Direita 10, Aveiro (1.50 km)' })
+      expect(fetch).toHaveBeenCalledWith(ACTIVE_BOOKING, expect.anything())
+      expect(screen.queryByTestId('reservation-made')).not.toBeInTheDocument()
+    })
+
+    it('when the active booking cannot be loaded, says so', async () => {
+      await openPage({ [ACTIVE_BOOKING]: () => json(500, null) })
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Your reservation could not be loaded. Reload the page.',
+      )
     })
   })
 })

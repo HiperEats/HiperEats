@@ -4,10 +4,14 @@ import { PageHeader } from '../components/UI'
 import { apiFetch, problemMessage, sendJson } from '../api/client'
 import './AvailableScootersPage.css'
 
+/** The courier's active booking, a reservation or a use: a list of at most one (BR4). */
+const ACTIVE_BOOKING = '/api/v1/bookings?active=true'
+
 const LOAD_FAILED = 'The scooters could not be loaded. Try again.'
 const ORDERS_FAILED = 'The delivery orders could not be loaded. Try again.'
 const ORDER_REQUIRED = 'Choose the delivery order first.'
 const START_FAILED = 'The use could not be started. Try again.'
+const RESERVATION_FAILED = 'Your reservation could not be loaded. Reload the page.'
 const RESERVE_FAILED = 'The scooter could not be reserved. Try again.'
 const CANCEL_FAILED = 'The reservation could not be cancelled. Try again.'
 
@@ -16,6 +20,11 @@ const TYPE_NAMES = { STANDARD: 'Standard', LONG_RANGE: 'Long range' }
 /** An order as the courier chooses it: its address and the distance the platform computed (HE-215). */
 function orderLabel(order) {
   return `${order.deliveryAddress} (${Number(order.deliveryDistanceKm).toFixed(2)} km)`
+}
+
+/** BR2: the platform says whether an order is within the delivery radius; an answer without it is not a warning. */
+function beyondRadius(order) {
+  return order?.withinDeliveryRadius === false
 }
 
 /** The colour of the battery bar: low below 30 %, medium below 60 %. Only a visual hint. */
@@ -93,7 +102,7 @@ export default function AvailableScootersPage({ title }) {
   const [searchedOrder, setSearchedOrder] = useState(null)
   const [starting, setStarting] = useState(false)
   const [started, setStarted] = useState(null)
-  /** The reservation made for the delivery (HE-33), shown until the next search. */
+  /** The courier's active reservation (HE-33): made here, or before the page was opened (HE-1466). */
   const [reserved, setReserved] = useState(null)
   /** The code of the scooter whose reservation the courier cancelled (HE-38), shown until the next search. */
   const [cancelled, setCancelled] = useState(null)
@@ -106,6 +115,7 @@ export default function AvailableScootersPage({ title }) {
   useEffect(() => {
     mounted.current = true
     void loadOrders()
+    void loadReservation()
     return () => {
       mounted.current = false
       lastSearch.current = -1
@@ -135,6 +145,30 @@ export default function AvailableScootersPage({ title }) {
     }
   }
 
+  /**
+   * Loads the reservation the courier already has (HE-1466), to start its use or cancel it: any other
+   * booking is refused while it is valid (BR4). A use in progress is shown by My use, not here.
+   */
+  async function loadReservation() {
+    try {
+      const response = await apiFetch(ACTIVE_BOOKING)
+      if (response.status === 401 || !mounted.current) {
+        return
+      }
+      if (!response.ok) {
+        throw new Error(RESERVATION_FAILED)
+      }
+      const [active] = await response.json()
+      if (mounted.current && active?.status === 'RESERVED') {
+        setReserved(active)
+      }
+    } catch {
+      if (mounted.current) {
+        setError(RESERVATION_FAILED)
+      }
+    }
+  }
+
   async function search(event) {
     event.preventDefault()
     if (orderId === '') {
@@ -146,7 +180,6 @@ export default function AvailableScootersPage({ title }) {
     lastSearch.current = searchNumber
     setError(null)
     setStarted(null)
-    setReserved(null)
     setCancelled(null)
     setBusy(true)
     try {
@@ -302,6 +335,9 @@ export default function AvailableScootersPage({ title }) {
     }
   }
 
+  const chosenOrder = (orders ?? []).find((order) => String(order.id) === orderId)
+  const outsideRadius = beyondRadius(chosenOrder)
+
   const shown = scooters === null ? [] : scooters.filter((scooter) => type === '' || scooter.type === type)
 
   return (
@@ -320,7 +356,7 @@ export default function AvailableScootersPage({ title }) {
           <select
             id="delivery-order"
             data-testid="delivery-order"
-            aria-describedby="order-hint"
+            aria-describedby={outsideRadius ? 'order-hint order-beyond-radius' : 'order-hint'}
             value={orderId}
             onChange={(event) => changeOrder(event.target.value)}
           >
@@ -343,7 +379,7 @@ export default function AvailableScootersPage({ title }) {
             <option value="LONG_RANGE">Long range</option>
           </select>
         </div>
-        <button type="submit" disabled={busy}>
+        <button type="submit" disabled={busy || outsideRadius}>
           <Search aria-hidden="true" /> Search
         </button>
         <button type="button" className="secondary" onClick={() => loadOrders()}>
@@ -352,6 +388,11 @@ export default function AvailableScootersPage({ title }) {
         <p id="order-hint" className="hint">
           Choose the order to deliver. The search shows the scooters with enough range for it.
         </p>
+        {outsideRadius && (
+          <p id="order-beyond-radius" role="alert" className="error" data-testid="order-beyond-radius">
+            {`This order is ${Number(chosenOrder.deliveryDistanceKm).toFixed(2)} km from the store, beyond the delivery radius of ${Number(chosenOrder.deliveryRadiusKm)} km (BR2). No scooter can be used for it.`}
+          </p>
+        )}
       </form>
       {orders !== null && orders.length === 0 && (
         <p className="panel hint" data-testid="orders-empty">

@@ -224,6 +224,21 @@ jobs:
           path: frontend/playwright-report/
           retention-days: 30
 
+      # Visual regression (HE-1428): a screenshot of each main page of every role, with the same
+      # synthetic data and a fixed clock, compared with its reference in e2e/visual/. On a difference
+      # the report shows the expected, the actual and the diff images. An intended change updates the
+      # references in the same pull request (npm run test:visual -- --update-snapshots).
+      - name: Visual regression (screenshots)
+        run: npm run test:visual
+
+      - name: Upload the visual regression report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-regression-report
+          path: frontend/playwright-report/
+          retention-days: 30
+
   # Performance and best practices (HE-1426): Lighthouse CI opens the log-in page and the home page of
   # each role, three times each, with the API answered by a local server, and fails when the median
   # score of a page is below the minimum in frontend/lighthouserc.cjs. A job of its own, so that

@@ -37,6 +37,7 @@ test('whenAnOperatorOpensTheFleetOnMobile_thenNavigationAndStoreCountsFit', asyn
 async function searchAvailableScooters(page) {
   await stubApi(page, {
     '/api/v1/orders?open=true': OPEN_ORDERS,
+    '/api/v1/bookings?active=true': [],
     '/api/v1/scooters?available=true&orderId=7': AVAILABLE_SCOOTERS,
   })
   await logInAs(page, 'COURIER')

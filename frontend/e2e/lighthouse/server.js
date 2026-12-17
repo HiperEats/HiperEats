@@ -18,6 +18,7 @@ const ANSWERS = {
   '/api/v1/stores': STORES,
   '/api/v1/maintenance-tickets': OPEN_TICKETS,
   '/api/v1/orders?open=true': OPEN_ORDERS,
+  '/api/v1/bookings?active=true': [],
 }
 
 /**

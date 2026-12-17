@@ -80,7 +80,10 @@ class FleetPersistenceAdapter implements StoreRepository, ScooterRepository, Sto
 
     @Override
     public Optional<Scooter> findByCode(String code) {
-        return scooters.findByCode(code).map(ScooterEntity::toScooter);
+        // The operator may type the code in any case (HE-1465): the exact code wins, else any case.
+        return scooters.findByCode(code)
+                .or(() -> scooters.findByCodeIgnoreCase(code).stream().findFirst())
+                .map(ScooterEntity::toScooter);
     }
 
     @Override
