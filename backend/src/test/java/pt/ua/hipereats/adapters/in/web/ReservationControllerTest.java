@@ -30,6 +30,9 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import pt.ua.hipereats.application.BookingOfAnotherCourierException;
+import pt.ua.hipereats.application.OrderAlreadyTakenException;
+import pt.ua.hipereats.application.OrderNotFoundException;
+import pt.ua.hipereats.application.OrderOfAnotherStoreException;
 import pt.ua.hipereats.application.port.in.CancelReservationUseCase;
 import pt.ua.hipereats.application.port.in.ReserveScooterCommand;
 import pt.ua.hipereats.application.port.in.ReserveScooterUseCase;
@@ -46,10 +49,9 @@ class ReservationControllerTest {
     private static final String RITA = "rita@example.test";
     private static final String RESERVATIONS = "/api/v1/bookings/reservations";
     private static final String BODY = """
-            {"scooterCode": "AV-01", "deliveryAddress": "Rua Direita 10, Aveiro", "deliveryDistanceKm": 1.5}
+            {"scooterCode": "AV-01", "orderId": 5}
             """;
-    private static final ReserveScooterCommand COMMAND =
-            new ReserveScooterCommand("AV-01", "Rua Direita 10, Aveiro", new BigDecimal("1.5"));
+    private static final ReserveScooterCommand COMMAND = new ReserveScooterCommand("AV-01", 5L);
 
     @Autowired
     private MockMvcTester mvc;
@@ -115,6 +117,45 @@ class ReservationControllerTest {
                 """, courier())).hasStatus(HttpStatus.BAD_REQUEST);
 
         then(reserve).should(never()).reserve(any(), any());
+    }
+
+    @Requirement("HE-215")
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{\"scooterCode\": \"AV-01\", \"orderId\": 0}",
+                "{\"scooterCode\": \"AV-01\", \"orderId\": -1}",
+                "{\"orderId\": 5}",
+                "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \"Rua\", \"deliveryDistanceKm\": 1}"
+            })
+    void whenTheOrderIsMissingOrInvalid_then400AndNothingIsReserved(String body) {
+        assertThat(post(body, courier())).hasStatus(HttpStatus.BAD_REQUEST);
+
+        then(reserve).should(never()).reserve(any(), any());
+    }
+
+    @Requirement("HE-215")
+    @Test
+    void whenTheOrderDoesNotExist_then404() {
+        given(reserve.reserve(RITA, COMMAND)).willThrow(new OrderNotFoundException(5));
+
+        assertThat(post(BODY, courier())).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Requirement("HE-215")
+    @Test
+    void whenTheOrderIsOfAnotherStore_then422() {
+        given(reserve.reserve(RITA, COMMAND)).willThrow(new OrderOfAnotherStoreException(5));
+
+        assertThat(post(BODY, courier())).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
+    }
+
+    @Requirement("HE-215")
+    @Test
+    void whenAnotherBookingHoldsTheOrder_then409() {
+        given(reserve.reserve(RITA, COMMAND)).willThrow(new OrderAlreadyTakenException(5));
+
+        assertThat(post(BODY, courier())).hasStatus(HttpStatus.CONFLICT);
     }
 
     @Requirement("HE-33")

@@ -7,6 +7,6 @@ package pt.ua.hipereats.application;
 public class DeliveryNotAllowedException extends RuntimeException {
 
     public DeliveryNotAllowedException() {
-        super("The scooter is reserved for a delivery: start its use without deliveryAddress and deliveryDistanceKm");
+        super("The scooter is reserved for a delivery order: start its use without orderId");
     }
 }
