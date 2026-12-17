@@ -47,8 +47,6 @@ jobs:
     environment:
       name: staging
     env:
-      # The passwords and secrets of staging live only on the VM, outside the checkout.
-      ENV_FILE: ${{ vars.STAGING_ENV_FILE || '/srv/hipereats/staging.env' }}
       # The staging stack and the only target of this workflow: its backend publishes port 8082 on the
       # VM (docker-compose.staging.yml). Production is project "hipereats", with port 8080.
       PROJECT: hipereats-staging
@@ -89,15 +87,13 @@ jobs:
           fi
           echo "Target $BASE_URL: the staging backend, $PROJECT-backend-1."
 
+      # The password the staging backend actually has, as Compose read it from the env file (quotes and
+      # inline comments removed), and the one prepare.sh logs in with: not parsed from the file here.
       - name: Demo password of the staging accounts
         run: |
-          if [ ! -r "$ENV_FILE" ]; then
-            echo "::error::$ENV_FILE does not exist on the VM. Create it (docs/deployment.md)."
-            exit 1
-          fi
-          password=$(grep -m1 '^DEMO_PASSWORD=' "$ENV_FILE" | cut -d= -f2- || true)
+          password=$(docker exec "$PROJECT-backend-1" printenv DEMO_PASSWORD || true)
           if [ -z "$password" ]; then
-            echo "::error::DEMO_PASSWORD is empty in $ENV_FILE: the couriers cannot log in."
+            echo "::error::DEMO_PASSWORD is empty in $PROJECT-backend-1: the couriers cannot log in."
             exit 1
           fi
           # Masked in the log; the next steps get it through the environment, not through the log.
