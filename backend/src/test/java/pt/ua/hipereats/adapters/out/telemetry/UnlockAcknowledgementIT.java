@@ -26,6 +26,7 @@ import org.testcontainers.utility.MountableFile;
 import pt.ua.hipereats.InMemoryUnlockCommands;
 import pt.ua.hipereats.TestClock;
 import pt.ua.hipereats.application.UnlockCommandService;
+import pt.ua.hipereats.application.port.in.RecordDeliveryOrderUseCase;
 import pt.ua.hipereats.application.port.in.RecordTelemetryUseCase.Result;
 import pt.ua.hipereats.domain.fleet.UnlockCommand;
 import pt.ua.hipereats.domain.fleet.UnlockCommandStatus;
@@ -67,7 +68,8 @@ class UnlockAcknowledgementIT {
                 new TelemetryProperties(true, brokerUrl(), "test-backend", Duration.ofSeconds(1));
         sender = new MqttScooterCommandSender(properties, clock);
         service = new UnlockCommandService(commands, sender, new UnlockRetryRule(Duration.ofSeconds(10), 3), clock);
-        subscriber = new MqttTelemetrySubscriber(properties, reading -> Result.RECORDED, service);
+        subscriber = new MqttTelemetrySubscriber(
+                properties, reading -> Result.RECORDED, service, order -> RecordDeliveryOrderUseCase.Result.RECORDED);
         subscriber.start();
         simulator = new MqttClient(brokerUrl(), "test-simulator-" + UUID.randomUUID(), new MemoryPersistence());
         simulator.connect();

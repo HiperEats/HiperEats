@@ -25,7 +25,7 @@ It does not run in CI: it needs a deployed stack and takes 5 minutes.
    ./load-tests/prepare.sh
    ```
 
-   It creates (or resets) a store of its own, "Load test", with 50 available scooters and 50 couriers on shift for the next 2 hours. The demo data is not touched. The first time, it restarts the backend, which then creates the identities of the couriers in Keycloak.
+   It creates (or resets) a store of its own, "Load test", with 50 available scooters, 50 couriers on shift for the next 2 hours and 50 open delivery orders 1.5 km away (HE-215), open for 1 hour: run the test within that hour. The demo data is not touched. The first time, it restarts the backend, which then creates the identities of the couriers in Keycloak.
 3. Run the test, from another machine when the stack is on the deployment VM:
 
    ```bash
