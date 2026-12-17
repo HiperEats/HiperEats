@@ -765,6 +765,67 @@
           }
         }
       ]
+    },
+    {
+      "id": 11,
+      "type": "logs",
+      "title": "Backend errors: the cause of each 500",
+      "description": "Errors of the backend with their stack trace, for the time range of the dashboard. Every answer of the API has the ID of its request in the header X-Request-Id: write it in \"Request ID\", at the top, to see only that request (docs/deployment.md, HE-1427).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 12
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "{app=\"hipereats-backend\"} |= `$requestId`",
+          "queryType": "range",
+          "maxLines": 200
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "showLabels": false,
+        "showCommonLabels": false,
+        "prettifyLogMessage": false
+      }
     }
-  ]
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "textbox",
+        "name": "requestId",
+        "label": "Request ID",
+        "description": "Shows only the errors of this request; empty, all of them.",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "",
+            "value": ""
+          }
+        ],
+        "hide": 0
+      }
+    ]
+  }
 }

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import pt.ua.hipereats.application.port.in.OpenOrdersQuery;
+import pt.ua.hipereats.domain.fleet.DeliveryRadiusRule;
 
 /** The delivery orders of the simulated order generator that a courier can take (HE-215). */
 @RestController
@@ -22,8 +23,11 @@ public class DeliveryOrderController {
 
     private final OpenOrdersQuery openOrders;
 
-    public DeliveryOrderController(OpenOrdersQuery openOrders) {
+    private final DeliveryRadiusRule radiusRule;
+
+    public DeliveryOrderController(OpenOrdersQuery openOrders, DeliveryRadiusRule radiusRule) {
         this.openOrders = openOrders;
+        this.radiusRule = radiusRule;
     }
 
     /**
@@ -38,7 +42,7 @@ public class DeliveryOrderController {
             summary = "The open delivery orders of the courier's store (courier)",
             description = "HE-215: the orders of the order generator for the courier's own store (from the account)"
                     + " that no booking holds, created in the last hour, the newest first. Each one has the distance"
-                    + " the platform computed from the store's location; its id is the orderId sent to list the"
+                    + " the platform computed from the store's location, the delivery radius (BR2) and whether the order is within it (a booking for an order beyond it is refused); its id is the orderId sent to list the"
                     + " scooters (GET /api/v1/scooters?available=true), to reserve and to start a use. An order is"
                     + " open again when its reservation expires or is cancelled. Empty when there are none.")
     @ApiResponse(responseCode = "200", description = "The open orders (empty when there are none)")
@@ -52,7 +56,7 @@ public class DeliveryOrderController {
             schema = @Schema(type = "boolean", allowableValues = "true"))
     public List<DeliveryOrderResponse> open(Authentication courier) {
         return openOrders.openOrdersFor(courier.getName()).stream()
-                .map(DeliveryOrderResponse::from)
+                .map(order -> DeliveryOrderResponse.from(order, radiusRule))
                 .toList();
     }
 }
