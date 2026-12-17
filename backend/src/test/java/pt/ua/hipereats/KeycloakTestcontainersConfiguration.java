@@ -28,7 +28,8 @@ public class KeycloakTestcontainersConfiguration {
 
     private static final Path COMPOSE_FILE = Path.of("../docker-compose.yml");
 
-    private static final Pattern IMAGE = Pattern.compile("image: (quay\\.io/keycloak/keycloak:\\S+)");
+    /** From the start of the line, so that an image in a comment is not read. */
+    private static final Pattern IMAGE = Pattern.compile("(?m)^\\s*image: (quay\\.io/keycloak/keycloak:\\S+)");
 
     /** Secret of the backend's client in the tests only (synthetic, not used anywhere else). */
     static final String CLIENT_SECRET = "test-only-client-secret-of-at-least-32-chars";
