@@ -61,7 +61,7 @@
 		<dependency>
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-			<version>3.2.1</version>
+			<version>3.3.0</version>
 		</dependency>
 		<!-- MQTT client of the telemetry adapter (HE-51). -->
 		<dependency>
@@ -269,7 +269,7 @@
 			<plugin>
 				<groupId>org.pitest</groupId>
 				<artifactId>pitest-maven</artifactId>
-				<version>1.30.2</version>
+				<version>1.31.0</version>
 				<dependencies>
 					<dependency>
 						<groupId>org.pitest</groupId>
