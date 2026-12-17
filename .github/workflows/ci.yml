@@ -26,6 +26,8 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v7
+      # Docker Hub refuses anonymous pulls from the shared GitHub runners when they pass its limit.
+      - uses: ./.github/actions/docker-hub-mirror
 
       - name: Set up Java 21
         uses: actions/setup-java@v6
@@ -97,6 +99,8 @@ jobs:
         working-directory: simulator
     steps:
       - uses: actions/checkout@v7
+      # Docker Hub refuses anonymous pulls from the shared GitHub runners when they pass its limit.
+      - uses: ./.github/actions/docker-hub-mirror
 
       - name: Set up Java 21
         uses: actions/setup-java@v6
@@ -148,6 +152,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+      # Docker Hub refuses anonymous pulls from the shared GitHub runners when they pass its limit.
+      - uses: ./.github/actions/docker-hub-mirror
 
       - name: Check the configuration and test the alerts
         run: |
@@ -356,6 +362,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      # Docker Hub refuses anonymous pulls from the shared GitHub runners when they pass its limit.
+      - uses: ./.github/actions/docker-hub-mirror
 
       - name: Build and scan the images
         uses: ./.github/actions/image-scan
