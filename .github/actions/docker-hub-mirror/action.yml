@@ -1,0 +1,18 @@
+name: Pull Docker Hub images through a mirror
+description: >
+  Makes the Docker daemon of the runner pull the images of Docker Hub through mirror.gcr.io, so that the
+  builds, the Testcontainers of the integration tests and the docker run of the jobs do not depend on the
+  limit of anonymous pulls of Docker Hub, shared by every GitHub runner. When the mirror does not have an
+  image, the daemon pulls it from Docker Hub as before.
+
+runs:
+  using: composite
+  steps:
+    - name: Use mirror.gcr.io for Docker Hub
+      shell: bash
+      run: |
+        config=/etc/docker/daemon.json
+        current=$( [ -s "$config" ] && sudo cat "$config" || echo '{}' )
+        jq '."registry-mirrors" = ["https://mirror.gcr.io"]' <<< "$current" | sudo tee "$config" > /dev/null
+        sudo systemctl restart docker
+        docker info --format '{{json .RegistryConfig.Mirrors}}'

@@ -25,6 +25,8 @@ jobs:
       COMPOSE_FILE: docker-compose.yml:docker-compose.e2e.yml
     steps:
       - uses: actions/checkout@v7
+      # Docker Hub refuses anonymous pulls from the shared GitHub runners when they pass its limit.
+      - uses: ./.github/actions/docker-hub-mirror
 
       # Random passwords for this run only: the stack lives as long as the job.
       - name: Environment file of the stack
