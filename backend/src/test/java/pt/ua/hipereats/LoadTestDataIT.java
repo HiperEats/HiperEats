@@ -165,6 +165,20 @@ class LoadTestDataIT {
     }
 
     @Test
+    @DisplayName("history.sql adds 6000 ended uses of the last 30 days, and the next reset.sql deletes them (HE-862)")
+    void whenTheHistoryIsAdded_thenItHas30DaysOfEndedUsesUntilTheNextReset() throws IOException {
+        run("reset.sql");
+
+        run("history.sql");
+
+        assertThat(count("SELECT count(*) FROM bookings WHERE status = 'ENDED' AND ended_at < now()"
+                        + " AND started_at > now() - interval '31 days'"))
+                .isEqualTo(6000);
+        run("reset.sql");
+        assertThat(count("SELECT count(*) FROM bookings")).isZero();
+    }
+
+    @Test
     @DisplayName("reset.sql and clean.sql leave the scooters, couriers and uses of the other stores alone")
     void whenAnotherStoreHasSimilarNames_thenResetAndCleanLeaveItsRecordsAlone() throws IOException {
         long other = store("Aveiro");
