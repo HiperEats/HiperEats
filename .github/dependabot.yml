@@ -67,7 +67,9 @@ updates:
         update-types: ["minor", "patch"]
 
   # Images in docker-compose.yml. Major versions are ignored: PostgreSQL 18 is a team decision and
-  # must match the image of the integration tests (PostgresTestcontainersConfiguration).
+  # must match the image of the integration tests (PostgresTestcontainersConfiguration). Keycloak comes
+  # in its own pull request: the integration tests run with the proposed version (HE-872), and one that
+  # fails, as 26.8.2 did, must not hold back the other images.
   - package-ecosystem: "docker-compose"
     directory: "/"
     target-branch: "dev"
@@ -79,3 +81,4 @@ updates:
     groups:
       docker-compose:
         update-types: ["minor", "patch"]
+        exclude-patterns: ["*keycloak*"]

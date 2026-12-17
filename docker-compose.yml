@@ -44,6 +44,8 @@ services:
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
       # Stripe test key of the chain's charges (HE-204). While it is empty the charges are FAILED.
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      # Contact that the public GBFS feed publishes in system_information.json (HE-873).
+      GBFS_CONTACT_EMAIL: ${GBFS_CONTACT_EMAIL:-hipereats@example.com}
       # Telemetry adapter (HE-51): broker that carries the scooters' telemetry.
       HIPEREATS_TELEMETRY_BROKERURL: tcp://mosquitto:1883
     ports:
@@ -100,11 +102,13 @@ services:
       start_period: 30s
 
   # Fleet simulator (HE-50): publishes the telemetry of 30 scooters and answers unlock commands.
-  # Parameters (Product Specification 4.3) can be overridden here, e.g. SIMULATOR_TELEMETRYINTERVAL: 1s
+  # Parameters (Product Specification 4.3) can be overridden here, as the interval between the readings
+  # of a scooter, which the check of SLO2 shortens (HE-862, load-tests/README.md).
   simulator:
     build: ./simulator
     environment:
       SIMULATOR_MQTT_BROKERURL: tcp://mosquitto:1883
+      SIMULATOR_TELEMETRYINTERVAL: ${SIMULATOR_TELEMETRYINTERVAL:-5s}
     depends_on:
       - mosquitto
     # The broker may take a moment to accept connections: retry until it does.

@@ -1,0 +1,43 @@
+.create-account {
+  display: grid;
+  align-items: end;
+  gap: var(--s4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(15rem, 28%)), 1fr));
+}
+
+.create-account > h3,
+.create-account > .error {
+  grid-column: 1 / -1;
+}
+
+.create-account > h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.create-account > h3 svg {
+  color: var(--primary);
+}
+
+.create-account > div {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.accounts-page tr > :last-child {
+  text-align: end;
+}
+
+.accounts-page .confirm {
+  justify-content: flex-end;
+  gap: var(--s2);
+  min-width: 14rem;
+}
+
+.accounts-page .confirm > span {
+  flex-basis: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

@@ -1,47 +1,117 @@
-/* "My use" (HE-34). The colours are those of App.css and the other courier pages. */
-
-.my-use h2 {
-  margin: 0 0 1.5rem;
-}
-
 .use-card,
 .use-ended {
-  max-width: 32rem;
-  padding: 1rem 1.25rem;
-  border: 1px solid #d1d9e0;
-  border-radius: 8px;
-  background: #ffffff;
+  display: grid;
+  gap: var(--s5);
+}
+
+.use-empty,
+.use-hint,
+.use-ended-title,
+.use-details dt,
+.use-header {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+}
+
+.use-header {
+  flex-wrap: wrap;
+  justify-content: space-between;
 }
 
 .use-details {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.4rem 1rem;
-  margin: 0 0 1rem;
+  display: flex;
+  gap: var(--s5);
+  flex-wrap: wrap;
+  padding-block: var(--s5);
+  border-block: 1px solid var(--line);
 }
 
-.use-details dt {
-  color: #59636e;
+.use-details > div {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.use-details > div:last-child {
+  flex: 2 1 16rem;
+}
+
+.use-details dt,
+.use-hint {
+  color: var(--muted);
+  font-size: var(--sm);
+}
+
+.use-empty svg,
+.use-details svg,
+.use-hint svg {
+  color: var(--primary);
 }
 
 .use-details dd {
-  margin: 0;
-  font-weight: 600;
-}
-
-.use-hint {
-  margin: 0 0 1rem;
-  color: #59636e;
+  margin: var(--s2) 0 0;
+  font: 700 var(--xl) var(--title);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .use-ended {
-  border-color: #1a7f37;
-}
-
-.use-ended p {
-  margin: 0.25rem 0;
+  gap: var(--s2);
 }
 
 .use-ended-title {
+  color: var(--success);
+  font: 700 var(--lg) var(--title);
+}
+
+.end-use {
+  justify-self: start;
+}
+
+@media (max-width: 40rem) {
+  .end-use {
+    justify-self: stretch;
+  }
+}
+
+/* HE-199: the battery of the scooter is low (BR8). Dark amber text on a light amber background,
+   7.9:1, with a thick border so that it stands out without relying on colour alone. */
+.low-battery {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #bf8700;
+  border-left-width: 6px;
+  border-radius: 6px;
+  background: #fff8c5;
+  color: #6b4400;
   font-weight: 600;
+}
+
+/* Report a problem (HE-201). */
+.report-problem {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #d1d9e0;
+}
+
+.report-problem label {
+  font-weight: 600;
+}
+
+.report-problem textarea {
+  font: inherit;
+  padding: 0.5rem;
+  border: 1px solid #59636e;
+  border-radius: 6px;
+}
+
+.report-problem button {
+  justify-self: start;
+}
+
+.problem-reported {
+  margin: 0;
+  color: #1a7f37;
 }

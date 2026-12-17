@@ -3,16 +3,24 @@ import { expect, test } from '@playwright/test'
 import {
   ACCOUNTS,
   AVAILABLE_SCOOTERS,
+  OPEN_ORDERS,
+  BUSINESS_KPIS,
+  CHARGES,
   FLEET_STATE,
   logInAs,
   MAINTENANCE_TICKETS,
+  MY_TRIPS,
   OPEN_TICKETS,
+  PLATFORM_HEALTH,
   reply,
+  RULES_OF_USE,
   scooter,
   shiftToday,
   STORES,
   stubApi,
   TECHNICIANS,
+  TECHNOLOGY_METRICS,
+  UNLOCK_PENDING,
   USE_IN_PROGRESS,
 } from './api'
 
@@ -70,6 +78,24 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expectNoSeriousViolations(page, testInfo, 'deactivation confirmation')
   })
 
+  test('whenTheAdminOpensThePlatformHealth_thenTheTablesHaveNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/admin/platform-health': PLATFORM_HEALTH })
+    await logInAs(page, 'ADMIN')
+    await page.goto('/platform-health')
+    await expect(page.getByRole('table', { name: 'Components' })).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'platform health with the broker down')
+  })
+
+  test('whenThePlatformHealthCannotBeLoaded_thenTheErrorHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, {
+      '/api/v1/admin/platform-health': reply(500, { title: 'Internal Server Error', status: 500 }),
+    })
+    await logInAs(page, 'ADMIN')
+    await page.goto('/platform-health')
+    await expect(page.getByTestId('platform-health-error')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'platform health cannot be loaded')
+  })
+
   test('whenTheOperatorFindsAScooter_thenThePageAndTheRetireConfirmationHaveNoSeriousViolations', async ({
     page,
   }, testInfo) => {
@@ -120,6 +146,18 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expectNoSeriousViolations(page, testInfo, 'invalid fields')
   })
 
+  test('whenTheOperatorRegistersAStore_thenTheFormHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, {})
+    await logInAs(page, 'OPERATOR')
+    await page.goto('/stores/new')
+    await expect(page.getByRole('heading', { name: 'Register store' })).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'empty form')
+
+    await page.getByRole('button', { name: /register/i }).click()
+    await expect(page.getByTestId('store-name-error')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'invalid fields')
+  })
+
   test('whenTheFleetStateIsShown_thenItHasNoSeriousViolations', async ({ page }, testInfo) => {
     await stubApi(page, { '/api/v1/stores/fleet-state': FLEET_STATE })
     await logInAs(page, 'OPERATOR')
@@ -138,11 +176,23 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expectNoSeriousViolations(page, testInfo, 'open, assigned and resolved tickets')
   })
 
+  test('whenTheOperatorOpensTheUnlockCommands_thenTheListHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/scooters?unlockPending=true': UNLOCK_PENDING })
+    await logInAs(page, 'OPERATOR')
+    await page.goto('/unlock-commands')
+    await expect(page.getByRole('list', { name: 'Unlock commands' })).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'two unacknowledged unlock commands')
+  })
+
   test('whenTheCourierSearchesAvailableScooters_thenTheResultsHaveNoSeriousViolations', async ({ page }, testInfo) => {
-    await stubApi(page, { '/api/v1/scooters?available=true&deliveryDistanceKm=1.5': AVAILABLE_SCOOTERS })
+    await stubApi(page, {
+      '/api/v1/orders?open=true': OPEN_ORDERS,
+      '/api/v1/bookings?active=true': [],
+      '/api/v1/scooters?available=true&orderId=7': AVAILABLE_SCOOTERS,
+    })
     await logInAs(page, 'COURIER')
     await page.goto('/available-scooters')
-    await page.getByLabel('Delivery distance (km)').fill('1.5')
+    await page.getByLabel('Delivery order').selectOption('7')
     await page.getByRole('button', { name: 'Search' }).click()
     await expect(page.getByRole('list', { name: 'Available scooters' })).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'three scooters found')
@@ -156,7 +206,9 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expectNoSeriousViolations(page, testInfo, 'on shift')
   })
 
-  test('whenTheCourierOpensMyUse_thenTheUseAndTheRefusalHaveNoSeriousViolations', async ({ page }, testInfo) => {
+  test('whenTheCourierOpensMyUse_thenTheUseTheLowBatteryAlertAndTheRefusalHaveNoSeriousViolations', async ({
+    page,
+  }, testInfo) => {
     await stubApi(page, {
       '/api/v1/bookings?active=true': [USE_IN_PROGRESS],
       '/api/v1/bookings/7': reply(422, {
@@ -169,9 +221,10 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await logInAs(page, 'COURIER')
     await page.goto('/my-use')
     await expect(page.getByRole('button', { name: 'End use' })).toBeVisible()
+    await expect(page.getByTestId('low-battery')).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'use in progress')
     await page.getByRole('button', { name: 'End use' }).click()
-    await expect(page.getByRole('alert')).toBeVisible()
+    await expect(page.getByTestId('end-error')).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'end refused')
   })
 
@@ -184,10 +237,14 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
   })
 
   test('whenNoScooterServesTheDelivery_thenTheEmptyListHasNoSeriousViolations', async ({ page }, testInfo) => {
-    await stubApi(page, { '/api/v1/scooters?available=true&deliveryDistanceKm=2.9': [] })
+    await stubApi(page, {
+      '/api/v1/orders?open=true': OPEN_ORDERS,
+      '/api/v1/bookings?active=true': [],
+      '/api/v1/scooters?available=true&orderId=8': [],
+    })
     await logInAs(page, 'COURIER')
     await page.goto('/available-scooters')
-    await page.getByLabel('Delivery distance (km)').fill('2.9')
+    await page.getByLabel('Delivery order').selectOption('8')
     await page.getByRole('button', { name: 'Search' }).click()
     await expect(page.getByText('No scooter is available for this delivery.')).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'no scooter found')
@@ -199,6 +256,22 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await page.goto('/my-shift')
     await expect(page.getByTestId('shift-error')).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'shift not loaded')
+  })
+
+  test('whenTheCourierOpensMyTrips_thenTheUsesHaveNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/bookings': MY_TRIPS })
+    await logInAs(page, 'COURIER')
+    await page.goto('/my-trips')
+    await expect(page.getByRole('list', { name: 'My trips' })).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'use in progress and past uses')
+  })
+
+  test('whenTheTripsCannotBeLoaded_thenTheErrorHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/bookings': reply(500, { title: 'Internal Server Error', status: 500 }) })
+    await logInAs(page, 'COURIER')
+    await page.goto('/my-trips')
+    await expect(page.getByTestId('trips-error')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'trips not loaded')
   })
 
   /** The technician's home page: the open tickets (HE-62), with the menu of the role. */
@@ -222,7 +295,7 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expectNoSeriousViolations(page, testInfo, 'tickets not loaded')
   })
 
-  /** The chain manager's home page (reports, not built yet) with the menu of the role. */
+  /** The chain manager's home page (the reports) with the menu of the role. */
   test('whenTheChainManagerLogsIn_thenTheHomePageAndMenuHaveNoSeriousViolations', async ({ page }, testInfo) => {
     await stubApi(page)
     await logInAs(page, 'CHAIN_MANAGER')
@@ -230,6 +303,90 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
     await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible()
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'chain manager home')
+  })
+
+  /** HE-483: the form of the rules of use, with a value outside the limits and the error that says so. */
+  test('whenTheRulesOfUseAreShown_thenTheFormHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/rules': RULES_OF_USE })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/rules-of-use')
+    await expect(page.getByLabel('Reservation validity (minutes)')).toHaveValue('15')
+    await expectNoSeriousViolations(page, testInfo, 'rules of use')
+
+    await page.getByLabel('Reservation validity (minutes)').fill('61')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByTestId('rules-validity-error')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'rules of use with an invalid value')
+  })
+
+  test('whenTheRulesOfUseCannotBeRead_thenTheErrorHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/rules': reply(503, { title: 'Service Unavailable', status: 503 }) })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/rules-of-use')
+    await expect(page.getByTestId('rules-load-failure')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'rules of use not loaded')
+  })
+
+  test('whenTheChainManagerAsksForTheKpis_thenThePeriodAndTheTableHaveNoSeriousViolations', async ({
+    page,
+  }, testInfo) => {
+    await stubApi(page, { '/api/v1/reports/usage?from=2026-11-01&to=2026-11-30': BUSINESS_KPIS })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/reports')
+    await page.getByLabel('From').fill('2026-11-01')
+    await page.getByLabel('To').fill('2026-11-30')
+    await page.getByRole('button', { name: 'Show KPIs' }).click()
+    await expect(page.getByRole('table')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'KPIs of two stores')
+  })
+
+  /** The charges to the chain (HE-205), with each status mark, and the page with none. */
+  test('whenTheChainManagerListsTheCharges_thenTheListHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/charges': reply(200, CHARGES) })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/charges')
+    await expect(page.getByTestId('charge-3')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'charges')
+  })
+
+  test('whenThereAreNoCharges_thenTheEmptyListHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/charges': reply(200, []) })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/charges')
+    await expect(page.getByText('There are no charges to the chain.')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'no charges')
+  })
+
+  /** HE-485: metrics above their SLO are highlighted, and one has no data. */
+  test('whenTheTechnologyMetricsAreShown_thenTheyHaveNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/reports/performance': TECHNOLOGY_METRICS })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/technology-metrics')
+    await expect(page.getByRole('table', { name: /API latency/ })).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'technology metrics, one above its SLO')
+  })
+
+  test('whenTheTechnologyMetricsCannotBeRead_thenTheErrorHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, {
+      '/api/v1/reports/performance': reply(503, {
+        title: 'Service Unavailable',
+        status: 503,
+        detail: 'The platform metrics cannot be read right now. Try again in a few seconds.',
+      }),
+    })
+    await logInAs(page, 'CHAIN_MANAGER')
+    await page.goto('/technology-metrics')
+    await expect(page.getByTestId('metrics-error')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'technology metrics unavailable')
+  })
+
+  /** HE-206: the charges to the chain could not be loaded (US26). */
+  test('whenTheChargesCannotBeLoaded_thenTheErrorHasNoSeriousViolations', async ({ page }, testInfo) => {
+    await stubApi(page, { '/api/v1/charges': reply(500, { title: 'Internal Server Error', status: 500 }) })
+    await logInAs(page, 'ADMIN')
+    await page.goto('/charges')
+    await expect(page.getByTestId('charges-message')).toBeVisible()
+    await expectNoSeriousViolations(page, testInfo, 'charges not loaded')
   })
 
   test('whenARoleOpensAPageOfAnotherRole_thenTheForbiddenPageHasNoSeriousViolations', async ({ page }, testInfo) => {

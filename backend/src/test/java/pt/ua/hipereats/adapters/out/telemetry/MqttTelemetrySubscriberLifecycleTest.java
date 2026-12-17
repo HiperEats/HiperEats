@@ -8,6 +8,7 @@ import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import pt.ua.hipereats.application.port.in.RecordDeliveryOrderUseCase;
 import pt.ua.hipereats.application.port.in.RecordTelemetryUseCase.Result;
 
 /** Connecting, subscribing and stopping, when the broker is slow or refuses the subscription. */
@@ -27,7 +28,9 @@ class MqttTelemetrySubscriberLifecycleTest {
         broker = new FakeMqttBroker();
         subscriber = new MqttTelemetrySubscriber(
                 new TelemetryProperties(true, broker.url(), "test", Duration.ofMillis(200)),
-                reading -> Result.RECORDED);
+                reading -> Result.RECORDED,
+                (scooterCode, commandId) -> {},
+                order -> RecordDeliveryOrderUseCase.Result.RECORDED);
     }
 
     @AfterEach

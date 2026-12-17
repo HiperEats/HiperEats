@@ -26,6 +26,8 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v7
+      # Docker Hub refuses anonymous pulls from the shared GitHub runners when they pass its limit.
+      - uses: ./.github/actions/docker-hub-mirror
 
       - name: Set up Java 21
         uses: actions/setup-java@v6
@@ -97,6 +99,8 @@ jobs:
         working-directory: simulator
     steps:
       - uses: actions/checkout@v7
+      # Docker Hub refuses anonymous pulls from the shared GitHub runners when they pass its limit.
+      - uses: ./.github/actions/docker-hub-mirror
 
       - name: Set up Java 21
         uses: actions/setup-java@v6
@@ -148,6 +152,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+      # Docker Hub refuses anonymous pulls from the shared GitHub runners when they pass its limit.
+      - uses: ./.github/actions/docker-hub-mirror
 
       - name: Check the configuration and test the alerts
         run: |
@@ -216,6 +222,63 @@ jobs:
         with:
           name: accessibility-report
           path: frontend/playwright-report/
+          retention-days: 30
+
+      # Visual regression (HE-1428): a screenshot of each main page of every role, with the same
+      # synthetic data and a fixed clock, compared with its reference in e2e/visual/. On a difference
+      # the report shows the expected, the actual and the diff images. An intended change updates the
+      # references in the same pull request (npm run test:visual -- --update-snapshots).
+      - name: Visual regression (screenshots)
+        run: npm run test:visual
+
+      - name: Upload the visual regression report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-regression-report
+          path: frontend/playwright-report/
+          retention-days: 30
+
+  # Performance and best practices (HE-1426): Lighthouse CI opens the log-in page and the home page of
+  # each role, three times each, with the API answered by a local server, and fails when the median
+  # score of a page is below the minimum in frontend/lighthouserc.cjs. A job of its own, so that
+  # nothing else runs while it measures and it can be re-run alone.
+  lighthouse:
+    name: Lighthouse (performance and best practices)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Lighthouse CI
+        run: npm run lighthouse
+
+      # The HTML and JSON report of every run, also when a score is below its minimum, as evidence.
+      - name: Upload the Lighthouse reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse-report
+          path: frontend/lighthouse-report/
           retention-days: 30
 
   # The ruleset of dev and main requires "Quality gate (SonarCloud)". Only pull request runs have
@@ -344,6 +407,23 @@ jobs:
 
       - name: Scan the dependencies
         uses: ./.github/actions/dependency-scan
+
+  # Container image scanning (HE-864, Q6): the images of the backend, the frontend and the simulator
+  # are built from their Dockerfiles and scanned with Trivy, like the dependencies above: the job
+  # fails on a HIGH or CRITICAL vulnerability that already has a fixed version. Exceptions go to
+  # .trivyignore, each with its reason and an expiry date. The Trivy version and action pin are the
+  # same as in the dependency scan.
+  images:
+    name: Container images (vulnerability scan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # Docker Hub refuses anonymous pulls from the shared GitHub runners when they pass its limit.
+      - uses: ./.github/actions/docker-hub-mirror
+
+      - name: Build and scan the images
+        uses: ./.github/actions/image-scan
 
   # Xray traceability (HE-41): the backend tests linked to a story (@Requirement, or the @HE-n tag
   # of a Gherkin feature) become one Test Execution in Xray, in the Test Plan of the current

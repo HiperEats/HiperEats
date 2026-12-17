@@ -43,7 +43,7 @@ public class BookingController {
     @Operation(
             summary = "One of the logged-in courier's own bookings",
             description =
-                    "HE-32: the booking that the Location of a new use points to, a reservation or a use, with its delivery, shift and times. Only the courier's own bookings: another courier's answers 404, so that its existence is not revealed.")
+                    "HE-32: the booking that the Location of a new use points to, a reservation or a use, with its delivery, shift and times. HE-199: lowBattery is true once the battery of the use has reached the low-battery alert level (BR8, 15 % by default); it is raised once per use and stays on. Only the courier's own bookings: another courier's answers 404, so that its existence is not revealed.")
     @ApiResponse(responseCode = "200", description = "The booking")
     @ApiResponse(responseCode = "403", description = "Not a courier")
     @ApiResponse(responseCode = "404", description = "No booking with this id, or it is another courier's")
@@ -71,20 +71,22 @@ public class BookingController {
     @Operation(
             summary = "Start a use of a scooter of the courier's store; the platform unlocks it (courier)",
             description =
-                    "HE-32 and HE-33: the courier starts a use for a delivery, right away (with the delivery) or of the scooter they reserved (only the scooter code: the reservation keeps its delivery). The scooter must be of the courier's store, available, of a type that serves the distance and with the range for the delivery, and the courier must be on shift with no other active booking (BR1 to BR4, BR6, BR14). The platform then sends the unlock command to the scooter (BR12).")
+                    "HE-32 and HE-33: the courier starts a use for a delivery order (HE-215), right away (with orderId) or of the scooter they reserved (only the scooter code: the reservation keeps its order). The distance checked is the order's, computed by the platform. The scooter must be of the courier's store, available, of a type that serves the distance and with the range for the delivery, and the courier must be on shift with no other active booking (BR1 to BR4, BR6, BR14). The platform then sends the unlock command to the scooter (BR12).")
     @ApiResponse(responseCode = "201", description = "Use started; Location has its address")
     @ApiResponse(
             responseCode = "400",
-            description = "Invalid body: no scooter code, a missing or invalid delivery, or a delivery sent for"
-                    + " a reserved scooter")
+            description = "Invalid body: no scooter code, no orderId for a scooter not reserved, or an orderId sent"
+                    + " for a reserved scooter")
     @ApiResponse(responseCode = "403", description = "Not a courier")
-    @ApiResponse(responseCode = "404", description = "No scooter with this code")
+    @ApiResponse(responseCode = "404", description = "No scooter with this code, or no delivery order with this id")
     @ApiResponse(
             responseCode = "409",
-            description = "The scooter is not available, or the courier's own reservation of it has expired")
+            description = "The scooter is not available, the courier's own reservation of it has expired, or"
+                    + " another booking already holds the delivery order")
     @ApiResponse(
             responseCode = "422",
-            description = "A business rule refuses the use, named in rule (BR1 to BR4, BR6, BR14)")
+            description = "A business rule refuses the use, named in rule (BR1 to BR4, BR6, BR14), or the order is"
+                    + " for another store (HE-215)")
     public ResponseEntity<BookingResponse> startUse(@RequestBody StartUseRequest request, Authentication courier) {
         Booking use = startUse.start(courier.getName(), request.toCommand());
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()

@@ -5,12 +5,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import pt.ua.hipereats.application.port.out.ChargeAtStore;
 import pt.ua.hipereats.application.port.out.ChargeRepository;
 import pt.ua.hipereats.domain.charge.Charge;
 import pt.ua.hipereats.domain.charge.ChargeStatus;
@@ -54,6 +57,20 @@ class PendingChargeRecoveryTest {
         assertThat(charges.get(1L).status()).isEqualTo(ChargeStatus.FAILED);
     }
 
+    @Test
+    @Requirement("HE-205")
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("Start-up: a damage charge left PENDING is FAILED and logged with its ticket, not a use")
+    void whenTheApplicationStartsWithAPendingDamageCharge_thenItIsFailedAndLoggedWithItsTicket(CapturedOutput output) {
+        charges.put(1L, Charge.damage(3L, new BigDecimal("600.00"), AT).withId(1L));
+
+        int failed = recovery().failPendingCharges();
+
+        assertThat(failed).isEqualTo(1);
+        assertThat(charges.get(1L).status()).isEqualTo(ChargeStatus.FAILED);
+        assertThat(output).contains("Charge 1 of ticket 3").doesNotContain("of use null");
+    }
+
     private PendingChargeRecovery recovery() {
         ChargeRepository repository = new ChargeRepository() {
             @Override
@@ -63,8 +80,10 @@ class PendingChargeRecoveryTest {
             }
 
             @Override
-            public List<Charge> findAllNewestFirst() {
-                return new ArrayList<>(charges.values());
+            public List<ChargeAtStore> findAllNewestFirst() {
+                return charges.values().stream()
+                        .map(charge -> new ChargeAtStore(charge, "AV-01", "Aveiro"))
+                        .toList();
             }
 
             @Override

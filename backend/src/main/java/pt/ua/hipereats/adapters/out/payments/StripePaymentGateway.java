@@ -38,7 +38,7 @@ class StripePaymentGateway implements PaymentGateway {
         if (!isConfigured()) {
             throw new PaymentFailedException("Stripe is not configured");
         }
-        PaymentIntentCreateParams params = PaymentIntentCreateParams.builder()
+        PaymentIntentCreateParams.Builder params = PaymentIntentCreateParams.builder()
                 .setAmount(charge.amount().movePointRight(2).longValueExact())
                 .setCurrency("eur")
                 .setPaymentMethod(properties.testPaymentMethod())
@@ -48,8 +48,14 @@ class StripePaymentGateway implements PaymentGateway {
                         .setAllowRedirects(PaymentIntentCreateParams.AutomaticPaymentMethods.AllowRedirects.NEVER)
                         .build())
                 .setConfirm(true)
-                .putMetadata("booking_id", String.valueOf(charge.bookingId()))
-                .build();
+                .putMetadata("type", charge.type().name());
+        // An overtime charge names its use (HE-204), a damage charge its ticket (HE-205): only the one it has.
+        if (charge.bookingId() != null) {
+            params.putMetadata("booking_id", String.valueOf(charge.bookingId()));
+        }
+        if (charge.maintenanceTicketId() != null) {
+            params.putMetadata("maintenance_ticket_id", String.valueOf(charge.maintenanceTicketId()));
+        }
         // The charge id and its creation time as idempotency key: a retried request never charges the chain
         // twice, and two databases on the same Stripe account never share a key (their ids restart at 1).
         // No SDK retries: the courier waits for the answer, and a failed charge is not retried in the MVP.
@@ -62,7 +68,7 @@ class StripePaymentGateway implements PaymentGateway {
                 .setMaxNetworkRetries(0)
                 .build();
         try {
-            PaymentIntent intent = PaymentIntent.create(params, options);
+            PaymentIntent intent = PaymentIntent.create(params.build(), options);
             // Only a payment that Stripe reports as succeeded counts as paid.
             if (!"succeeded".equals(intent.getStatus())) {
                 throw new PaymentFailedException("Stripe did not confirm the payment: status " + intent.getStatus());

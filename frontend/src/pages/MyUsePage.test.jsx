@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { json, loggedInAs, renderAt, stubApi } from '../test/helpers'
 
@@ -38,6 +38,7 @@ async function openMyUse(answers) {
 
 describe('MyUsePage (HE-34)', () => {
   afterEach(() => {
+    vi.useRealTimers()
     vi.unstubAllGlobals()
     sessionStorage.clear()
   })
@@ -49,6 +50,24 @@ describe('MyUsePage (HE-34)', () => {
     expect(screen.getByTestId('use-started')).toHaveTextContent('19:00')
     expect(screen.getByText('Rua Direita 10, Aveiro')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'End use' })).toBeEnabled()
+  })
+
+  it('whenTheUseStartedOnAnEarlierDay_thenShowsTheDateAndTheTime', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-11T15:00:00Z'))
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]) })
+
+    expect(await screen.findByTestId('use-started')).toHaveTextContent('9 Dec 2026, 19:00')
+  })
+
+  it('whenTheUseStartedToday_thenShowsOnlyTheTime', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-09T21:00:00Z'))
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]) })
+
+    const started = await screen.findByTestId('use-started')
+    expect(started).toHaveTextContent('19:00')
+    expect(started).not.toHaveTextContent('Dec')
   })
 
   it('when the courier ends the use, sends the update of the booking to ENDED', async () => {
@@ -158,5 +177,251 @@ describe('MyUsePage (HE-34)', () => {
     await openMyUse({ [ACTIVE]: json(500, {}) })
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Your use could not be loaded. Try again.')
+  })
+})
+
+describe('MyUsePage, report a problem (HE-201)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+  })
+
+  async function reportProblem(text) {
+    fireEvent.change(await screen.findByLabelText('Problem with the scooter'), { target: { value: text } })
+    fireEvent.click(screen.getByRole('button', { name: 'Report problem' }))
+  }
+
+  it('when the courier reports a problem, sends it as an update of the booking and says what happens next', async () => {
+    const patch = vi.fn(() => json(200, { ...IN_USE, problem: 'The brakes are loose' }))
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]), [USE]: patch })
+
+    await reportProblem('The brakes are loose')
+
+    expect(await screen.findByTestId('problem-reported')).toHaveTextContent(
+      'Problem reported: “The brakes are loose”. The scooter goes to maintenance when you end the use. You pay nothing.',
+    )
+    const [request] = patch.mock.calls[0]
+    expect(request.method).toBe('PATCH')
+    expect(JSON.parse(request.body)).toEqual({ problem: 'The brakes are loose' })
+    expect(screen.getByRole('button', { name: 'End use' })).toBeEnabled()
+  })
+
+  it('when the use already has a reported problem, shows it', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [{ ...IN_USE, problem: 'A flat tyre' }]) })
+
+    expect(await screen.findByTestId('problem-reported')).toHaveTextContent('Problem reported: “A flat tyre”.')
+  })
+
+  it.each(['A flat tyre.', 'The brakes do not work!', 'Is the light broken?', 'It makes a noise…'])(
+    'when the problem "%s" ends with its own punctuation, adds no full stop after the quote',
+    async (problem) => {
+      await openMyUse({ [ACTIVE]: json(200, [{ ...IN_USE, problem }]) })
+
+      expect(await screen.findByTestId('problem-reported')).toHaveTextContent(
+        `Problem reported: “${problem}” The scooter goes to maintenance when you end the use. You pay nothing.`,
+      )
+    },
+  )
+
+  it('says the problem has at most 500 characters', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]) })
+
+    expect(await screen.findByLabelText('Problem with the scooter')).toHaveAccessibleDescription(
+      'Up to 500 characters.',
+    )
+  })
+
+  it('does not send a blank problem', async () => {
+    const patch = vi.fn(() => json(200, IN_USE))
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]), [USE]: patch })
+
+    await reportProblem('   ')
+
+    expect(screen.getByRole('button', { name: 'Report problem' })).toBeDisabled()
+    expect(patch).not.toHaveBeenCalled()
+  })
+
+  it('limits the problem to 500 characters, as the platform does', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]) })
+
+    expect(await screen.findByLabelText('Problem with the scooter')).toHaveAttribute('maxLength', '500')
+  })
+
+  it('when the platform says the use is not in progress, tells the courier in their own words and keeps the use', async () => {
+    await openMyUse({
+      [ACTIVE]: json(200, [IN_USE]),
+      [USE]: json(409, { detail: 'Booking 7 is not a use in progress' }),
+    })
+
+    await reportProblem('The brakes are loose')
+
+    expect(await screen.findByTestId('report-error')).toHaveTextContent(
+      'This use is no longer in progress, so the problem cannot be reported.',
+    )
+    expect(screen.queryByText(/Booking 7/)).not.toBeInTheDocument()
+    expect(screen.getByTestId('use-scooter')).toHaveTextContent('AV-01')
+    expect(screen.queryByTestId('problem-reported')).not.toBeInTheDocument()
+  })
+
+  it('when the platform refuses the report for another reason, shows the reason it gives', async () => {
+    await openMyUse({
+      [ACTIVE]: json(200, [IN_USE]),
+      [USE]: json(400, { detail: 'The problem has at most 500 characters' }),
+    })
+
+    await reportProblem('The brakes are loose')
+
+    expect(await screen.findByTestId('report-error')).toHaveTextContent('The problem has at most 500 characters')
+  })
+
+  it('when a problem was already reported, says that a new report replaces it', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [{ ...IN_USE, problem: 'The brakes are loose' }]) })
+
+    expect(await screen.findByLabelText('Problem with the scooter')).toHaveAccessibleDescription(
+      'Up to 500 characters. Reporting again replaces your previous report.',
+    )
+  })
+
+  it('when the report fails without a reason, says to try again', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]), [USE]: json(500, {}) })
+
+    await reportProblem('The brakes are loose')
+
+    expect(await screen.findByTestId('report-error')).toHaveTextContent('The problem could not be reported. Try again.')
+  })
+})
+
+describe('MyUsePage report and read at the same time (HE-201)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+  })
+
+  it('whenAReadStartedBeforeTheReportAnswersAfterIt_thenTheReportStaysOnThePage', async () => {
+    vi.useFakeTimers()
+    let slow = false
+    let answerTheSlowRead
+    stubApi({
+      [ACTIVE]: () =>
+        slow
+          ? new Promise((resolve) => {
+              answerTheSlowRead = () => resolve(json(200, [IN_USE]))
+            })
+          : json(200, [IN_USE]),
+      [USE]: json(200, { ...IN_USE, problem: 'The brakes are loose' }),
+    })
+    loggedInAs('COURIER')
+    renderAt('/my-use')
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(screen.getByTestId('use-scooter')).toHaveTextContent('AV-01')
+
+    // The read of the next 30 s starts and waits for its answer: the use without the problem.
+    slow = true
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+    slow = false
+    fireEvent.change(screen.getByLabelText('Problem with the scooter'), { target: { value: 'The brakes are loose' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Report problem' }))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(screen.getByTestId('problem-reported')).toBeInTheDocument()
+
+    await act(async () => {
+      answerTheSlowRead()
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    expect(screen.getByTestId('problem-reported')).toHaveTextContent('The brakes are loose')
+  })
+})
+
+describe('MyUsePage low battery (HE-199, BR8)', () => {
+  const LOW_BATTERY = 'Battery low: return the scooter to your store.'
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+  })
+
+  it('whenTheUseHasLowBattery_thenShowsTheAlertAboveTheUse', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [{ ...IN_USE, lowBattery: true }]) })
+
+    const alert = await screen.findByTestId('low-battery')
+    expect(alert).toHaveRole('alert')
+    expect(alert.tagName).toBe('P')
+    expect(alert).toHaveTextContent(LOW_BATTERY)
+    expect(alert.compareDocumentPosition(screen.getByTestId('use-scooter'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('whenTheUseDoesNotHaveLowBattery_thenShowsNoAlert', async () => {
+    await openMyUse({ [ACTIVE]: json(200, [{ ...IN_USE, lowBattery: false }]) })
+
+    await screen.findByTestId('use-scooter')
+    expect(screen.queryByTestId('low-battery')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('whenTheBatteryGetsLowDuringTheUse_thenShowsTheAlertAfterTheNextReadIn30Seconds', async () => {
+    vi.useFakeTimers()
+    let answer = json(200, [{ ...IN_USE, lowBattery: false }])
+    stubApi({ [ACTIVE]: () => answer })
+    loggedInAs('COURIER')
+    renderAt('/my-use')
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(screen.getByTestId('use-scooter')).toHaveTextContent('AV-01')
+    expect(screen.queryByTestId('low-battery')).not.toBeInTheDocument()
+
+    answer = json(200, [{ ...IN_USE, lowBattery: true }])
+    await act(() => vi.advanceTimersByTimeAsync(29_000))
+    expect(screen.queryByTestId('low-battery')).not.toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+
+    expect(screen.getByTestId('low-battery')).toHaveTextContent(LOW_BATTERY)
+  })
+
+  it('whenTheTabIsHidden_thenPausesTheReadsAndReadsAtOnceWhenShownAgain', async () => {
+    vi.useFakeTimers()
+    let hidden = false
+    vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
+    let answer = json(200, [{ ...IN_USE, lowBattery: false }])
+    const read = vi.fn(() => answer)
+    stubApi({ [ACTIVE]: read })
+    loggedInAs('COURIER')
+    renderAt('/my-use')
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    const readsBefore = read.mock.calls.length
+
+    hidden = true
+    await act(() => vi.advanceTimersByTimeAsync(120_000))
+    expect(read).toHaveBeenCalledTimes(readsBefore)
+
+    answer = json(200, [{ ...IN_USE, lowBattery: true }])
+    hidden = false
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    expect(read).toHaveBeenCalledTimes(readsBefore + 1)
+    expect(screen.getByTestId('low-battery')).toHaveTextContent(LOW_BATTERY)
+  })
+
+  it('whenTheUseEnds_thenStopsReadingTheBooking', async () => {
+    vi.useFakeTimers()
+    const read = vi.fn(() => json(200, [{ ...IN_USE, lowBattery: true }]))
+    stubApi({ [ACTIVE]: read, [USE]: json(200, ended(0)) })
+    loggedInAs('COURIER')
+    renderAt('/my-use')
+    await act(() => vi.advanceTimersByTimeAsync(0))
+
+    fireEvent.click(screen.getByRole('button', { name: 'End use' }))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(screen.getByTestId('use-ended')).toBeInTheDocument()
+    const readsBefore = read.mock.calls.length
+    await act(() => vi.advanceTimersByTimeAsync(90_000))
+
+    expect(read).toHaveBeenCalledTimes(readsBefore)
+    expect(screen.queryByTestId('low-battery')).not.toBeInTheDocument()
   })
 })

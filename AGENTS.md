@@ -26,7 +26,7 @@ The meeting minutes in `docs/Minutes/` record why and when the team decided some
 - `backend/`: Spring Boot, Java 21, Maven, with PostgreSQL 18 as the database (being added in HE-45)
 - `frontend/`: web UI in React
 - `simulator/`: fleet telemetry simulator and order generator, own container (fleet simulator in HE-50; the order generator is not done yet); talks to the backend only through the telemetry integration interface (MQTT)
-- `infra/`: configuration of the other containers: the Mosquitto broker, the Keycloak realm (`infra/keycloak/hipereats-realm.json`, HE-195), and Prometheus with the alerts on the SLOs and the Grafana dashboard (`infra/prometheus`, `infra/grafana`, HE-478)
+- `infra/`: configuration of the other containers: the Mosquitto broker, the Keycloak realm (`infra/keycloak/hipereats-realm.json`, HE-195), Prometheus with the alerts on the SLOs and the Grafana dashboard (`infra/prometheus`, `infra/grafana`, HE-478), and Loki with the errors of the backend (`infra/loki`, HE-1427)
 - `load-tests/`: k6 load test of the critical flows and its data (`load-tests/README.md`)
 - `docs/`: reports in PDF (Product Specification, QA Manual), architecture diagrams and the meeting minutes (`docs/Minutes/`)
 - `.github/`: CI workflows, pull request template, Dependabot
@@ -64,6 +64,7 @@ pt.ua.hipereats/
   - in use to maintenance: use ended with low battery, with a fault, or with a problem reported by the courier (BR8)
   - available to maintenance: fault reported by telemetry, or sent by the operator (BR8, BR9)
   - maintenance to available: ticket closed by the technician (BR11)
+  - maintenance to inactive: ticket closed with the scooter missing; the operator later reactivates it, if found, or retires it (BR11, HE-205)
   - available or maintenance to inactive: operator deactivates the scooter
   - inactive to retired: operator retires the scooter; `RETIRED` is final
 
@@ -90,6 +91,7 @@ pt.ua.hipereats/
 - JSON message: `scooterCode`, `timestamp`, `batteryPercent`, `latitude`, `longitude`, `locked`, `fault` (null when none).
 - `timestamp` is ISO-8601 with offset and 3 decimals (milliseconds); `batteryPercent` is an integer from 0 to 100.
 - Unlock command of BR12, backend to simulator: topic `hipereats/scooters/{scooterCode}/commands`, QoS 1, message `commandId`, `type` (`UNLOCK`), `sentAt`. `commandId` is required and identifies the command per scooter.
+- Delivery orders of the order generator (HE-215), simulator to backend: topic `hipereats/orders`, QoS 1, message `orderId`, `storeCode` (the prefix of the store's scooter codes), `deliveryAddress`, `latitude`, `longitude`, `createdAt`. The backend computes the delivery distance from the store's location; reserving and starting a use take the `orderId`, never a distance.
 - Acknowledgement, simulator to backend: topic `hipereats/scooters/{scooterCode}/acks`, QoS 1, message `commandId`, `scooterCode`, `type`, `acknowledgedAt`. A command without id, for an unknown scooter, of an unknown type or for a parked scooter that reports 0 % gets no acknowledgement. When no acknowledgement arrives, the backend resends the command with the **same** `commandId`; the simulator acknowledges it again without starting a second trip.
 - `simulator/README.md` has the full contract with examples.
 - The simulator and order generator values (Product Specification, 4.3) are configurable through environment variables, so that load tests can raise the rate.
@@ -103,7 +105,7 @@ pt.ua.hipereats/
 - **Integration tests** cover persistence, the adapters (telemetry, payments) and the REST API. They use Testcontainers for the database (PostgreSQL 18, the same engine as production), the MQTT broker (Mosquitto) and Keycloak (the same image and realm as Docker Compose). Tests never call the real Stripe API in CI; use a simulated Stripe.
 - **Acceptance tests:** Gherkin features with Cucumber, tagged with the rule they cover (`@BR1`) and the story key (`@HE-12`).
 - **Traceability:** link JUnit tests to their Jira story with `@Requirement("HE-12")` from `xray-junit-extensions`; Gherkin scenarios are linked by the story tag of their feature (`@HE-12`). The key must be an existing Story or Epic, never a task. CI imports the results of `dev` into Xray.
-- **End-to-end tests** (Playwright, `frontend/e2e/core`) do not run on every build: the workflow `E2E` runs them daily and by hand against the whole stack. Load tests (k6, `load-tests/`, HE-475) check the SLO thresholds of `docs/slos.md` against a running stack, by hand.
+- **End-to-end tests** (Playwright, `frontend/e2e/core`) do not run on every build: the workflow `E2E` runs them daily and by hand against the whole stack. Load tests (k6, `load-tests/`, HE-475) check the SLO thresholds of `docs/slos.md` against a running stack: by hand, and in the workflow `Load test` after each staging deployment (HE-863). Never against production.
 - Test names follow `whenX_thenY`: `whenBatteryBelowRequiredRange_thenBookingIsRefused`. They state the situation and the observable result, not the method called.
 - Tests of a business rule also have a `@DisplayName` that starts with the rule ID: `@DisplayName("BR1: booking refused below the required range")`.
 - Each test follows Arrange, Act, Assert and checks one behaviour. Use AssertJ for assertions; mock only ports, not domain classes.
@@ -114,7 +116,7 @@ pt.ua.hipereats/
 - React with Vite (JavaScript, JSX). Format with Prettier (`.prettierrc.json`) and lint with oxlint (`.oxlintrc.json`); unit tests with Vitest and React Testing Library, next to the component (`App.test.jsx`).
 - In development, Vite forwards `/api` to the backend on `localhost:8080`; in Docker, nginx does the same. Always call the API with relative paths (`/api/v1/...`).
 - One web UI with views per role; the backend is the source of truth for permissions.
-- Use semantic HTML and labelled form fields (accessibility checks are a valued practice). Add `data-testid` attributes where Playwright needs stable selectors. Every page of a role is checked by axe in `e2e/accessibility/accessibility.spec.js` (HE-479): a new page gets its test there, with the API answered by `e2e/accessibility/api.js`.
+- Use semantic HTML and labelled form fields (accessibility checks are a valued practice). Add `data-testid` attributes where Playwright needs stable selectors. Every page of a role is checked by axe in `e2e/accessibility/accessibility.spec.js` (HE-479): a new page gets its test there, with the API answered by `e2e/accessibility/api.js`. A main page of a role also gets a screenshot in `e2e/visual/pages.spec.js` (HE-1428).
 
 ## 9. Security and data
 
@@ -157,6 +159,8 @@ Frontend (in `frontend/`, Node 22):
 - `npm run format`: format the code (Prettier); CI runs `npm run format:check`
 - `npm run lint`: lint (oxlint)
 - `npm run test:a11y`: accessibility checks with Playwright and axe (`e2e/accessibility/`, WCAG 2.1 AA, fails on serious or critical violations; first time: `npx playwright install chromium`)
+- `npm run lighthouse`: Lighthouse CI on the log-in page and the home page of each role, after `npm run build` (`lighthouserc.cjs`, HE-1426): performance and best practices, minimum score 0.9; reports in `lighthouse-report/`. A change of a role's home page (`HOME` in `src/roles.js`) changes its address there
+- `npm run test:visual`: visual regression tests with Playwright (`e2e/visual/`, HE-1428): screenshots of the main pages compared with their references; after an intended change of the look, `npm run test:visual -- --update-snapshots` and commit the new references
 - `npm run test:e2e`: end-to-end tests of the core use cases (`e2e/core/`, HE-476) against a running Docker Compose stack with `docker-compose.e2e.yml`; not on every build (workflow `E2E`, daily and by hand). How to run them: `e2e/core/README.md`
 - `npm run dev`: development server on `localhost:5173`
 - `npm run build`: production build into `dist/`

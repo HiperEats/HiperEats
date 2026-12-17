@@ -1,8 +1,9 @@
-name: Daily dependency scan
+name: Daily vulnerability scan
 
-# Scans the dependencies of dev once a day (HE-66). CI scans only on pushes and pull requests, so a
-# vulnerability published after a merge would first show up on the next pull request, even an
-# unrelated one, and block it. This run finds it first and opens a GitHub issue for the team.
+# Scans the dependencies and the container images of dev once a day (HE-66, HE-864). CI scans only on
+# pushes and pull requests, so a vulnerability published after a merge would first show up on the next
+# pull request, even an unrelated one, and block it. This run finds it first and opens a GitHub issue
+# for the team.
 #
 # A scheduled run always uses the default branch of the repository, which is dev; "Run workflow"
 # scans the branch you choose (dev by default). 06:00 UTC is 06:00 in Lisbon in winter and 07:00 in
@@ -31,13 +32,24 @@ jobs:
       - name: Scan the dependencies
         uses: ./.github/actions/dependency-scan
 
-  # Keeps one open issue while the scan fails: opens it on the first failure, comments on it on
-  # each new failure, and closes it when the scan passes again. A cancelled or skipped scan
-  # changes nothing.
+  images:
+    name: Container images (daily scan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # Docker Hub refuses anonymous pulls from the shared GitHub runners when they pass its limit.
+      - uses: ./.github/actions/docker-hub-mirror
+
+      - name: Build and scan the images
+        uses: ./.github/actions/image-scan
+
+  # Keeps one open issue while a scan fails: opens it on the first failure, comments on it on each
+  # new failure, and closes it when both scans pass again. A cancelled or skipped scan changes nothing.
   issue:
     name: Open or close the issue
-    needs: scan
-    if: ${{ !cancelled() && (needs.scan.result == 'success' || needs.scan.result == 'failure') }}
+    needs: [scan, images]
+    if: ${{ !cancelled() && contains(fromJSON('["success","failure"]'), needs.scan.result) && contains(fromJSON('["success","failure"]'), needs.images.result) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -45,25 +57,39 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TITLE: Daily dependency scan failed
+      TITLE: Daily vulnerability scan failed
+      # The title before HE-864: an issue still open under it is reused, not opened twice.
+      OLD_TITLE: Daily dependency scan failed
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      RESULT: ${{ needs.scan.result }}
+      SCAN_RESULT: ${{ needs.scan.result }}
+      IMAGES_RESULT: ${{ needs.images.result }}
       GUIDE: ${{ github.server_url }}/${{ github.repository }}/blob/dev/CONTRIBUTING.md#when-the-dependency-check-fails
     steps:
       - name: Open, update or close the issue
         run: |
-          number=$(gh issue list --state open --limit 100 --json number,title \
-            --jq "map(select(.title == \"$TITLE\")) | first | .number // empty")
+          result=success
+          failed=""
+          if [ "$SCAN_RESULT" = "failure" ]; then
+            result=failure
+            failed="the dependencies"
+          fi
+          if [ "$IMAGES_RESULT" = "failure" ]; then
+            result=failure
+            failed="${failed:+$failed and }the container images"
+          fi
 
-          if [ "$RESULT" = "failure" ]; then
+          number=$(gh issue list --state open --limit 100 --json number,title \
+            --jq "map(select(.title == \"$TITLE\" or .title == \"$OLD_TITLE\")) | first | .number // empty")
+
+          if [ "$result" = "failure" ]; then
             if [ -z "$number" ]; then
               gh issue create --title "$TITLE" --body "$(printf '%s\n\n%s\n\n%s\n' \
-                "The daily dependency scan of dev found a HIGH or CRITICAL vulnerability that already has a fixed version: $RUN_URL" \
-                "Until it is fixed, the dependency check of every pull request fails too. Follow [When the dependency check fails]($GUIDE)." \
-                "This issue closes by itself when the scan passes again.")"
+                "The daily scan of dev found a HIGH or CRITICAL vulnerability that already has a fixed version in $failed: $RUN_URL" \
+                "Until it is fixed, the matching check of every pull request fails too. Follow [When the dependency check fails]($GUIDE)." \
+                "This issue closes by itself when the scans pass again.")"
             else
               gh issue comment "$number" --body "Failed again: $RUN_URL"
             fi
           elif [ -n "$number" ]; then
-            gh issue close "$number" --comment "The scan passes again: $RUN_URL"
+            gh issue close "$number" --comment "The scans pass again: $RUN_URL"
           fi

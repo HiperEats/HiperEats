@@ -3,11 +3,11 @@ package pt.ua.hipereats.application;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pt.ua.hipereats.application.port.in.ChargeListing;
 import pt.ua.hipereats.application.port.in.ListChargesUseCase;
 import pt.ua.hipereats.application.port.out.ChargeRepository;
-import pt.ua.hipereats.domain.charge.Charge;
 
-/** Lists the charges to the chain (HE-204). Who may list them is decided by the web adapter. */
+/** Lists the charges to the chain (HE-204, HE-206). Who may list them is decided by the web adapter. */
 @Service
 public class ChargeService implements ListChargesUseCase {
 
@@ -19,7 +19,9 @@ public class ChargeService implements ListChargesUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Charge> listCharges() {
-        return charges.findAllNewestFirst();
+    public List<ChargeListing> listCharges() {
+        return charges.findAllNewestFirst().stream()
+                .map(stored -> new ChargeListing(stored.charge(), stored.scooterCode(), stored.storeName()))
+                .toList();
     }
 }

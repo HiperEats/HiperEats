@@ -35,10 +35,10 @@ Every change that reaches `main` is deployed once CI has passed on it:
 To redeploy without a new commit (for example after changing the `.env`), run the CD workflow by
 hand from `main` (Actions → CD → Run workflow).
 
-Only the two CD workflows use the VM's runner: `cd.yml` (production) and `cd-staging.yml` (staging).
-Every other job runs on `ubuntu-latest`. Pull requests never run on the VM. Each CD workflow checks out
-into its own folder of the runner's workspace (`production` or `staging`), so one never deletes the
-other's files.
+Only the two CD workflows and the staging load test use the VM's runner: `cd.yml` (production),
+`cd-staging.yml` (staging) and `load-test.yml` (k6 against staging, HE-863). Every other job runs on
+`ubuntu-latest`. Pull requests never run on the VM. Each of them checks out into its own folder of the
+runner's workspace (`production`, `staging` or `load-test`), so one never deletes the other's files.
 
 ## Staging (HE-493)
 
@@ -106,19 +106,24 @@ stopped), which also erases the users' passwords.
 
 ## Observability (HE-478)
 
-[`docker-compose.prod.yml`](../docker-compose.prod.yml) adds two containers:
+[`docker-compose.prod.yml`](../docker-compose.prod.yml) adds three containers:
 
 - **Prometheus** reads the metrics of the backend (`/actuator/prometheus`, on port 8090, which is not
   published: only the containers reach it) every 15 seconds, keeps
   them for 15 days (at most 2 GB, volume `prometheus-data`) and checks the alerts on the SLOs
   ([`slo-alerts.yml`](../infra/prometheus/slo-alerts.yml)). It has no log-in, so only the VM can reach it.
 - **Grafana** shows the dashboard *HiperEats - SLOs*: p95 latency and error rate of the critical
-  flows, p95 telemetry lag, availability and the alerts pending or firing. Everyone on the UA network can see it
-  and nobody can log in or change it.
+  flows, p95 telemetry lag, availability, the alerts pending or firing and the errors of the backend.
+  Everyone on the UA network can see it and nobody can log in or change it.
+- **Loki** (HE-1427) keeps the errors of the backend for 7 days (volume `loki-data`), and Grafana shows them.
+  It has no log-in and publishes no port. It can use at most 256 MB of memory, because the VM is shared with
+  staging.
 
-Nothing is configured by hand: the files are in [`infra/prometheus`](../infra/prometheus) and
-[`infra/grafana`](../infra/grafana), and a deployment applies their changes. The exception is the data
-source of Grafana, read only when it starts (`docker compose restart grafana`).
+Nothing is configured by hand: the files are in [`infra/prometheus`](../infra/prometheus),
+[`infra/loki`](../infra/loki) and [`infra/grafana`](../infra/grafana), and a deployment applies their changes,
+with two exceptions: Loki reads its file only when it starts (`docker compose -p hipereats restart loki` on the
+VM), and so does Grafana with its data sources (change the number of the label `pt.ua.hipereats.datasources` in
+`docker-compose.prod.yml` in the same pull request, and the deployment creates the container again).
 
 | Alert | SLO | Fires when |
 |---|---|---|
@@ -127,8 +132,9 @@ source of Grafana, read only when it starts (`docker compose restart grafana`).
 | `EndUseSlow` | SLO1 | p95 of ending a use > 500 ms |
 | `TelemetryLagHigh` | SLO2 | p95 of the telemetry lag > 5 s |
 | `OperatorDashboardSlow` | SLO4 | p95 of the operator dashboard > 1 s |
+| `ReportsSlow` | SLO4 | p95 of the reports of the chain manager (`/api/v1/reports/...`, except the page of the technology metrics) > 1 s |
 | `FlowServerErrors` | SLO5 to SLO7 | more than 1 % of the requests of one flow fail with 5xx (at least 2) |
-| `ApiServerErrors` | SLO5 | the same for the whole API |
+| `ApiServerErrors` | SLO5 | the same for the whole API, except the 503 of the page of the technology metrics (it answers them itself while Prometheus is down) |
 | `LoginSlow` | SLO6 | p95 of logging in > 1 s |
 | `CourierQuerySlow` | SLO7 | p95 of the available scooters or of the shift > 500 ms |
 | `BackendDown` | SLO8 | the backend has not answered for 2 minutes |
@@ -138,6 +144,61 @@ Latency, errors and lag are measured over the last 5 minutes. The alerts are onl
 dashboard and in Prometheus: no email or message is sent. SLO3 (no double booking) is checked by tests.
 The first days after the installation have little history, so a short stop can already fire
 `BackendAvailabilityLow`. An outage of the whole VM leaves no data and does not count.
+
+### Runbook: find the cause of a 500 (HE-1427)
+
+Every answer of the API has the ID of its request in the header `X-Request-Id`. An unexpected 500 also has it in
+its body, as `requestId`. The errors of the backend have the same ID in Loki.
+
+1. Open the [dashboard](http://deti-tqs-19.ua.pt:3002/d/hipereats-slos). A 500 shows in **Error rate**, and the
+   legend says which flow has it. If it is above the limit, `FlowServerErrors` or `ApiServerErrors` is in the list
+   of alerts.
+2. Drag over the peak in **Error rate** to choose its time range. Every panel follows it. The rate covers the last
+   5 minutes, so include the 5 minutes before the peak.
+3. Read **Backend errors: the cause of each 500**, at the bottom. Each line starts with the ID of the request and
+   says its method and path.
+4. The cause is right below: the stack trace starts with it, and the first line with `pt.ua.hipereats` is where it
+   happened in our code. The lines of the frameworks are left out (`[45 skipped]`).
+5. To follow one request, for example one that a user reported, copy its ID to **Request ID**, at the top.
+6. Open a Jira Bug with the ID, the time and the cause, and write first the test that reproduces it.
+
+When the panel has no line for a 500: the backend was down or starting (see **Backend**), or Loki was. The
+complete log, with the warnings of the same request and the whole stack trace, is on the VM:
+`sudo docker compose -p hipereats logs backend | grep -A 300 <request ID>`.
+
+**What is sent.** Only errors (level `ERROR`), because everyone on the UA network can read the dashboard. Emails
+are replaced by `<email>` in the messages and in the stack traces, and so are the values of a row in the errors of
+PostgreSQL (`Key (name)=(...)`). The query string of a request is never logged
+([`logback-loki.xml`](../backend/src/main/resources/logback-loki.xml)). Other personal data is not recognised: do
+not write it in a log message. A client that closes the connection before the end of the answer is not an error,
+so it is not sent. Staging, tests and development send nothing: only
+`docker-compose.prod.yml` turns on the Spring profile `loki`.
+
+**Alternatives considered.**
+
+| Alternative | Why not |
+|---|---|
+| New Relic, Datadog or Sentry (cloud) | The logs would leave the university's network, with an account and a key to manage, and the metrics are already in our Grafana. |
+| Elasticsearch and Kibana | Elasticsearch alone needs more memory than the VM has free. |
+| Grafana Alloy or Promtail, reading the logs of the containers | One more container, with access to the Docker socket. It would be the choice to collect the logs of every container. |
+| Tempo (distributed tracing) | There is one backend, so the ID of the request is enough to follow it. |
+
+We chose Loki because it is read by the Grafana we already have, next to the metrics. The backend sends its errors
+to it directly ([Loki4j](https://loki4j.github.io/loki-logback-appender/)). The cost is that errors are lost while
+Loki is down, and that a backend that stops suddenly may not send its last lines: both stay in the log of the
+container.
+
+### Technology metrics page (HE-485)
+
+The chain manager and the admin see the same values in the web UI, on the page *Technology metrics*. The backend
+reads them from this Prometheus, at `PROMETHEUS_URL` (`http://prometheus:9090`, set only in
+`docker-compose.prod.yml`). Everywhere else the variable is empty, so the page says the metrics cannot be read:
+
+- **Staging** has no Prometheus of its own, and the one of production reads only the production backend. Adding
+  staging there would mix its requests into the alerts of production. Check the page on production, or locally
+  with the command below.
+- **Development** (`docker compose up` or `./mvnw spring-boot:run`): set `PROMETHEUS_URL` to a Prometheus that
+  reads your backend, or use the production file as below.
 
 To see it on your machine, add the production file to the usual one, then open
 <http://localhost:3002>:

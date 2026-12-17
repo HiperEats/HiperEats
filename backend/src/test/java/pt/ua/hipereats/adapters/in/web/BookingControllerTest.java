@@ -14,6 +14,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -31,6 +32,9 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import pt.ua.hipereats.application.DeliveryNotAllowedException;
 import pt.ua.hipereats.application.DeliveryRequiredException;
+import pt.ua.hipereats.application.OrderAlreadyTakenException;
+import pt.ua.hipereats.application.OrderNotFoundException;
+import pt.ua.hipereats.application.OrderOfAnotherStoreException;
 import pt.ua.hipereats.application.ReservationExpiredException;
 import pt.ua.hipereats.application.port.in.CourierBookingQuery;
 import pt.ua.hipereats.application.port.in.StartUseCommand;
@@ -51,10 +55,9 @@ class BookingControllerTest {
     private static final String RITA = "rita@example.test";
     private static final String BOOKINGS = "/api/v1/bookings";
     private static final String BODY = """
-            {"scooterCode": "AV-01", "deliveryAddress": "Rua Direita 10, Aveiro", "deliveryDistanceKm": 1.5}
+            {"scooterCode": "AV-01", "orderId": 5}
             """;
-    private static final StartUseCommand COMMAND =
-            new StartUseCommand("AV-01", "Rua Direita 10, Aveiro", new BigDecimal("1.5"));
+    private static final StartUseCommand COMMAND = new StartUseCommand("AV-01", 5L);
 
     @Autowired
     private MockMvcTester mvc;
@@ -114,13 +117,13 @@ class BookingControllerTest {
         assertThat(result).bodyJson().isStrictlyEqualTo("""
                 {"id": 42, "scooterCode": "AV-01", "status": "IN_USE",
                  "deliveryAddress": "Rua Direita 10, Aveiro", "deliveryDistanceKm": 1.5, "shiftId": 9,
-                 "reservedAt": null, "startedAt": "2026-12-07T19:40:00Z"}
+                 "reservedAt": null, "startedAt": "2026-12-07T19:40:00Z", "lowBattery": false}
                 """);
     }
 
     @Test
     void whenCourierStartsTheUseOfTheirReservation_thenTheDeliveryMayBeLeftOut() {
-        given(startUse.start(RITA, new StartUseCommand("AV-01", null, null)))
+        given(startUse.start(RITA, new StartUseCommand("AV-01", null)))
                 .willReturn(new Booking(
                         7L,
                         1L,
@@ -161,13 +164,10 @@ class BookingControllerTest {
             strings = {
                 "{}",
                 "{\"scooterCode\": \"\"}",
-                "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \"Rua\", \"deliveryDistanceKm\": 0}",
-                "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \"Rua\", \"deliveryDistanceKm\": -1}",
-                "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \" \", \"deliveryDistanceKm\": 1}",
-                "{\"scooterCode\": \"AV-01\", \"deliveryDistanceKm\": 1}",
-                "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \"Rua\", \"deliveryDistanceKm\": 0.001}",
-                "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \"Rua\", \"deliveryDistanceKm\": 1.255}",
-                "{\"scooterCode\": \"AV-01\", \"deliveryAddress\": \"Rua\", \"deliveryDistanceKm\": 10000}"
+                "{\"orderId\": 5}",
+                "{\"scooterCode\": \"AV-01\", \"orderId\": 0}",
+                "{\"scooterCode\": \"AV-01\", \"orderId\": -1}",
+                "{\"scooterCode\": \"AV-01\", \"orderId\": \"first\"}"
             })
     void whenTheBodyIsInvalid_then400(String body) {
         assertThat(post(body, courier())).hasStatus(HttpStatus.BAD_REQUEST);
@@ -210,12 +210,42 @@ class BookingControllerTest {
     }
 
     @Test
-    void whenTheDistanceHasTwoDecimalsWrittenWithTrailingZeros_thenItIsAccepted() {
-        given(startUse.start(eq(RITA), any())).willReturn(USE);
+    @Requirement("HE-215")
+    void whenTheCourierSendsADistance_thenItIsIgnoredAndOnlyTheOrderCounts() {
+        given(startUse.start(RITA, COMMAND)).willReturn(USE);
 
         assertThat(post("""
-                {"scooterCode": "AV-01", "deliveryAddress": "Rua", "deliveryDistanceKm": 1.500}
+                {"scooterCode": "AV-01", "orderId": 5, "deliveryDistanceKm": 0.1}
                 """, courier())).hasStatus(HttpStatus.CREATED);
+        then(startUse).should().start(RITA, COMMAND);
+    }
+
+    @Test
+    @Requirement("HE-215")
+    void whenTheOrderDoesNotExist_then404() {
+        given(startUse.start(RITA, COMMAND)).willThrow(new OrderNotFoundException(5));
+
+        assertThat(post(BODY, courier()))
+                .hasStatus(HttpStatus.NOT_FOUND)
+                .bodyJson()
+                .extractingPath("$.title")
+                .isEqualTo("Delivery order not found");
+    }
+
+    @Test
+    @Requirement("HE-215")
+    void whenTheOrderIsOfAnotherStore_then422() {
+        given(startUse.start(RITA, COMMAND)).willThrow(new OrderOfAnotherStoreException(5));
+
+        assertThat(post(BODY, courier())).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
+    }
+
+    @Test
+    @Requirement("HE-215")
+    void whenAnotherBookingHoldsTheOrder_then409() {
+        given(startUse.start(RITA, COMMAND)).willThrow(new OrderAlreadyTakenException(5));
+
+        assertThat(post(BODY, courier())).hasStatus(HttpStatus.CONFLICT);
     }
 
     @Test
@@ -247,6 +277,55 @@ class BookingControllerTest {
                 .bodyJson()
                 .extractingPath("$.scooterCode")
                 .isEqualTo("AV-01");
+    }
+
+    @Test
+    @Requirement("HE-199")
+    @DisplayName("BR8: the courier's use shows its low-battery alert")
+    void whenTheCouriersUseHasALowBatteryAlert_thenItShowsLowBattery() {
+        given(bookings.findForCourier(RITA, 42L))
+                .willReturn(Optional.of(USE.alertLowBattery(Instant.parse("2026-12-07T19:50:00Z"))));
+
+        assertThat(mvc.get().uri(BOOKINGS + "/42").with(courier()).exchange())
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.lowBattery")
+                .isEqualTo(true);
+    }
+
+    @Test
+    @Requirement("HE-199")
+    void whenTheCouriersUseHasNoLowBatteryAlert_thenItShowsNoLowBattery() {
+        given(bookings.findForCourier(RITA, 42L)).willReturn(Optional.of(USE));
+
+        assertThat(mvc.get().uri(BOOKINGS + "/42").with(courier()).exchange())
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.lowBattery")
+                .isEqualTo(false);
+    }
+
+    @Test
+    @Requirement("HE-201")
+    void whenTheCouriersUseHasNoProblem_thenTheProblemKeyIsLeftOut() {
+        given(bookings.findForCourier(RITA, 42L)).willReturn(Optional.of(USE));
+
+        assertThat(mvc.get().uri(BOOKINGS + "/42").with(courier()).exchange())
+                .hasStatusOk()
+                .bodyJson()
+                .doesNotHavePath("$.problem");
+    }
+
+    @Test
+    @Requirement("HE-201")
+    void whenTheCouriersUseHasAProblem_thenItIsShownAsTheCourierWroteIt() {
+        given(bookings.findForCourier(RITA, 42L)).willReturn(Optional.of(USE.reportProblem("The brakes are loose")));
+
+        assertThat(mvc.get().uri(BOOKINGS + "/42").with(courier()).exchange())
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.problem")
+                .isEqualTo("The brakes are loose");
     }
 
     @Test

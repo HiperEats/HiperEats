@@ -6,6 +6,12 @@ services:
     restart: unless-stopped
   backend:
     restart: unless-stopped
+    environment:
+      # The technology metrics of the chain manager (HE-485) are read from the Prometheus below.
+      PROMETHEUS_URL: http://prometheus:9090
+      # Its errors go to the Loki below (HE-1427, logback-loki.xml).
+      SPRING_PROFILES_ACTIVE: loki
+      LOKI_URL: http://loki:3100
   frontend:
     restart: unless-stopped
   keycloak:
@@ -32,7 +38,7 @@ services:
   # SLOs; Grafana shows the dashboard. Both are configured only by the files in infra/. The folders
   # are mounted, not the files: git replaces a changed file, and the container would keep the old one.
   prometheus:
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -53,8 +59,27 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # The errors of the backend (HE-1427), kept for 7 days. It has no log-in and publishes no port: only the
+  # other containers reach it. The backend does not wait for it, and works without it.
+  loki:
+    image: grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/loki.yml"]
+    environment:
+      # Go frees memory before it reaches the limit of the container.
+      GOMEMLIMIT: 200MiB
+    # The memory of the VM is shared with staging: a problem in Loki must not take it from the others.
+    mem_limit: 256m
+    volumes:
+      - ./infra/loki:/etc/loki:ro
+      - loki-data:/loki
+    restart: unless-stopped
+
   grafana:
     image: grafana/grafana:13.4.0
+    # Grafana reads its data sources only when it starts: change this number when you change
+    # infra/grafana/provisioning/datasources, so that the deployment creates the container again.
+    labels:
+      pt.ua.hipereats.datasources: "2"
     environment:
       # Read-only for everyone who reaches it, with no accounts: nobody can log in, so there is no
       # admin password to keep. Change the dashboard in infra/grafana/dashboards.
@@ -75,6 +100,7 @@ services:
       - ./infra/grafana/dashboards:/var/lib/grafana-dashboards:ro
     depends_on:
       - prometheus
+      - loki
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:3000/api/health"]
       interval: 10s
@@ -86,6 +112,8 @@ services:
 volumes:
   # The history of the metrics, needed for the availability of the last 7 days.
   prometheus-data:
+  # The errors of the backend of the last 7 days.
+  loki-data:
 
 networks:
   # Created by the production project; the staging project joins it as an external network.

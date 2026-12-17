@@ -45,11 +45,15 @@ Measurement details marked **(proposal)** are for HE-475 and HE-478 to confirm.
 
 Not part of the four flows, and not changed here:
 
-| SLO | Target | State in `dev` |
+| SLO | Target | Checked by (HE-862) |
 |---|---|---|
-| SLO2 | p95 telemetry lag < 5 s at 10 readings/s | no timer measures it yet; the simulator sends 6 readings/s by default |
-| SLO3 | 50 concurrent requests for the same scooter: 1 accepted, 49 refused with 409 | `POST /api/v1/bookings` |
-| SLO4 | p95 of the operator dashboard and reports < 1 s with 20 concurrent users | `GET /api/v1/stores/fleet-state`; `/reports/*` does not exist yet |
+| SLO2 | p95 telemetry lag < 5 s at 10 readings/s | `load-tests/telemetry-lag.sh`, from the timer `hipereats.telemetry.lag` (HE-478), with the simulator at 12 readings/s (6 by default) |
+| SLO3 | 50 concurrent requests for the same scooter: 1 accepted, 49 refused with 409 | `DoubleBookingIT`, in CI, and `load-tests/other-slos.js` on a running stack, both with `POST /api/v1/bookings` |
+| SLO4 | p95 of the operator dashboard and reports < 1 s with 20 concurrent users | `load-tests/other-slos.js`: `GET /api/v1/stores/fleet-state`, `/api/v1/reports/usage` (30 days, 6000 uses) and `/api/v1/reports/performance` |
+
+Results of 17 Dec 2026 ([docs/load-tests/2026-12-17](load-tests/2026-12-17/README.md)): the three SLOs were met on the
+deployment VM, against staging, except for `/api/v1/reports/performance`, which needs Prometheus and was measured only
+on a development machine ([16 Dec](load-tests/2026-12-16/README.md)), where it met SLO4.
 
 ## How they are measured
 
@@ -126,11 +130,34 @@ avg_over_time(up{job="hipereats-backend"}[7d]) < 0.98
   SLO8 covers the backend, not the VM. With less than 7 days of data, report the period it covers.
 - k6 measures at the client, with the network; Prometheus measures inside the backend, so its values are usually lower.
 
+### Technology metrics page (HE-485)
+
+The chain manager and the admin see the current values on the page *Technology metrics*
+(`GET /api/v1/reports/performance`), over the last 5 minutes: the p95 latency and the share of server errors of each
+flow above, the p95 latency of the reports (SLO4, without the page itself, which waits for Prometheus), the share of server errors of the whole API and the p95
+telemetry lag. The backend reads them from Prometheus (`PROMETHEUS_URL`, set only in `docker-compose.prod.yml`; see
+`docs/deployment.md`) with the expressions of the alerts, all at once within 5 seconds.
+
+- **Limits:** in `PlatformSlo`, in the unit of the page. `SloAlertsAgreementTest` fails when a query or a limit of
+  the page differs from its alert in `infra/prometheus/slo-alerts.yml`.
+- **Highlight:** a value above its limit, compared as the page shows it (2 decimals). A value at the limit meets
+  the SLO, as in the alerts, so the page shows the limit as "≤".
+- **Differences from the alerts:** the page shows the share of errors as it is, from the first error; the alerts
+  wait for a second error in the 5 minutes, so as not to fire for a single one. With no requests in the window a
+  metric has no value and the page says so, instead of saying the SLO is met.
+- **A query that fails:** if Prometheus refuses one query or does not answer it within the 5 seconds, only that
+  metric has no value (the backend logs a warning); the page answers 503 only when no query can be read.
+- **Its own errors:** while Prometheus is down the page answers 503. Those 503 are left out of the errors of the
+  whole API, on the page, in `ApiServerErrors` and on the dashboard; any other answer of the page counts, so a 500
+  of it is still an error of the API.
+
 ## Open points
 
 - The QA Manual (T5 in section 1, and section 5.4) still has the SLOs of the specification under review in HE-52.
   That task is done and the specification says they were confirmed in iteration 2. Daniel corrects both places in
   HE-475, which updates the same parts of the manual with the k6 results.
 - SLO6 to SLO8 are not in the specification yet: add them to section 4.2.
-- No value was measured under load on the deployment VM. If HE-475 misses a target, the team and the Product Owner
+- `/api/v1/reports/performance` (SLO4) was not measured on the deployment VM: staging has no Prometheus, and production
+  is never a target of a load test (HE-863).
+- If HE-475 or HE-862 misses a target, the team and the Product Owner
   decide whether to improve the platform or change the target; the threshold is never loosened just to pass.

@@ -28,6 +28,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.transaction.support.TransactionOperations;
 import pt.ua.hipereats.FakePaymentGateway;
 import pt.ua.hipereats.application.port.out.BookingRepository;
+import pt.ua.hipereats.application.port.out.ChargeAtStore;
 import pt.ua.hipereats.application.port.out.ChargeRepository;
 import pt.ua.hipereats.application.port.out.MaintenanceTicketRepository;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
@@ -182,9 +183,10 @@ class EndUseServiceTest {
             }
 
             @Override
-            public List<Charge> findAllNewestFirst() {
+            public List<ChargeAtStore> findAllNewestFirst() {
                 return charges.values().stream()
                         .sorted(Comparator.comparing(Charge::createdAt).reversed())
+                        .map(charge -> new ChargeAtStore(charge, "AV-01", "Aveiro"))
                         .toList();
             }
 
@@ -484,6 +486,21 @@ class EndUseServiceTest {
     }
 
     @Test
+    @Requirement("HE-199")
+    @DisplayName("BR8: a use alerted for low battery sends the scooter to maintenance, whatever its last reading")
+    void whenTheCourierWasAlertedOfLowBattery_thenTheScooterGoesToMaintenanceEvenIfItsLastReadingIsAbove() {
+        bookings.put(USE_ID, bookings.get(USE_ID).alertLowBattery(at("19:30")));
+        lockedAt(Positions.north(AVEIRO_POSITION, 10), 16);
+
+        endAsRita();
+
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.MAINTENANCE);
+        assertThat(tickets)
+                .singleElement()
+                .satisfies(ticket -> assertThat(ticket.reason()).isEqualTo(TicketReason.LOW_BATTERY));
+    }
+
+    @Test
     @Requirement("HE-34")
     @DisplayName("BR8: a fault reported during the use sends the scooter to maintenance when the use ends")
     void whenTheScooterReportedAFaultDuringTheUse_thenItGoesToMaintenanceWithATicketForTheFault() {
@@ -608,6 +625,136 @@ class EndUseServiceTest {
     @Requirement("HE-34")
     void whenTheCourierHasNoBooking_thenTheyHaveNoActiveBooking() {
         assertThat(service().findActive(RUI)).isEmpty();
+    }
+
+    // HE-201: the courier reports a problem with the scooter of their use.
+
+    private Booking reportAsRita(String problem) {
+        return service().report(RITA, USE_ID, problem);
+    }
+
+    @Test
+    @Requirement("HE-201")
+    @DisplayName("BR8: a problem the courier reports is kept on the use, and the scooter stays in use until it ends")
+    void whenTheCourierReportsAProblem_thenTheUseKeepsItAndTheScooterIsStillInUse() {
+        Booking reported = reportAsRita("The brakes are loose");
+
+        assertThat(reported.problem()).isEqualTo("The brakes are loose");
+        assertThat(bookings.get(USE_ID).problem()).isEqualTo("The brakes are loose");
+        assertThat(bookings.get(USE_ID).status()).isEqualTo(BookingStatus.IN_USE);
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.IN_USE);
+        assertThat(tickets).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-201")
+    @DisplayName(
+            "BR8: a use with a problem reported by the courier ends with the scooter in maintenance and a ticket for it")
+    void whenAUseWithAReportedProblemEnds_thenTheScooterGoesToMaintenanceWithATicketForTheProblem() {
+        reportAsRita("The brakes are loose");
+
+        endAsRita();
+
+        assertThat(scooters.get("AV-01").state()).isEqualTo(ScooterState.MAINTENANCE);
+        assertThat(tickets).singleElement().satisfies(ticket -> {
+            assertThat(ticket.reason()).isEqualTo(TicketReason.COURIER_REPORT);
+            assertThat(ticket.description()).isEqualTo("The brakes are loose");
+            assertThat(ticket.bookingId()).isEqualTo(USE_ID);
+            assertThat(ticket.status()).isEqualTo(TicketStatus.OPEN);
+        });
+    }
+
+    @Test
+    @Requirement("HE-201")
+    @DisplayName("BR9: the ticket of a problem reported by the courier is due 2 h after a use that ends at peak")
+    void whenAUseWithAReportedProblemEndsAtPeak_thenTheTicketIsDueTwoHoursAfterTheEnd() {
+        reportAsRita("The brakes are loose");
+
+        endAsRita();
+
+        assertThat(tickets).singleElement().extracting(MaintenanceTicket::dueAt).isEqualTo(at("21:40"));
+    }
+
+    /** Assumption: what the courier wrote is the most specific reason, so one ticket opens for it. */
+    @Test
+    @Requirement("HE-201")
+    @DisplayName("BR8: a reported problem, a fault and low battery open one ticket, for the courier's report")
+    void whenTheCourierReportedAProblemAndTheScooterAFaultWithLowBattery_thenOneTicketIsOpenedForTheReport() {
+        reportAsRita("The brakes are loose");
+        faultDuringTheUse("BRAKE");
+        lockedAt(Positions.north(AVEIRO_POSITION, 10), 10);
+
+        endAsRita();
+
+        assertThat(tickets)
+                .singleElement()
+                .extracting(MaintenanceTicket::reason)
+                .isEqualTo(TicketReason.COURIER_REPORT);
+    }
+
+    @Test
+    @Requirement("HE-201")
+    @DisplayName("BR11: a reported problem charges nothing, to the courier or to the chain")
+    void whenAUseWithAReportedProblemEndsWithinTime_thenNothingIsCharged() {
+        reportAsRita("The brakes are loose");
+
+        Booking ended = endAsRita();
+
+        assertThat(ended.overtimeCharge()).isEqualByComparingTo("0.00");
+        assertThat(charges).isEmpty();
+        assertThat(payments.requests()).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-201")
+    void whenAnotherCourierReportsAProblem_thenItIsForbiddenAndNothingIsKept() {
+        assertThatThrownBy(() -> service().report(RUI, USE_ID, "The brakes are loose"))
+                .isInstanceOf(BookingOfAnotherCourierException.class);
+
+        assertThat(bookings.get(USE_ID).problem()).isNull();
+    }
+
+    @Test
+    @Requirement("HE-201")
+    void whenTheUseHasEnded_thenTheReportIsRefusedAsNotInProgress() {
+        endAsRita();
+
+        assertThatThrownBy(() -> reportAsRita("The brakes are loose")).isInstanceOf(UseNotInProgressException.class);
+        assertThat(bookings.get(USE_ID).problem()).isNull();
+    }
+
+    @Test
+    @Requirement("HE-201")
+    void whenTheBookingIsAReservation_thenTheReportIsRefusedAsNotInProgress() {
+        bookings.put(
+                USE_ID,
+                new Booking(
+                        USE_ID,
+                        RITA_ID,
+                        "AV-01",
+                        BookingStatus.RESERVED,
+                        "Rua Direita 10, Aveiro",
+                        BigDecimal.ONE,
+                        SHIFT_ID,
+                        at("19:30"),
+                        null));
+
+        assertThatThrownBy(() -> reportAsRita("The brakes are loose")).isInstanceOf(UseNotInProgressException.class);
+    }
+
+    @Test
+    @Requirement("HE-201")
+    void whenTheUseDoesNotExist_thenTheReportFindsNoUse() {
+        assertThatThrownBy(() -> service().report(RITA, 404L, "The brakes are loose"))
+                .isInstanceOf(NoActiveUseException.class);
+    }
+
+    @Test
+    @Requirement("HE-201")
+    void whenTheProblemIsBlank_thenItIsRefusedAndNothingIsKept() {
+        assertThatThrownBy(() -> reportAsRita("  ")).isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(bookings.get(USE_ID).problem()).isNull();
     }
 
     /** The accounts by email; only the look-up by email is used. */

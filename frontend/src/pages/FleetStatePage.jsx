@@ -1,5 +1,7 @@
 import { useEffect, useId, useState } from 'react'
+import { BatteryLow, Store, Wrench } from 'lucide-react'
 import { apiFetch } from '../api/client'
+import { PageHeader } from '../components/UI'
 import './FleetStatePage.css'
 
 const LOAD_FAILED = 'The fleet state could not be loaded. Try again.'
@@ -13,17 +15,18 @@ const STATES = [
   ['INACTIVE', 'Inactive'],
 ]
 
-/** Shorter labels for the narrow boxes of a phone; the full name stays for screen readers. */
-const SHORT_NAMES = { MAINTENANCE: 'Maint.' }
-
 const TYPE_NAMES = { STANDARD: 'Standard', LONG_RANGE: 'Long range' }
 const STATE_NAMES = Object.fromEntries(STATES)
 
 function ScooterList({ label, scooters, empty, low = false }) {
   const id = useId()
+  const Icon = low ? BatteryLow : Wrench
   return (
     <div className="fleet-list">
-      <h4 id={id}>{label}</h4>
+      <h4 id={id}>
+        <Icon aria-hidden="true" />
+        {label}
+      </h4>
       {scooters.length === 0 ? (
         <p className="fleet-empty">{empty}</p>
       ) : (
@@ -52,12 +55,24 @@ function StoreCard({ store }) {
   const id = useId()
   const total = STATES.reduce((sum, [state]) => sum + (store.scootersByState[state] ?? 0), 0)
   return (
-    <section className="fleet-store" aria-labelledby={id}>
+    <section className="fleet-store panel" aria-labelledby={id}>
       <div className="fleet-store-header">
-        <h3 id={id}>{store.storeName}</h3>
-        <span className="fleet-total" data-testid="store-total">
+        <h3 id={id}>
+          <Store aria-hidden="true" />
+          {store.storeName}
+        </h3>
+        <span className="badge" data-testid="store-total">
           {total === 1 ? '1 scooter' : `${total} scooters`}
         </span>
+      </div>
+      <div className="fleet-breakdown" aria-hidden="true">
+        {STATES.map(([state]) => (
+          <span
+            key={state}
+            className={`fleet-count-${state.toLowerCase()}`}
+            style={{ flexGrow: store.scootersByState[state] ?? 0 }}
+          />
+        ))}
       </div>
       <dl className="fleet-counts">
         {STATES.map(([state, name]) => {
@@ -65,18 +80,7 @@ function StoreCard({ store }) {
           const classes = `fleet-count fleet-count-${state.toLowerCase()}${count === 0 ? ' fleet-count-zero' : ''}`
           return (
             <div key={state} className={classes}>
-              <dt>
-                {SHORT_NAMES[state] ? (
-                  <>
-                    <span className="fleet-label-full">{name}</span>
-                    <span className="fleet-label-short" aria-hidden="true">
-                      {SHORT_NAMES[state]}
-                    </span>
-                  </>
-                ) : (
-                  name
-                )}
-              </dt>
+              <dt>{name}</dt>
               <dd data-testid={`count-${state}`}>{count}</dd>
             </div>
           )
@@ -128,14 +132,14 @@ export default function FleetStatePage({ title }) {
 
   return (
     <section className="fleet-page">
-      <h2>{title}</h2>
+      <PageHeader title={title} description="Check scooter availability, maintenance and battery levels by store." />
       {error && (
         <p role="alert" className="error" data-testid="fleet-error">
           {error}
         </p>
       )}
       {stores === null && !error && <p>Loading the fleet state…</p>}
-      {stores?.length === 0 && <p>There are no stores yet.</p>}
+      {stores?.length === 0 && <p className="panel">There are no stores yet.</p>}
       {stores?.map((store) => (
         <StoreCard key={store.storeId} store={store} />
       ))}

@@ -7,10 +7,11 @@ package pt.ua.hipereats.domain.fleet;
 public record GeoPosition(double latitude, double longitude) {
 
     public GeoPosition {
-        if (latitude < -90 || latitude > 90) {
+        // Written so that NaN fails too: it is neither below nor above a limit.
+        if (!(latitude >= -90 && latitude <= 90)) {
             throw new IllegalArgumentException("latitude must be between -90 and 90: " + latitude);
         }
-        if (longitude < -180 || longitude > 180) {
+        if (!(longitude >= -180 && longitude <= 180)) {
             throw new IllegalArgumentException("longitude must be between -180 and 180: " + longitude);
         }
     }

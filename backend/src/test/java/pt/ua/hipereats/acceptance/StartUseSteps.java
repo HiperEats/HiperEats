@@ -133,8 +133,10 @@ public class StartUseSteps {
         Map<String, Object> body = new HashMap<>();
         body.put("scooterCode", fleet.code(featureCode));
         if (distanceKm != null) {
-            body.put("deliveryAddress", "Rua Direita 10, Aveiro");
-            body.put("deliveryDistanceKm", distanceKm);
+            // HE-215: the delivery is an order of the generator at that distance.
+            body.put(
+                    "orderId",
+                    data.addOrderFor(fleet.code(featureCode), accounts.loggedInEmail(), distanceKm, clock.instant()));
         }
         return client.post()
                 .uri("/api/v1/bookings")

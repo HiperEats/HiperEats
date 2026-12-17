@@ -48,6 +48,14 @@
 			<artifactId>micrometer-registry-prometheus</artifactId>
 			<scope>runtime</scope>
 		</dependency>
+
+		<!-- HE-1427: sends the errors to Loki, which Grafana reads. Used only with the profile "loki". -->
+		<dependency>
+			<groupId>com.github.loki4j</groupId>
+			<artifactId>loki-logback-appender</artifactId>
+			<version>2.1.1</version>
+			<scope>runtime</scope>
+		</dependency>
 		<!-- OpenAPI description at /v3/api-docs and Swagger UI at /swagger-ui.html (HE-381).
 		     The 3.x line is the one built for Spring Boot 4. -->
 		<dependency>
@@ -121,6 +129,13 @@
 			<groupId>app.getxray</groupId>
 			<artifactId>xray-junit-extensions</artifactId>
 			<version>1.1.0</version>
+			<scope>test</scope>
+		</dependency>
+		<!-- Contract test of the public GBFS feed against the official JSON schemas (HE-873, T9). -->
+		<dependency>
+			<groupId>com.networknt</groupId>
+			<artifactId>json-schema-validator</artifactId>
+			<version>3.0.9</version>
 			<scope>test</scope>
 		</dependency>
 		<!-- Waiting in tests until a condition holds, instead of a fixed sleep. -->
@@ -254,12 +269,12 @@
 			<plugin>
 				<groupId>org.pitest</groupId>
 				<artifactId>pitest-maven</artifactId>
-				<version>1.17.4</version>
+				<version>1.30.2</version>
 				<dependencies>
 					<dependency>
 						<groupId>org.pitest</groupId>
 						<artifactId>pitest-junit5-plugin</artifactId>
-						<version>1.2.1</version>
+						<version>1.2.3</version>
 					</dependency>
 				</dependencies>
 				<configuration>

@@ -90,6 +90,56 @@ class MaintenanceTicketListIT {
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
+    /** An open ticket assigned to the technician with this id, as an operator assigns it (HE-202). */
+    private long assignedTicket(long technicianId) {
+        long ticket = openTicket();
+        jdbc.update(
+                "UPDATE maintenance_tickets SET status = 'ASSIGNED', technician_id = ? WHERE id = ?",
+                technicianId,
+                ticket);
+        return ticket;
+    }
+
+    /** A ticket resolved after it was assigned to the technician with this id (HE-203). */
+    private long resolvedTicket(long technicianId) {
+        long ticket = assignedTicket(technicianId);
+        jdbc.update("UPDATE maintenance_tickets SET status = 'RESOLVED', resolved_at = now() WHERE id = ?", ticket);
+        return ticket;
+    }
+
+    @Test
+    @Requirement("HE-203")
+    void whenATechnicianListsTheTickets_thenEveryOpenTicketIsThereAndOnlyTheirOwnOrUnassignedAreClosable() {
+        UserAccount technician = technician();
+        UserAccount otherTechnician = technician();
+        long unassigned = openTicket();
+        long ownOpen = assignedTicket(technician.id());
+        long ownResolved = resolvedTicket(technician.id());
+        long someoneElses = assignedTicket(otherTechnician.id());
+
+        client.get()
+                .uri("/api/v1/maintenance-tickets")
+                .header("Authorization", "Bearer " + accounts.tokenOf(technician))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$[?(@.id == %d)].status".formatted(unassigned))
+                .isEqualTo(List.of("OPEN"))
+                .jsonPath("$[?(@.id == %d)].status".formatted(ownOpen))
+                .isEqualTo(List.of("ASSIGNED"))
+                .jsonPath("$[?(@.id == %d)]".formatted(ownResolved))
+                .isEmpty()
+                .jsonPath("$[?(@.id == %d)].closable".formatted(unassigned))
+                .isEqualTo(List.of(true))
+                .jsonPath("$[?(@.id == %d)].closable".formatted(ownOpen))
+                .isEqualTo(List.of(true))
+                .jsonPath("$[?(@.id == %d)].status".formatted(someoneElses))
+                .isEqualTo(List.of("ASSIGNED"))
+                .jsonPath("$[?(@.id == %d)].closable".formatted(someoneElses))
+                .isEqualTo(List.of(false));
+    }
+
     @Test
     @Requirement("HE-202")
     void whenAnOperatorListsTheTechnicians_thenTheActiveTechnicianIsThere() {

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { CalendarDays, CalendarOff } from 'lucide-react'
+import { PageHeader } from '../components/UI'
 import { apiFetch } from '../api/client'
 import './MyShiftPage.css'
 
@@ -41,7 +43,11 @@ function ShiftSummary({ today }) {
   const next = today.shifts.find((shift) => shift.status === 'UPCOMING')
   return (
     <div className="shift-summary">
-      <p role="status" data-testid="on-shift" className={`shift-badge ${today.onShift ? 'shift-badge-on' : ''}`}>
+      <h3>
+        <CalendarDays aria-hidden="true" />
+        {longDate(today.date)}
+      </h3>
+      <p role="status" data-testid="on-shift" className={`badge ${today.onShift ? 'success' : ''}`}>
         {today.onShift ? 'On shift now' : 'Off shift'}
       </p>
       {!today.onShift && next && <p className="shift-hint">{`Next shift at ${lisbonTime(next.startsAt)}`}</p>}
@@ -89,10 +95,7 @@ export default function MyShiftPage({ title }) {
 
   return (
     <section className="my-shift">
-      <header className="my-shift-header">
-        <h2>{title}</h2>
-        {today !== null && <p className="my-shift-date">{longDate(today.date)}</p>}
-      </header>
+      <PageHeader title={title} description="Today’s schedule in Lisbon time." />
       {error && (
         <p role="alert" className="error" data-testid="shift-error">
           {error}
@@ -100,12 +103,18 @@ export default function MyShiftPage({ title }) {
       )}
       {today === null && !error && <p>Loading your shift…</p>}
       {today !== null && today.shifts.length === 0 && (
-        <p className="shift-empty" data-testid="no-shift">
-          You have no shift today.
-        </p>
+        <div className="panel shift-summary">
+          <h3>
+            <CalendarOff aria-hidden="true" />
+            {longDate(today.date)}
+          </h3>
+          <p className="hint" data-testid="no-shift">
+            You have no shift today.
+          </p>
+        </div>
       )}
       {today !== null && today.shifts.length > 0 && (
-        <>
+        <div className="panel">
           <ShiftSummary today={today} />
           <ul aria-label="Shifts today" className="shift-list" data-testid="shifts">
             {today.shifts.map((shift) => (
@@ -113,11 +122,11 @@ export default function MyShiftPage({ title }) {
                 <span className="shift-time" data-testid="shift-time">
                   {`${lisbonTime(shift.startsAt)}–${lisbonTime(shift.endsAt)}`}
                 </span>
-                {TAGS[shift.status] && <span className="shift-tag">{TAGS[shift.status]}</span>}
+                {TAGS[shift.status] && <span className="badge shift-tag">{TAGS[shift.status]}</span>}
               </li>
             ))}
           </ul>
-        </>
+        </div>
       )}
     </section>
   )

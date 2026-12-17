@@ -21,6 +21,9 @@ interface ScooterJpaRepository extends JpaRepository<ScooterEntity, Long> {
 
     Optional<ScooterEntity> findByCode(String code);
 
+    /** Codes that differ only in case are allowed by the schema, so there can be more than one. */
+    List<ScooterEntity> findByCodeIgnoreCase(String code);
+
     List<ScooterEntity> findByStoreId(long storeId);
 
     List<ScooterEntity> findByStoreIdAndState(long storeId, ScooterState state);

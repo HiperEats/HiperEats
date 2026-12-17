@@ -163,10 +163,8 @@ public class CancelReservationSteps {
                 .body(Map.of(
                         "scooterCode",
                         scooterCode,
-                        "deliveryAddress",
-                        "Rua Direita 10, Aveiro",
-                        "deliveryDistanceKm",
-                        BigDecimal.ONE))
+                        "orderId",
+                        data.addOrderFor(scooterCode, accounts.loggedInEmail(), BigDecimal.ONE, clock.instant())))
                 .exchange();
     }
 
@@ -176,7 +174,9 @@ public class CancelReservationSteps {
         testAccounts.create(email, Role.COURIER, fleet.store(store));
         String token = testAccounts.tokenOf(email, TestAccounts.PASSWORD);
         List<Map<String, Object>> listed = client.get()
-                .uri("/api/v1/scooters?available=true&deliveryDistanceKm={km}", "1")
+                .uri(
+                        "/api/v1/scooters?available=true&orderId={order}",
+                        data.addOrder(fleet.store(store), "Rua Direita 10, Aveiro", BigDecimal.ONE, clock.instant()))
                 .header("Authorization", "Bearer " + token)
                 .exchange()
                 .expectStatus()

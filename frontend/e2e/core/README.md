@@ -3,11 +3,11 @@
 Playwright tests of the core use cases against the whole stack of Docker Compose, with the demo
 data: nothing is stubbed. They do not run on every build.
 
-| Test                  | Use cases                                                                                            |
-| --------------------- | ---------------------------------------------------------------------------------------------------- |
-| `log-in.spec.js`      | Log in with each role; a wrong password is refused (HE-28)                                           |
-| `fleet.spec.js`       | The operator registers a scooter and activates it (HE-29, HE-30)                                     |
-| `courier-use.spec.js` | The courier sees the available scooters, starts a use and ends it at the store (HE-31, HE-32, HE-34) |
+| Test                  | Use cases                                                                                                                              |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `log-in.spec.js`      | Log in with each role; a wrong password is refused (HE-28)                                                                             |
+| `fleet.spec.js`       | The operator registers a scooter and activates it (HE-29, HE-30)                                                                       |
+| `courier-use.spec.js` | The courier chooses a delivery order, sees the available scooters, starts a use and ends it at the store (HE-31, HE-32, HE-34, HE-215) |
 
 Reserving a scooter (HE-33) gets its test when HE-33 is in `dev`.
 
@@ -30,7 +30,8 @@ set -a && . ../.env && set +a && npm run test:e2e
 ```
 
 - `docker-compose.e2e.yml` makes the simulator ride fast, so the delivery of the use is over in
-  seconds and the scooter is back, locked, at its store (BR12).
+  seconds and the scooter is back, locked, at its store (BR12), and send an order per store every
+  5 s at any time of the day (HE-215).
 - `shift-now.sql` gives the demo courier a shift for the whole of today (BR3).
 - The tests read `DEMO_PASSWORD`, `FIRST_ADMIN_EMAIL` and `FIRST_ADMIN_PASSWORD` from the
   environment, and open `http://localhost:3000` (`E2E_BASE_URL` changes it).
