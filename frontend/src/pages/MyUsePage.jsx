@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Bookmark, CircleCheck, CircleParking, Clock, LockKeyhole, MapPin, Scooter } from 'lucide-react'
 import { PageHeader } from '../components/UI'
 import { apiFetch, problemMessage, sendJson } from '../api/client'
+import { lisbonDateTime } from '../lisbonDateTime'
 import './MyUsePage.css'
 
 const ACTIVE_BOOKING = '/api/v1/bookings?active=true'
@@ -23,8 +24,17 @@ const LISBON_TIME = new Intl.DateTimeFormat('en-GB', {
   hourCycle: 'h23',
 })
 
+/** The calendar day in Lisbon, to tell if two moments are on the same day. */
+const LISBON_DAY = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', dateStyle: 'short' })
+
 function lisbonTime(isoDateTime) {
   return LISBON_TIME.format(new Date(isoDateTime))
+}
+
+/** The time of a use that started today; the date and the time of one that started on an earlier day. */
+function lisbonStart(isoDateTime) {
+  const startedToday = LISBON_DAY.format(new Date(isoDateTime)) === LISBON_DAY.format(new Date())
+  return startedToday ? lisbonTime(isoDateTime) : lisbonDateTime(isoDateTime)
 }
 
 /** "€2.00": the overtime charge of an ended use (BR7). */
@@ -315,7 +325,7 @@ export default function MyUsePage({ title }) {
                 <Clock aria-hidden="true" />
                 Started at
               </dt>
-              <dd data-testid="use-started">{lisbonTime(booking.startedAt)}</dd>
+              <dd data-testid="use-started">{lisbonStart(booking.startedAt)}</dd>
             </div>
             <div>
               <dt>
