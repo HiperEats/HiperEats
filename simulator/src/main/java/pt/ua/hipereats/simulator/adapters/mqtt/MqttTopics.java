@@ -8,6 +8,9 @@ public final class MqttTopics {
     /** Every scooter's commands; "+" is the MQTT single-level wildcard. */
     public static final String ALL_COMMANDS = PREFIX + "+/commands";
 
+    /** The delivery orders of the order generator, for every store (HE-215). */
+    public static final String ORDERS = "hipereats/orders";
+
     private MqttTopics() {}
 
     public static String telemetry(String scooterCode) {

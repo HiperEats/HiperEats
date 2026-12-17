@@ -160,6 +160,12 @@ export const TECHNOLOGY_METRICS = {
   ],
 }
 
+/** The open delivery orders of the courier's store (HE-215). */
+export const OPEN_ORDERS = [
+  { id: 7, deliveryAddress: 'Rua Direita 10, Aveiro', deliveryDistanceKm: 1.5, createdAt: '2026-12-18T12:00:00Z' },
+  { id: 8, deliveryAddress: 'Rua Nova 3, Aveiro', deliveryDistanceKm: 2.9, createdAt: '2026-12-18T12:01:00Z' },
+]
+
 export const AVAILABLE_SCOOTERS = [
   { code: 'AV-01', type: 'STANDARD', batteryPercent: 80 },
   { code: 'AV-08', type: 'LONG_RANGE', batteryPercent: 35 },

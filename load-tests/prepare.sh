@@ -39,6 +39,7 @@ if [ "${1:-}" = clean ]; then
   sql <<SQL
 DELETE FROM user_accounts WHERE $COURIERS;
 CREATE TEMP TABLE load_stores AS SELECT DISTINCT store_id FROM scooters WHERE code = 'LT-01';
+DELETE FROM delivery_orders WHERE store_id IN (SELECT store_id FROM load_stores);
 DELETE FROM maintenance_tickets WHERE scooter_code IN (
   SELECT code FROM scooters WHERE code ~ '^LT-[0-9]{2}$' AND store_id IN (SELECT store_id FROM load_stores)
 );
@@ -83,6 +84,14 @@ UPDATE scooters SET state = 'AVAILABLE' WHERE code ~ '^LT-[0-9]{2}$';
 -- On shift for the next 2 hours, whatever the time of the run (BR3).
 INSERT INTO shifts (courier_id, starts_at, ends_at)
 SELECT id, now() - interval '1 minute', now() + interval '2 hours' FROM user_accounts WHERE $COURIERS;
+
+-- One delivery order for each courier, 1.5 km away (a standard scooter serves it, BR14), as the order
+-- generator would send them (HE-215). Open for an hour: run the test within that hour.
+DELETE FROM delivery_orders WHERE external_id LIKE 'load-test-%';
+INSERT INTO delivery_orders (external_id, store_id, delivery_address, latitude, longitude, distance_km, created_at)
+SELECT 'load-test-' || n, (SELECT store_id FROM scooters WHERE code = 'LT-01'), 'Load test street ' || n,
+       40.6540, -8.6538, 1.50, now()
+FROM generate_series(1, 50) AS n;
 SQL
 )
 
@@ -104,7 +113,7 @@ log_in_last_courier() {
 # At most 24 tries: Keycloak locks an account after 30 failed ones.
 for _ in $(seq 24); do
   if log_in_last_courier; then
-    echo "Ready: 50 couriers on shift until $(date -d '+2 hours' +%H:%M) and 50 available scooters."
+    echo "Ready: 50 couriers on shift until $(date -d '+2 hours' +%H:%M), 50 available scooters and 50 open orders until $(date -d '+1 hour' +%H:%M)."
     exit 0
   fi
   sleep 5

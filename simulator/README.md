@@ -18,6 +18,11 @@ Spring Boot 4 (no web server), Java 21, Eclipse Paho.
   for it: up to 2 km for a standard scooter (BR14), up to 3 km for a long-range one (BR2), and only
   if the round trip with the 20 % margin fits in its range (BR1).
 - 2 % of the trips report a fault from the delivery address on (BR8).
+- Generates the **delivery orders** of the stores (HE-215, specification 4.4): from 10:00 to 23:00,
+  one per store every 3 min at peak (11:30-14:30 and 19:00-22:00, the peaks of BR9) and every 15 min
+  off-peak, the first one as soon as the store opens. Each has a synthetic address and its position,
+  drawn with the same distribution (60 % within 2 km, 35 % between 2 and 3 km, 5 % beyond 3 km). The
+  courier books a scooter for one of them; the platform computes its distance from the store.
 
 Parameters come from the Product Specification (4.3) and are in `src/main/resources/application.yml`.
 Each can be overridden with an environment variable (`simulator.telemetry-interval` becomes
@@ -41,6 +46,7 @@ of iteration 3 (for example a service command, or charging while parked).
 | simulator → platform | `hipereats/scooters/{scooterCode}/telemetry` | 0 |
 | platform → simulator | `hipereats/scooters/{scooterCode}/commands` | 1 |
 | simulator → platform | `hipereats/scooters/{scooterCode}/acks` | 1 |
+| simulator → platform | `hipereats/orders` | 1 |
 
 Telemetry (fields as in `AGENTS.md`):
 
@@ -68,6 +74,24 @@ If the connection drops between the command and its acknowledgement, the acknowl
 (logged as a warning). The platform must then resend the command **with the same `commandId`**: the
 scooter acknowledges it again without starting a second trip.
 
+Delivery order (HE-215):
+
+```json
+{"orderId":"5f0c3a52-8d6e-4c1b-9a51-0d1f6c2b7e10","storeCode":"AV","deliveryAddress":"Rua Nova 12, Aveiro",
+ "latitude":40.6495,"longitude":-8.6538,"createdAt":"2026-12-18T12:00:00.000Z"}
+```
+
+`storeCode` is the prefix of the store's scooter codes (`AV` for `AV-01`); the platform finds the store
+by its scooter `{storeCode}-01` and drops an order of a store it does not know or that has no location.
+There is no distance: the platform computes it from the store's location to `latitude` and
+`longitude`, so a courier never types it. `orderId` is random (not seeded), so the platform stores an
+order delivered twice once, and never mistakes an order of a new run for one of an earlier run. The
+order generator has its own seeded generator, so its orders do not change the trips of the fleet.
+
+The order generator is configured under `simulator.orders` (`SIMULATOR_ORDERS_ENABLED`,
+`SIMULATOR_ORDERS_OPENINGHOURS`, `SIMULATOR_ORDERS_PEAKS`, `SIMULATOR_ORDERS_PEAKINTERVAL`,
+`SIMULATOR_ORDERS_OFFPEAKINTERVAL`), so that load tests and demos can raise the rate.
+
 ## Run and test
 
 ```bash
@@ -79,7 +103,7 @@ With the whole stack (`docker compose up --build` at the repository root), watch
 unlock a scooter:
 
 ```bash
-docker compose exec mosquitto mosquitto_sub -t 'hipereats/scooters/#' -v
+docker compose exec mosquitto mosquitto_sub -t 'hipereats/scooters/#' -t hipereats/orders -v
 docker compose exec mosquitto mosquitto_pub -t hipereats/scooters/AV-01/commands \
   -m '{"commandId":"demo-1","type":"UNLOCK","sentAt":"2026-11-25T19:40:00Z"}'
 ```

@@ -23,13 +23,15 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 import pt.ua.hipereats.application.port.in.AcknowledgeUnlockUseCase;
+import pt.ua.hipereats.application.port.in.RecordDeliveryOrderUseCase;
 import pt.ua.hipereats.application.port.in.RecordTelemetryUseCase;
 import pt.ua.hipereats.domain.telemetry.TelemetryReading;
 
 /**
  * Telemetry adapter: subscribes to the telemetry of every scooter on the MQTT broker and hands each
  * reading to {@link RecordTelemetryUseCase}, and to the acknowledgements of the unlock commands, handed
- * to {@link AcknowledgeUnlockUseCase} (HE-196). Invalid messages are logged and dropped.
+ * to {@link AcknowledgeUnlockUseCase} (HE-196), and to the delivery orders of the order generator, handed
+ * to {@link RecordDeliveryOrderUseCase} (HE-215). Invalid messages are logged and dropped.
  *
  * <p>The backend starts even if the broker is down: it retries the connection every
  * {@code reconnect-interval}, and Paho reconnects by itself (waiting at most that interval) if the
@@ -46,12 +48,17 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
     /** Acknowledgements of the unlock commands of every scooter (HE-196, BR12). */
     static final String ACKS_TOPIC = "hipereats/scooters/+/acks";
 
+    /** The delivery orders of the order generator, for every store (HE-215). */
+    static final String ORDERS_TOPIC = "hipereats/orders";
+
     private static final String TOPIC_PREFIX = "hipereats/scooters/";
     private static final String TOPIC_SUFFIX = "/telemetry";
     private static final String ACKS_SUFFIX = "/acks";
     private static final int QOS = 0;
     /** An acknowledgement must not be lost: a lost one makes the platform resend the command. */
     private static final int ACKS_QOS = 1;
+    /** An order must not be lost either; a duplicate is stored once. */
+    private static final int ORDERS_QOS = 1;
     /** The return code of a refused topic in a SUBACK. */
     private static final int SUBSCRIPTION_REFUSED = 0x80;
 
@@ -60,6 +67,7 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
     private final TelemetryProperties properties;
     private final RecordTelemetryUseCase recordTelemetry;
     private final AcknowledgeUnlockUseCase acknowledgeUnlock;
+    private final RecordDeliveryOrderUseCase recordOrder;
     private final Clock clock;
     /** The current run, or null when stopped. */
     private Session session;
@@ -69,8 +77,9 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
     public MqttTelemetrySubscriber(
             TelemetryProperties properties,
             RecordTelemetryUseCase recordTelemetry,
-            AcknowledgeUnlockUseCase acknowledgeUnlock) {
-        this(properties, recordTelemetry, acknowledgeUnlock, Clock.systemUTC());
+            AcknowledgeUnlockUseCase acknowledgeUnlock,
+            RecordDeliveryOrderUseCase recordOrder) {
+        this(properties, recordTelemetry, acknowledgeUnlock, recordOrder, Clock.systemUTC());
     }
 
     @Autowired
@@ -78,10 +87,12 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
             TelemetryProperties properties,
             RecordTelemetryUseCase recordTelemetry,
             AcknowledgeUnlockUseCase acknowledgeUnlock,
+            RecordDeliveryOrderUseCase recordOrder,
             Clock clock) {
         this.properties = properties;
         this.recordTelemetry = recordTelemetry;
         this.acknowledgeUnlock = acknowledgeUnlock;
+        this.recordOrder = recordOrder;
         this.clock = clock;
     }
 
@@ -100,6 +111,10 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
      * in its topic is dropped.
      */
     void handle(String topic, byte[] payload) {
+        if (ORDERS_TOPIC.equals(topic)) {
+            handleOrder(payload);
+            return;
+        }
         if (topic.endsWith(ACKS_SUFFIX)) {
             handleAck(topic, payload);
             return;
@@ -117,6 +132,18 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
             log.warn(
                     "Invalid telemetry on {} dropped ({}): {}",
                     topic,
+                    e.getMessage(),
+                    new String(payload, StandardCharsets.UTF_8));
+        }
+    }
+
+    private void handleOrder(byte[] payload) {
+        try {
+            recordOrder.record(DeliveryOrderMessage.parse(payload).toOrder());
+        } catch (RuntimeException e) {
+            log.warn(
+                    "Invalid delivery order on {} dropped ({}): {}",
+                    ORDERS_TOPIC,
                     e.getMessage(),
                     new String(payload, StandardCharsets.UTF_8));
         }
@@ -243,9 +270,9 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
                 return;
             }
             try {
-                // One SUBSCRIBE for both, so that "subscribed" means the acknowledgements arrive too.
+                // One SUBSCRIBE for all, so that "subscribed" means the acknowledgements and orders arrive too.
                 int[] granted = client.subscribeWithResponse(
-                                new String[] {TOPIC, ACKS_TOPIC}, new int[] {QOS, ACKS_QOS})
+                                new String[] {TOPIC, ACKS_TOPIC, ORDERS_TOPIC}, new int[] {QOS, ACKS_QOS, ORDERS_QOS})
                         .getGrantedQos();
                 // Paho reports a refusal by itself only for a single topic: check each one here.
                 for (int qos : granted) {
@@ -254,14 +281,20 @@ public class MqttTelemetrySubscriber implements SmartLifecycle {
                     }
                 }
                 subscribed = true;
-                log.info("Connected to {}, subscribed to {} and {}", client.getServerURI(), TOPIC, ACKS_TOPIC);
+                log.info(
+                        "Connected to {}, subscribed to {}, {} and {}",
+                        client.getServerURI(),
+                        TOPIC,
+                        ACKS_TOPIC,
+                        ORDERS_TOPIC);
             } catch (MqttException e) {
                 if (!closed) {
                     // Connected but not subscribed would mean no telemetry at all: keep trying.
                     log.error(
-                            "Could not subscribe to {} and {}, retrying in {}",
+                            "Could not subscribe to {}, {} and {}, retrying in {}",
                             TOPIC,
                             ACKS_TOPIC,
+                            ORDERS_TOPIC,
                             properties.reconnectInterval(),
                             e);
                     retryLater(this::subscribe);
