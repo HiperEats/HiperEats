@@ -2,7 +2,7 @@
 
 `critical-flows.js` is a [k6](https://k6.io) test of the critical flows of the MVP: log in, see the available scooters, see my shift, reserve a scooter and start its use. Its thresholds are the SLOs of [docs/slos.md](../docs/slos.md): k6 exits with an error when one is missed. Never loosen a threshold to make a run pass.
 
-It runs in the pipeline after each staging deployment, and by hand: [.github/workflows/load-test.yml](../.github/workflows/load-test.yml) (HE-863). It needs a deployed stack and takes 5 minutes. The pipeline only ever tests the staging stack on the deployment VM, and refuses to run against anything else.
+It runs in the pipeline after each staging deployment, and by hand: [.github/workflows/load-test.yml](../.github/workflows/load-test.yml) (HE-863). CD staging calls it after its smoke checks, with the commit it deployed, so the script and its thresholds are always those of the application under test. It needs a deployed stack and takes 5 minutes. The pipeline only ever tests the staging stack on the deployment VM, and refuses to run against anything else.
 
 ## The load
 
@@ -45,12 +45,15 @@ It runs in the pipeline after each staging deployment, and by hand: [.github/wor
 
 ## Against the deployment VM
 
-The VM is only reachable from the University network. It must have a version with the reservations (HE-33) and the demo accounts (HE-477). Run `prepare.sh` there without copying it:
+Use the workflow: Actions → Load test → Run workflow, from `dev`. It tests the staging stack (port 8082) with the scripts of the revision staging runs, and keeps the summary. Production (port 8080) is never a target of a load test.
+
+By hand, only against staging, and only from the University network. `prepare.sh` reads its SQL from `sql/` next to it, so copy the folder of the revision that staging runs to the VM first:
 
 ```bash
-ssh <user>@deti-tqs-19.ua.pt 'sudo bash -s' < load-tests/prepare.sh
+scp -r load-tests <user>@deti-tqs-19.ua.pt:/tmp/load-tests
+ssh <user>@deti-tqs-19.ua.pt 'sudo PROJECT=hipereats-staging BASE_URL=http://localhost:8082 /tmp/load-tests/prepare.sh'
 ```
 
-Then run k6 on your machine with `BASE_URL=http://deti-tqs-19.ua.pt:8080`, and delete the data in the same way with `sudo bash -s clean`. Tell the team before: the first `prepare.sh` restarts the backend, and the load shares the VM with whoever is using it.
+Then run k6 on your machine with `BASE_URL=http://deti-tqs-19.ua.pt:8082`, and delete the data with the same `ssh` command followed by `clean` (`.../prepare.sh clean`). Tell the team before: the first `prepare.sh` restarts the staging backend, and the load shares the VM with production and with whoever is using it.
 
 To keep a run as evidence for the QA Manual, copy its three files to `docs/load-tests/<yyyy-mm-dd>/`.
