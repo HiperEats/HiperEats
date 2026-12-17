@@ -6,6 +6,7 @@
 # of those names belongs to someone else (sql/check.sql, HE-863).
 #
 #   ./prepare.sh          create or reset the data
+#   ./prepare.sh history  the same, with 30 days of ended uses for the reports of other-slos.js (HE-862)
 #   ./prepare.sh clean    delete it, for example before a demo
 #
 # PROJECT is the Compose project (hipereats) and BASE_URL the backend, seen from this machine. It reads
@@ -18,9 +19,9 @@ PROJECT="${PROJECT:-hipereats}"
 BASE_URL="${BASE_URL:-http://localhost:8080}"
 BACKEND="$PROJECT-backend-1"
 
-# sql/check.sql and then the given script, in one transaction: a failed check changes nothing.
+# sql/check.sql and then the given scripts, in one transaction: a failed check changes nothing.
 sql() {
-  cat "$SQL_DIR/check.sql" "$SQL_DIR/$1" | docker exec -i "$PROJECT-db-1" \
+  (cd "$SQL_DIR" && cat check.sql "$@") | docker exec -i "$PROJECT-db-1" \
     sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -qAt -v ON_ERROR_STOP=1 --single-transaction'
 }
 
@@ -52,7 +53,11 @@ if ! docker exec "$BACKEND" sh -c 'test -n "$DEMO_PASSWORD"'; then
 fi
 
 # Prints how many accounts are new.
-new_accounts=$(sql reset.sql)
+scripts=(reset.sql)
+if [ "${1:-}" = history ]; then
+  scripts+=(history.sql)
+fi
+new_accounts=$(sql "${scripts[@]}")
 
 # The backend creates the identities of the new demo accounts in Keycloak when it starts (HE-477).
 if [ "$new_accounts" -gt 0 ]; then
