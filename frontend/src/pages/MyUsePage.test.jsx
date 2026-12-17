@@ -52,6 +52,24 @@ describe('MyUsePage (HE-34)', () => {
     expect(screen.getByRole('button', { name: 'End use' })).toBeEnabled()
   })
 
+  it('whenTheUseStartedOnAnEarlierDay_thenShowsTheDateAndTheTime', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-11T15:00:00Z'))
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]) })
+
+    expect(await screen.findByTestId('use-started')).toHaveTextContent('9 Dec 2026, 19:00')
+  })
+
+  it('whenTheUseStartedToday_thenShowsOnlyTheTime', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-09T21:00:00Z'))
+    await openMyUse({ [ACTIVE]: json(200, [IN_USE]) })
+
+    const started = await screen.findByTestId('use-started')
+    expect(started).toHaveTextContent('19:00')
+    expect(started).not.toHaveTextContent('Dec')
+  })
+
   it('when the courier ends the use, sends the update of the booking to ENDED', async () => {
     const patch = vi.fn(() => json(200, ended(0)))
     await openMyUse({ [ACTIVE]: json(200, [IN_USE]), [USE]: patch })
