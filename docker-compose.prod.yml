@@ -35,7 +35,7 @@ services:
   # SLOs; Grafana shows the dashboard. Both are configured only by the files in infra/. The folders
   # are mounted, not the files: git replaces a changed file, and the container would keep the old one.
   prometheus:
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
