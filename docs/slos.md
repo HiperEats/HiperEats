@@ -51,9 +51,9 @@ Not part of the four flows, and not changed here:
 | SLO3 | 50 concurrent requests for the same scooter: 1 accepted, 49 refused with 409 | `DoubleBookingIT`, in CI, and `load-tests/other-slos.js` on a running stack, both with `POST /api/v1/bookings` |
 | SLO4 | p95 of the operator dashboard and reports < 1 s with 20 concurrent users | `load-tests/other-slos.js`: `GET /api/v1/stores/fleet-state`, `/api/v1/reports/usage` (30 days, 6000 uses) and `/api/v1/reports/performance` |
 
-Results of 16 Dec 2026 ([docs/load-tests/2026-12-16](load-tests/2026-12-16/README.md)): the three SLOs were met on the
+Results of 17 Dec 2026 ([docs/load-tests/2026-12-17](load-tests/2026-12-17/README.md)): the three SLOs were met on the
 deployment VM, against staging, except for `/api/v1/reports/performance`, which needs Prometheus and was measured only
-on a development machine, where it met SLO4.
+on a development machine ([16 Dec](load-tests/2026-12-16/README.md)), where it met SLO4.
 
 ## How they are measured
 
