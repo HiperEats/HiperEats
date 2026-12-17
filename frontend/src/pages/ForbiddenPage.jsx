@@ -1,9 +1,12 @@
+import { ShieldAlert } from 'lucide-react'
+import { PageHeader } from '../components/UI'
+
 /** A page of another role (HE-184). The backend refuses its API calls too (403). */
 export default function ForbiddenPage() {
   return (
-    <section data-testid="forbidden">
-      <h2>Forbidden</h2>
-      <p>Your role cannot open this page.</p>
+    <section className="panel" data-testid="forbidden">
+      <ShieldAlert aria-hidden="true" />
+      <PageHeader title="Forbidden" description="Your role cannot open this page." />
     </section>
   )
 }

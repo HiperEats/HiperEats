@@ -1,3 +1,4 @@
+import { TableRegion } from '../components/UI'
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../api/client'
 
@@ -64,40 +65,44 @@ export default function PlatformHealthPage({ title }) {
       {health === null && !error && <p>Loading the platform health…</p>}
       {health !== null && (
         <>
-          <table data-testid="components-table">
-            <caption>Components</caption>
-            <thead>
-              <tr>
-                <th scope="col">Component</th>
-                <th scope="col">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {health.components.map((component) => (
-                <tr key={component.name}>
-                  <td>{COMPONENT_NAMES[component.name] ?? component.name}</td>
-                  <td>{component.up ? 'Up' : 'Down'}</td>
+          <TableRegion label="Components">
+            <table data-testid="components-table">
+              <caption>Components</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Component</th>
+                  <th scope="col">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <table data-testid="accounts-by-role-table">
-            <caption>Accounts by role</caption>
-            <thead>
-              <tr>
-                <th scope="col">Role</th>
-                <th scope="col">Accounts</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.keys(ROLE_NAMES).map((role) => (
-                <tr key={role}>
-                  <td>{ROLE_NAMES[role]}</td>
-                  <td>{health.accountsByRole[role] ?? 0}</td>
+              </thead>
+              <tbody>
+                {health.components.map((component) => (
+                  <tr key={component.name}>
+                    <td>{COMPONENT_NAMES[component.name] ?? component.name}</td>
+                    <td>{component.up ? 'Up' : 'Down'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableRegion>
+          <TableRegion label="Accounts by role">
+            <table data-testid="accounts-by-role-table">
+              <caption>Accounts by role</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Role</th>
+                  <th scope="col">Accounts</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {Object.keys(ROLE_NAMES).map((role) => (
+                  <tr key={role}>
+                    <td>{ROLE_NAMES[role]}</td>
+                    <td>{health.accountsByRole[role] ?? 0}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableRegion>
         </>
       )}
     </section>

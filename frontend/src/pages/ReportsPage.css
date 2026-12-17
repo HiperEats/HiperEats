@@ -1,0 +1,78 @@
+.report-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s4);
+}
+
+.report-period > h3 {
+  flex-basis: 100%;
+}
+
+.report-period > h3,
+.kpi-store {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.report-period > h3 svg,
+.kpi-store svg {
+  color: var(--primary);
+}
+
+.report-period label {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+.report-period button {
+  flex: 1 1 10rem;
+}
+
+.reports-page .table-region {
+  container-type: inline-size;
+}
+
+.reports-page caption {
+  padding: var(--pad);
+  text-align: start;
+  font-family: var(--title);
+  font-weight: 600;
+  font-size: var(--lg);
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.reports-page caption span {
+  display: block;
+  position: sticky;
+  left: var(--pad);
+  width: calc(100cqi - 2 * var(--pad));
+  text-wrap: balance;
+}
+
+.reports-page tr > :not(:first-child) {
+  text-align: end;
+}
+
+.reports-page :is(th, td) {
+  white-space: nowrap;
+}
+
+@container (max-width: 44rem) {
+  .reports-page :is(th, td) {
+    padding-inline: var(--s3);
+  }
+}
+
+.kpi-track {
+  display: block;
+  width: 100%;
+  height: var(--s1);
+  margin-top: var(--s1);
+  border-radius: var(--pill);
+  background: linear-gradient(to right, var(--primary) var(--percent), var(--line) var(--percent));
+}

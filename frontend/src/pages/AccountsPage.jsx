@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { apiFetch, problemMessage, sendJson } from '../api/client'
+import { PageHeader, TableRegion } from '../components/UI'
 import CreateAccountForm from './CreateAccountForm'
+import './AccountsPage.css'
 
 const LOAD_FAILED = 'The accounts could not be loaded. Try again.'
 const CHANGE_FAILED = 'The account could not be changed. Try again.'
@@ -73,8 +75,8 @@ export default function AccountsPage({ title }) {
   }
 
   return (
-    <section>
-      <h2>{title}</h2>
+    <section className="accounts-page">
+      <PageHeader title={title} description="Manage access to the fleet platform and assign roles to your team." />
       <CreateAccountForm onCreated={(account) => setAccounts((list) => [...(list ?? []), account])} />
       {error && (
         <p role="alert" className="error" data-testid="accounts-error">
@@ -83,57 +85,68 @@ export default function AccountsPage({ title }) {
       )}
       {accounts === null && !error && <p>Loading the accounts…</p>}
       {accounts !== null && (
-        <table data-testid="accounts-table">
-          <thead>
-            <tr>
-              <th scope="col">Email</th>
-              <th scope="col">Role</th>
-              <th scope="col">Status</th>
-              <th scope="col">
-                <span className="visually-hidden">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {accounts.map((account) => {
-              const action = account.active ? 'Deactivate' : 'Activate'
-              return (
-                <tr key={account.id} data-testid={`account-${account.id}`}>
-                  <td>{account.email}</td>
-                  <td>{ROLE_NAMES[account.role] ?? account.role}</td>
-                  <td>{account.active ? 'Active' : 'Inactive'}</td>
-                  <td>
-                    {confirming === account.id ? (
-                      <span className="confirm">
-                        {`${action} ${account.email}?`}
+        <TableRegion label={title}>
+          <table data-testid="accounts-table">
+            <thead>
+              <tr>
+                <th scope="col">Email</th>
+                <th scope="col">Role</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {accounts.map((account) => {
+                const action = account.active ? 'Deactivate' : 'Activate'
+                return (
+                  <tr key={account.id} data-testid={`account-${account.id}`}>
+                    <th scope="row">{account.email}</th>
+                    <td>{ROLE_NAMES[account.role] ?? account.role}</td>
+                    <td>
+                      <span className={account.active ? 'badge success' : 'badge'}>
+                        {account.active ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+                    <td>
+                      {confirming === account.id ? (
+                        <span className="actions confirm">
+                          <span>{`${action} ${account.email}?`}</span>
+                          <button
+                            type="button"
+                            className={account.active ? 'destructive' : undefined}
+                            onClick={() => change(account)}
+                            disabled={busy}
+                            data-testid={`confirm-${account.id}`}
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            className="secondary"
+                            type="button"
+                            onClick={() => setConfirming(null)}
+                            disabled={busy}
+                          >
+                            Cancel
+                          </button>
+                        </span>
+                      ) : (
                         <button
                           type="button"
-                          onClick={() => change(account)}
+                          className={account.active ? 'secondary' : undefined}
+                          onClick={() => setConfirming(account.id)}
                           disabled={busy}
-                          data-testid={`confirm-${account.id}`}
+                          data-testid={`toggle-${account.id}`}
                         >
-                          Confirm
+                          {action}
                         </button>
-                        <button type="button" onClick={() => setConfirming(null)} disabled={busy}>
-                          Cancel
-                        </button>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirming(account.id)}
-                        disabled={busy}
-                        data-testid={`toggle-${account.id}`}
-                      >
-                        {action}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </TableRegion>
       )}
     </section>
   )
