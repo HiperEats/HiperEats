@@ -18,7 +18,7 @@ HE-<n>: <story title>
 
 **Produced with AI:** <!-- Which parts were produced by AI (tool and model)? Write "None" if no AI was used. -->
 
-**Claude review findings:** <!-- The Claude review workflow comments on this pull request. List each finding and what you did with it. Write "None" if it found nothing. -->
+**Claude findings:** <!-- List review findings and what you did with them. If CI triage commented, record whether its diagnosis was right and how you checked it. Write "None" if there were no findings. -->
 
 | Finding | Accepted or rejected | Why |
 |---|---|---|
