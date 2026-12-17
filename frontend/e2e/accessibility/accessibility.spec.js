@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import {
   ACCOUNTS,
   AVAILABLE_SCOOTERS,
+  OPEN_ORDERS,
   BUSINESS_KPIS,
   CHARGES,
   FLEET_STATE,
@@ -184,10 +185,13 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
   })
 
   test('whenTheCourierSearchesAvailableScooters_thenTheResultsHaveNoSeriousViolations', async ({ page }, testInfo) => {
-    await stubApi(page, { '/api/v1/scooters?available=true&deliveryDistanceKm=1.5': AVAILABLE_SCOOTERS })
+    await stubApi(page, {
+      '/api/v1/orders?open=true': OPEN_ORDERS,
+      '/api/v1/scooters?available=true&orderId=7': AVAILABLE_SCOOTERS,
+    })
     await logInAs(page, 'COURIER')
     await page.goto('/available-scooters')
-    await page.getByLabel('Delivery distance (km)').fill('1.5')
+    await page.getByLabel('Delivery order').selectOption('7')
     await page.getByRole('button', { name: 'Search' }).click()
     await expect(page.getByRole('list', { name: 'Available scooters' })).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'three scooters found')
@@ -232,10 +236,10 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
   })
 
   test('whenNoScooterServesTheDelivery_thenTheEmptyListHasNoSeriousViolations', async ({ page }, testInfo) => {
-    await stubApi(page, { '/api/v1/scooters?available=true&deliveryDistanceKm=2.9': [] })
+    await stubApi(page, { '/api/v1/orders?open=true': OPEN_ORDERS, '/api/v1/scooters?available=true&orderId=8': [] })
     await logInAs(page, 'COURIER')
     await page.goto('/available-scooters')
-    await page.getByLabel('Delivery distance (km)').fill('2.9')
+    await page.getByLabel('Delivery order').selectOption('8')
     await page.getByRole('button', { name: 'Search' }).click()
     await expect(page.getByText('No scooter is available for this delivery.')).toBeVisible()
     await expectNoSeriousViolations(page, testInfo, 'no scooter found')

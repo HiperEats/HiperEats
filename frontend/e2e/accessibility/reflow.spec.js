@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { AVAILABLE_SCOOTERS, CHARGES, FLEET_STATE, logInAs, stubApi } from './api'
+import { AVAILABLE_SCOOTERS, CHARGES, FLEET_STATE, OPEN_ORDERS, logInAs, stubApi } from './api'
 
 test.use({ viewport: { width: 320, height: 720 } })
 
@@ -35,10 +35,13 @@ test('whenAnOperatorOpensTheFleetOnMobile_thenNavigationAndStoreCountsFit', asyn
 })
 
 async function searchAvailableScooters(page) {
-  await stubApi(page, { '/api/v1/scooters?available=true&deliveryDistanceKm=1.5': AVAILABLE_SCOOTERS })
+  await stubApi(page, {
+    '/api/v1/orders?open=true': OPEN_ORDERS,
+    '/api/v1/scooters?available=true&orderId=7': AVAILABLE_SCOOTERS,
+  })
   await logInAs(page, 'COURIER')
   await page.goto('/available-scooters')
-  await page.getByLabel('Delivery distance (km)').fill('1.5')
+  await page.getByLabel('Delivery order').selectOption('7')
   await page.getByRole('button', { name: 'Search' }).click()
 }
 

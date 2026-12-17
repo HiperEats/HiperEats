@@ -2,6 +2,7 @@ package pt.ua.hipereats.adapters.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
@@ -9,7 +10,6 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -32,6 +32,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import pt.ua.hipereats.application.OrderNotFoundException;
+import pt.ua.hipereats.application.OrderOfAnotherStoreException;
 import pt.ua.hipereats.application.port.in.AvailableScooter;
 import pt.ua.hipereats.application.port.in.AvailableScootersQuery;
 import pt.ua.hipereats.application.port.in.ChangeScooterStateUseCase;
@@ -286,9 +288,8 @@ class ScooterControllerTest {
     @Test
     @Requirement("HE-31")
     void whenNoTokenIsSent_thenUnauthorizedAndNoScooterIsListed() {
-        MvcTestResult result = mvc.get()
-                .uri("/api/v1/scooters?available=true&deliveryDistanceKm=1")
-                .exchange();
+        MvcTestResult result =
+                mvc.get().uri("/api/v1/scooters?available=true&orderId=4").exchange();
 
         assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
         then(availableScooters).shouldHaveNoInteractions();
@@ -299,7 +300,7 @@ class ScooterControllerTest {
     @ValueSource(strings = {"OPERATOR", "TECHNICIAN", "CHAIN_MANAGER", "ADMIN"})
     @Requirement("HE-31")
     void whenUserIsNotACourier_thenForbiddenAndNoScooterIsListed(String role) {
-        MvcTestResult result = getAvailable("available=true&deliveryDistanceKm=1", loggedInAs(role));
+        MvcTestResult result = getAvailable("available=true&orderId=4", loggedInAs(role));
 
         assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
         then(availableScooters).shouldHaveNoInteractions();
@@ -308,12 +309,12 @@ class ScooterControllerTest {
     @Test
     @Requirement("HE-31")
     void whenCourierAsksForAvailableScooters_thenEachShowsItsTypeAndBattery() {
-        given(availableScooters.availableFor(RITA, new BigDecimal("2.5")))
+        given(availableScooters.availableForOrder(RITA, 3L))
                 .willReturn(List.of(
                         new AvailableScooter("AV-01", ScooterType.STANDARD, 80),
                         new AvailableScooter("AV-LR", ScooterType.LONG_RANGE, 60)));
 
-        MvcTestResult result = getAvailable("available=true&deliveryDistanceKm=2.5");
+        MvcTestResult result = getAvailable("available=true&orderId=3");
 
         assertThat(result).hasStatusOk().bodyJson().isStrictlyEqualTo("""
                 [{"code": "AV-01", "type": "STANDARD", "batteryPercent": 80},
@@ -328,10 +329,10 @@ class ScooterControllerTest {
     @Test
     @Requirement("HE-31")
     void whenCourierSendsAStore_thenTheScootersOfTheCouriersOwnStoreAreListed() {
-        given(availableScooters.availableFor(RITA, BigDecimal.ONE))
+        given(availableScooters.availableForOrder(RITA, 4L))
                 .willReturn(List.of(new AvailableScooter("AV-01", ScooterType.STANDARD, 80)));
 
-        MvcTestResult result = getAvailable("available=true&deliveryDistanceKm=1&storeId=2");
+        MvcTestResult result = getAvailable("available=true&orderId=4&storeId=2");
 
         assertThat(result).hasStatusOk().bodyJson().isStrictlyEqualTo("""
                 [{"code": "AV-01", "type": "STANDARD", "batteryPercent": 80}]
@@ -341,13 +342,29 @@ class ScooterControllerTest {
     @Test
     @Requirement("HE-31")
     void whenNoScooterIsAvailable_thenEmptyList() {
-        given(availableScooters.availableFor(RITA, BigDecimal.ONE)).willReturn(List.of());
+        given(availableScooters.availableForOrder(RITA, 4L)).willReturn(List.of());
 
-        assertThat(getAvailable("available=true&deliveryDistanceKm=1"))
+        assertThat(getAvailable("available=true&orderId=4"))
                 .hasStatusOk()
                 .bodyJson()
                 .isStrictlyEqualTo("[]");
-        then(availableScooters).should().availableFor(RITA, BigDecimal.ONE);
+        then(availableScooters).should().availableForOrder(RITA, 4L);
+    }
+
+    @Test
+    @Requirement("HE-215")
+    void whenTheOrderDoesNotExist_thenNotFound() {
+        given(availableScooters.availableForOrder(RITA, 9L)).willThrow(new OrderNotFoundException(9));
+
+        assertThat(getAvailable("available=true&orderId=9")).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    @Requirement("HE-215")
+    void whenTheOrderIsOfAnotherStore_thenUnprocessable() {
+        given(availableScooters.availableForOrder(RITA, 9L)).willThrow(new OrderOfAnotherStoreException(9));
+
+        assertThat(getAvailable("available=true&orderId=9")).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
     }
 
     @ParameterizedTest
@@ -355,15 +372,15 @@ class ScooterControllerTest {
     @ValueSource(
             strings = {
                 "available=true",
-                "available=true&deliveryDistanceKm=far",
-                "available=true&deliveryDistanceKm=0",
-                "available=true&deliveryDistanceKm=-1"
+                "available=true&orderId=first",
+                "available=true&orderId=0",
+                "available=true&orderId=-1"
             })
-    void whenDeliveryDistanceIsMissingOrInvalid_thenBadRequest(String query) {
+    void whenTheOrderIsMissingOrInvalid_thenBadRequest(String query) {
         MvcTestResult result = getAvailable(query);
 
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
-        then(availableScooters).should(never()).availableFor(any(), any());
+        then(availableScooters).should(never()).availableForOrder(any(), anyLong());
     }
 
     /**
@@ -372,7 +389,7 @@ class ScooterControllerTest {
      */
     @ParameterizedTest
     @Requirement("HE-31")
-    @ValueSource(strings = {"deliveryDistanceKm=1", "available=false&deliveryDistanceKm=1"})
+    @ValueSource(strings = {"orderId=4", "available=false&orderId=4"})
     void whenTheAvailableFilterIsMissing_thenBadRequestAndNoScooterIsListed(String query) {
         MvcTestResult result = getAvailable(query);
 
@@ -703,7 +720,7 @@ class ScooterControllerTest {
     @Requirement("HE-63")
     void whenBothListingFiltersAreSent_thenBadRequestAndNoScooterIsListed(String role) {
         MvcTestResult result = mvc.get()
-                .uri("/api/v1/scooters?available=true&unlockPending=true&deliveryDistanceKm=1")
+                .uri("/api/v1/scooters?available=true&unlockPending=true&orderId=4")
                 .with(loggedInAs(role))
                 .exchange();
 

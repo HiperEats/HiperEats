@@ -45,20 +45,24 @@ public class ReservationController {
     @PreAuthorize("hasRole('COURIER')")
     @Operation(
             summary = "Reserve a scooter of the courier's store for a delivery (courier)",
-            description = "HE-33: the courier reserves a scooter for a delivery, so that it waits for them at the"
-                    + " store. The same rules as starting a use apply (BR1 to BR4, BR6, BR14). The scooter stays"
-                    + " RESERVED for the validity of the reservation (BR5), and the reservation keeps its delivery:"
-                    + " the courier then starts the use with POST /api/v1/bookings and only the scooter code. If it"
-                    + " is not used in time, it expires and the scooter is available again.")
+            description =
+                    "HE-33: the courier reserves a scooter for a delivery order (HE-215), so that it waits for them at the"
+                            + " store. The same rules as starting a use apply (BR1 to BR4, BR6, BR14). The scooter stays"
+                            + " RESERVED for the validity of the reservation (BR5), and the reservation keeps its delivery:"
+                            + " the courier then starts the use with POST /api/v1/bookings and only the scooter code. If it"
+                            + " is not used in time, it expires and the scooter is available again.")
     @ApiResponse(responseCode = "201", description = "Reservation made; Location has its address")
-    @ApiResponse(responseCode = "400", description = "Invalid body: no scooter code, a missing or invalid delivery")
+    @ApiResponse(responseCode = "400", description = "Invalid body: no scooter code, or no valid orderId")
     @ApiResponse(responseCode = "403", description = "Not a courier")
-    @ApiResponse(responseCode = "404", description = "No scooter with this code")
-    @ApiResponse(responseCode = "409", description = "The scooter is not available")
+    @ApiResponse(responseCode = "404", description = "No scooter with this code, or no delivery order with this id")
+    @ApiResponse(
+            responseCode = "409",
+            description = "The scooter is not available, or another booking already holds the delivery order")
     @ApiResponse(
             responseCode = "422",
             description = "A rule refuses the reservation: outside the shift (BR3), another active booking (BR4), "
-                    + "outside the radius (BR2), another store (BR6), type (BR14) or battery (BR1)")
+                    + "outside the radius (BR2), another store (BR6), type (BR14) or battery (BR1); or the order"
+                    + " is for another store (HE-215)")
     public ResponseEntity<BookingResponse> reserve(@RequestBody ReservationRequest request, Authentication courier) {
         Booking reservation = reserve.reserve(courier.getName(), request.toCommand());
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath()

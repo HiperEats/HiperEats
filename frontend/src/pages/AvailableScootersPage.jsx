@@ -1,24 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
-import { ListFilter, MapPin, Route, Scooter, Search } from 'lucide-react'
+import { ListFilter, MapPin, Scooter, Search } from 'lucide-react'
 import { PageHeader } from '../components/UI'
 import { apiFetch, problemMessage, sendJson } from '../api/client'
 import './AvailableScootersPage.css'
 
 const LOAD_FAILED = 'The scooters could not be loaded. Try again.'
-const INVALID_DISTANCE = 'Enter a delivery distance greater than 0 km.'
-const TOO_MANY_DECIMALS = 'Enter the delivery distance with at most 2 decimal places (for example 1.25 km).'
-
-/** The API keeps distances to the hundredth of a km (HE-32): "1.005" would be refused when the use starts. */
-function hasAtMostTwoDecimals(value) {
-  return /^\d*(\.\d{0,2})?$/.test(value.trim())
-}
-const ADDRESS_REQUIRED = 'Enter the delivery address before starting a use.'
+const ORDERS_FAILED = 'The delivery orders could not be loaded. Try again.'
+const ORDER_REQUIRED = 'Choose the delivery order first.'
 const START_FAILED = 'The use could not be started. Try again.'
-const RESERVE_ADDRESS_REQUIRED = 'Enter the delivery address before reserving a scooter.'
 const RESERVE_FAILED = 'The scooter could not be reserved. Try again.'
 const CANCEL_FAILED = 'The reservation could not be cancelled. Try again.'
 
 const TYPE_NAMES = { STANDARD: 'Standard', LONG_RANGE: 'Long range' }
+
+/** An order as the courier chooses it: its address and the distance the platform computed (HE-215). */
+function orderLabel(order) {
+  return `${order.deliveryAddress} (${Number(order.deliveryDistanceKm).toFixed(2)} km)`
+}
 
 /** The colour of the battery bar: low below 30 %, medium below 60 %. Only a visual hint. */
 function batteryLevel(percent) {
@@ -74,23 +72,25 @@ function ScooterCard({ scooter, onStart, onReserve, starting }) {
 }
 
 /**
- * The scooters a courier can take for a delivery (HE-183, API of HE-31): the courier gives the
- * distance of the delivery, the API answers with the available scooters of the courier's own store
- * that have the range for it (BR1) and are of a type that serves that distance (BR14). The courier
+ * The scooters a courier can take for a delivery (HE-183, API of HE-31): the courier chooses one of
+ * the open delivery orders of their store (HE-215), whose distance the platform computed, and the API
+ * answers with the available scooters of the courier's own store that have the range for it (BR1) and
+ * are of a type that serves that distance (BR14). The courier
  * can then narrow the list by type, on the page, and start a use of one of them for the delivery
  * (HE-32): the platform unlocks it (BR12), or says which rule refuses it. The courier can also
  * reserve one of them for the delivery (HE-33), held for its validity (BR5), start the use of the
  * reservation (BR5), or cancel it while it is still valid (HE-38), which frees the scooter.
  */
 export default function AvailableScootersPage({ title }) {
-  const [distance, setDistance] = useState('')
+  /** The open delivery orders of the courier's store (HE-215); null until loaded. */
+  const [orders, setOrders] = useState(null)
+  const [orderId, setOrderId] = useState('')
   const [type, setType] = useState('')
   const [scooters, setScooters] = useState(null)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
-  const [address, setAddress] = useState('')
-  /** The distance of the list shown, sent when a use starts or a scooter is reserved. */
-  const [searchedKm, setSearchedKm] = useState(null)
+  /** The order of the list shown, sent when a use starts or a scooter is reserved. */
+  const [searchedOrder, setSearchedOrder] = useState(null)
   const [starting, setStarting] = useState(false)
   const [started, setStarted] = useState(null)
   /** The reservation made for the delivery (HE-33), shown until the next search. */
@@ -100,23 +100,45 @@ export default function AvailableScootersPage({ title }) {
   /** The number of the last search, so that an older answer never replaces a newer one. */
   const lastSearch = useRef(0)
 
-  useEffect(
-    () => () => {
+  /** Whether the page is still shown, so that a late answer does not change it. */
+  const mounted = useRef(true)
+
+  useEffect(() => {
+    mounted.current = true
+    void loadOrders()
+    return () => {
+      mounted.current = false
       lastSearch.current = -1
-    },
-    [],
-  )
+    }
+  }, [])
+
+  /** Loads the open orders of the courier's store; an order taken meanwhile is no longer listed. */
+  async function loadOrders() {
+    try {
+      const response = await apiFetch('/api/v1/orders?open=true')
+      if (response.status === 401 || !mounted.current) {
+        return
+      }
+      if (!response.ok) {
+        throw new Error(ORDERS_FAILED)
+      }
+      const list = await response.json()
+      if (mounted.current) {
+        setOrders(list)
+        setOrderId((chosen) => (list.some((order) => String(order.id) === chosen) ? chosen : ''))
+      }
+    } catch {
+      if (mounted.current) {
+        setOrders(null)
+        setError(ORDERS_FAILED)
+      }
+    }
+  }
 
   async function search(event) {
     event.preventDefault()
-    const km = Number(distance)
-    if (distance.trim() === '' || !(km > 0)) {
-      setError(INVALID_DISTANCE)
-      setScooters(null)
-      return
-    }
-    if (!hasAtMostTwoDecimals(distance)) {
-      setError(TOO_MANY_DECIMALS)
+    if (orderId === '') {
+      setError(ORDER_REQUIRED)
       setScooters(null)
       return
     }
@@ -128,7 +150,7 @@ export default function AvailableScootersPage({ title }) {
     setCancelled(null)
     setBusy(true)
     try {
-      const response = await apiFetch(`/api/v1/scooters?available=true&deliveryDistanceKm=${encodeURIComponent(km)}`)
+      const response = await apiFetch(`/api/v1/scooters?available=true&orderId=${encodeURIComponent(orderId)}`)
       if (response.status === 401) {
         return
       }
@@ -138,7 +160,7 @@ export default function AvailableScootersPage({ title }) {
       const list = await response.json()
       if (lastSearch.current === searchNumber) {
         setScooters(list)
-        setSearchedKm(km)
+        setSearchedOrder(Number(orderId))
       }
     } catch {
       if (lastSearch.current === searchNumber) {
@@ -153,15 +175,15 @@ export default function AvailableScootersPage({ title }) {
   }
 
   /**
-   * A use starts for the distance of the list shown: once the courier changes the distance, that
-   * list no longer fits the delivery, so it goes until the next search.
+   * A use starts for the order of the list shown: once the courier chooses another order, that list
+   * no longer fits the delivery, so it goes until the next search.
    */
-  function changeDistance(value) {
-    setDistance(value)
+  function changeOrder(value) {
+    setOrderId(value)
     if (scooters !== null) {
       lastSearch.current += 1
       setScooters(null)
-      setSearchedKm(null)
+      setSearchedOrder(null)
       setBusy(false)
     }
   }
@@ -194,18 +216,23 @@ export default function AvailableScootersPage({ title }) {
 
   /**
    * Sends the courier's request for one scooter of the list (HE-32 starts a use, HE-33 makes a
-   * reservation), for the address and the distance of the search.
+   * reservation), for the order of the search (HE-215). An order that no longer exists (404) or that
+   * another courier took (409) is no longer listed once the orders are loaded again.
    */
-  async function sendBooking(code, { path, addressRequired, failed }) {
-    if (address.trim() === '') {
-      setError(addressRequired)
-      return null
-    }
-    return postBooking(
-      path,
-      { scooterCode: code, deliveryAddress: address.trim(), deliveryDistanceKm: searchedKm },
-      failed,
-    )
+  async function sendBooking(code, { path, failed }) {
+    return postBooking(path, { scooterCode: code, orderId: searchedOrder }, failed, (status) => {
+      if (status === 404 || status === 409) {
+        void loadOrders()
+      }
+    })
+  }
+
+  /** After a booking, its order is taken: the orders are loaded again and none is chosen. */
+  function afterBooking() {
+    setOrderId('')
+    setScooters(null)
+    setSearchedOrder(null)
+    void loadOrders()
   }
 
   /**
@@ -241,12 +268,15 @@ export default function AvailableScootersPage({ title }) {
       if (!response.ok) {
         if (response.status === 404 || response.status === 409) {
           setReserved(null)
+          void loadOrders()
         }
         setError(await problemMessage(response, CANCEL_FAILED))
         return
       }
       setReserved(null)
       setCancelled(reservation.scooterCode)
+      // The order of the cancelled reservation is open again, so the list is loaded again.
+      void loadOrders()
     } catch {
       setError(CANCEL_FAILED)
     } finally {
@@ -255,30 +285,20 @@ export default function AvailableScootersPage({ title }) {
   }
 
   async function startUse(code) {
-    const use = await sendBooking(code, {
-      path: '/api/v1/bookings',
-      addressRequired: ADDRESS_REQUIRED,
-      failed: START_FAILED,
-    })
+    const use = await sendBooking(code, { path: '/api/v1/bookings', failed: START_FAILED })
     if (use) {
       setStarted(use)
       setReserved(null)
-      setAddress('')
-      setScooters(null)
+      afterBooking()
     }
   }
 
   async function reserveScooter(code) {
-    const reservation = await sendBooking(code, {
-      path: '/api/v1/bookings/reservations',
-      addressRequired: RESERVE_ADDRESS_REQUIRED,
-      failed: RESERVE_FAILED,
-    })
+    const reservation = await sendBooking(code, { path: '/api/v1/bookings/reservations', failed: RESERVE_FAILED })
     if (reservation) {
       setReserved(reservation)
       setStarted(null)
-      setAddress('')
-      setScooters(null)
+      afterBooking()
     }
   }
 
@@ -293,34 +313,24 @@ export default function AvailableScootersPage({ title }) {
       />
       <form className="panel scooter-search" onSubmit={search} noValidate>
         <div className="field">
-          <label htmlFor="delivery-distance">
-            <Route aria-hidden="true" />
-            Delivery distance (km)
-          </label>
-          <input
-            id="delivery-distance"
-            placeholder="e.g. 1.5"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.01"
-            value={distance}
-            onChange={(event) => changeDistance(event.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="delivery-address">
+          <label htmlFor="delivery-order">
             <MapPin aria-hidden="true" />
-            Delivery address
+            Delivery order
           </label>
-          <input
-            id="delivery-address"
-            placeholder="Street and number"
-            aria-describedby="address-hint"
-            type="text"
-            value={address}
-            onChange={(event) => setAddress(event.target.value)}
-          />
+          <select
+            id="delivery-order"
+            data-testid="delivery-order"
+            aria-describedby="order-hint"
+            value={orderId}
+            onChange={(event) => changeOrder(event.target.value)}
+          >
+            <option value="">Choose an order</option>
+            {(orders ?? []).map((order) => (
+              <option key={order.id} value={String(order.id)}>
+                {orderLabel(order)}
+              </option>
+            ))}
+          </select>
         </div>
         <div className="field">
           <label htmlFor="scooter-type">
@@ -336,10 +346,18 @@ export default function AvailableScootersPage({ title }) {
         <button type="submit" disabled={busy}>
           <Search aria-hidden="true" /> Search
         </button>
-        <p id="address-hint" className="hint">
-          Search by distance. Add the address before reserving or starting a use.
+        <button type="button" className="secondary" onClick={() => loadOrders()}>
+          Refresh orders
+        </button>
+        <p id="order-hint" className="hint">
+          Choose the order to deliver. The search shows the scooters with enough range for it.
         </p>
       </form>
+      {orders !== null && orders.length === 0 && (
+        <p className="panel hint" data-testid="orders-empty">
+          No delivery order is waiting at your store.
+        </p>
+      )}
       {error && (
         <p role="alert" className="error">
           {error}
