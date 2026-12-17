@@ -24,9 +24,19 @@ export default defineConfig({
       name: 'visual',
       testDir: './e2e/visual',
       // One reference for each screenshot, made on Linux like CI (the name has no platform), with the
-      // language and time zone of the users, so that dates look the same on every machine.
+      // language and time zone of the users, so that dates look the same on every machine. The date
+      // fields of the browser follow the language of its system, not the locale of the page: LC_ALL.
       snapshotPathTemplate: '{testDir}/{testFileName}-snapshots/{arg}{ext}',
-      use: { ...devices['Desktop Chrome'], locale: 'en-GB', timezoneId: 'Europe/Lisbon' },
+      // A few characters missing from the fonts of the app (for example "≤") are drawn with a font of
+      // the system, which differs a little between machines: up to 200 pixels may differ. A real
+      // change of the look (a colour, a size, a moved element) changes far more.
+      expect: { toHaveScreenshot: { maxDiffPixels: 200 } },
+      use: {
+        ...devices['Desktop Chrome'],
+        locale: 'en-GB',
+        timezoneId: 'Europe/Lisbon',
+        launchOptions: { env: { ...process.env, LC_ALL: 'en_GB.UTF-8' } },
+      },
     },
   ],
   webServer: {
