@@ -47,6 +47,9 @@ class DeliveryOrderServiceTest {
                 orders, accountRepository, Clock.fixed(NOW, ZoneOffset.UTC), Duration.ofMinutes(60));
     }
 
+    /** About 1 km north of the store. */
+    private static final GeoPosition A_KM_AWAY = new GeoPosition(40.6495, -8.6538);
+
     private static NewDeliveryOrder order(String id, String storeCode, GeoPosition position) {
         return new NewDeliveryOrder(id, storeCode, "Rua Direita 10, Aveiro", position, NOW.minusSeconds(60));
     }
@@ -66,15 +69,15 @@ class DeliveryOrderServiceTest {
 
     @Test
     void whenTheSameOrderArrivesTwice_thenItIsStoredOnce() {
-        service.record(order("ord-1", "AV", AVEIRO_STORE));
+        service.record(order("ord-1", "AV", A_KM_AWAY));
 
-        assertThat(service.record(order("ord-1", "AV", AVEIRO_STORE))).isEqualTo(Result.IGNORED_DUPLICATE);
+        assertThat(service.record(order("ord-1", "AV", A_KM_AWAY))).isEqualTo(Result.IGNORED_DUPLICATE);
         assertThat(orders.findOpen(AVEIRO, Instant.EPOCH)).hasSize(1);
     }
 
     @Test
     void whenTheStoreIsUnknownOrHasNoLocation_thenTheOrderIsDropped() {
-        assertThat(service.record(order("ord-1", "XX", AVEIRO_STORE))).isEqualTo(Result.IGNORED_UNKNOWN_STORE);
+        assertThat(service.record(order("ord-1", "XX", A_KM_AWAY))).isEqualTo(Result.IGNORED_UNKNOWN_STORE);
         assertThat(orders.byExternalId("ord-1")).isEmpty();
     }
 
@@ -83,6 +86,22 @@ class DeliveryOrderServiceTest {
         assertThat(service.record(order("ord-1", "AV", new GeoPosition(-40.0, 120.0))))
                 .isEqualTo(Result.IGNORED_TOO_FAR);
         assertThat(orders.byExternalId("ord-1")).isEmpty();
+    }
+
+    @Test
+    void whenTheAddressIsLessThan5MetresFromTheStore_thenTheOrderIsDroppedBecauseABookingNeedsADistance() {
+        // 0.00004 degrees of latitude: about 4.4 m, 0.00 km to the hundredth.
+        assertThat(service.record(order("ord-1", "AV", new GeoPosition(40.64054, -8.6538))))
+                .isEqualTo(Result.IGNORED_AT_THE_STORE);
+        assertThat(orders.byExternalId("ord-1")).isEmpty();
+    }
+
+    @Test
+    void whenTheAddressIs10MetresFromTheStore_thenTheOrderIsStoredAt001Km() {
+        // 0.00009 degrees of latitude: about 10 m.
+        assertThat(service.record(order("ord-1", "AV", new GeoPosition(40.64059, -8.6538))))
+                .isEqualTo(Result.RECORDED);
+        assertThat(orders.byExternalId("ord-1").orElseThrow().distanceKm()).isEqualByComparingTo("0.01");
     }
 
     @Test

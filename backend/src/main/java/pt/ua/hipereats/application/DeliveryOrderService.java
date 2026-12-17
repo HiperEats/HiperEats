@@ -61,6 +61,10 @@ public class DeliveryOrderService implements RecordDeliveryOrderUseCase, OpenOrd
             log.warn("Order {} dropped: {} km from its store", order.externalId(), distanceKm);
             return Result.IGNORED_TOO_FAR;
         }
+        if (distanceKm.signum() == 0) {
+            log.warn("Order {} dropped: at its store, 0 km away", order.externalId());
+            return Result.IGNORED_AT_THE_STORE;
+        }
         boolean stored = orders.saveIfNew(
                 order.externalId(),
                 store.get().storeId(),

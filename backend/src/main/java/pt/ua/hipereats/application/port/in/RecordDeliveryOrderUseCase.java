@@ -12,7 +12,9 @@ public interface RecordDeliveryOrderUseCase {
         /** No store with that code and a position, so its distance is unknown: dropped. */
         IGNORED_UNKNOWN_STORE,
         /** Farther than the distance a booking can store (9999.99 km): dropped. */
-        IGNORED_TOO_FAR
+        IGNORED_TOO_FAR,
+        /** Less than 5 m from its store, 0.00 km to the hundredth: a booking needs a distance above 0, so dropped. */
+        IGNORED_AT_THE_STORE
     }
 
     Result record(NewDeliveryOrder order);
