@@ -6,7 +6,6 @@ import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.math.BigDecimal;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -151,12 +150,12 @@ public class ScooterController {
 
     private static final String LISTINGS_DESCRIPTION =
             "Two listings share this path; the filter selects one, and exactly one of available=true or unlockPending=true must be sent (both, or none, answer 400). "
-                    + "available=true (HE-31, courier): the AVAILABLE scooters of the courier's own store (from the account, never from the request) whose battery covers the round trip with its margin (BR1) and whose type serves the distance (BR14); needs deliveryDistanceKm. "
+                    + "available=true (HE-31, courier): the AVAILABLE scooters of the courier's own store (from the account, never from the request) whose battery covers the round trip with its margin (BR1) and whose type serves the distance (BR14); needs orderId, a delivery order of the courier's store (HE-215), whose distance is used. "
                     + "unlockPending=true (HE-63, operator and technician): the scooters whose latest unlock command got no acknowledgement after its last attempt (BR12, HE-196), with their store and when the command was first sent, the longest waiting first; a command acknowledged later leaves the list.";
 
     /**
-     * The courier sees the available scooters of their own store that can serve a delivery at this
-     * distance (HE-31, BR1, BR14). The store is the one on the courier's account (HE-35); a store sent
+     * The courier sees the available scooters of their own store that can serve a delivery order:
+     * its distance (HE-31, BR1, BR14, HE-215). The store is the one on the courier's account (HE-35); a store sent
      * in the request is ignored. Each role lists scooters through its own filter on this resource;
      * without {@code available=true} this method does not answer (400).
      *
@@ -174,10 +173,12 @@ public class ScooterController {
     @ApiResponse(
             responseCode = "400",
             description =
-                    "available=true: deliveryDistanceKm is missing or not greater than 0; or both filters, or none, were sent")
+                    "available=true: orderId is missing or not greater than 0; or both filters, or none, were sent")
     @ApiResponse(
             responseCode = "403",
             description = "available=true: not a courier; unlockPending=true: not an operator or a technician")
+    @ApiResponse(responseCode = "404", description = "available=true: no delivery order with this id")
+    @ApiResponse(responseCode = "422", description = "available=true: the delivery order is for another store")
     @Parameter(
             name = "available",
             in = ParameterIn.QUERY,
@@ -185,16 +186,13 @@ public class ScooterController {
             description = "Must be true: this filter is what selects this listing",
             schema = @Schema(type = "boolean", allowableValues = "true"))
     public List<AvailableScooterResponse> available(
-            @Parameter(
-                            description = "Km from the store to the delivery address, greater than 0, as told by the"
-                                    + " client until HE-215")
-                    @RequestParam
-                    BigDecimal deliveryDistanceKm,
+            @Parameter(description = "The id of a delivery order of the courier's store (HE-215)") @RequestParam
+                    long orderId,
             Authentication courier) {
-        if (deliveryDistanceKm.signum() <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "deliveryDistanceKm must be greater than 0");
+        if (orderId <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "orderId must be greater than 0");
         }
-        return availableScooters.availableFor(courier.getName(), deliveryDistanceKm).stream()
+        return availableScooters.availableForOrder(courier.getName(), orderId).stream()
                 .map(AvailableScooterResponse::from)
                 .toList();
     }
@@ -213,7 +211,7 @@ public class ScooterController {
     @ApiResponse(
             responseCode = "400",
             description =
-                    "available=true: deliveryDistanceKm is missing or not greater than 0; or both filters, or none, were sent")
+                    "available=true: orderId is missing or not greater than 0; or both filters, or none, were sent")
     @ApiResponse(
             responseCode = "403",
             description = "available=true: not a courier; unlockPending=true: not an operator or a technician")
@@ -224,7 +222,7 @@ public class ScooterController {
             // couriers' listing (available=true, HE-31) leaves this filter out.
             required = false,
             description =
-                    "true lists the scooters with an unacknowledged unlock command (HE-63, operators and technicians), and then available and deliveryDistanceKm are not sent; left out by the available scooters listing (HE-31). Exactly one of available=true or unlockPending=true selects the listing.",
+                    "true lists the scooters with an unacknowledged unlock command (HE-63, operators and technicians), and then available and orderId are not sent; left out by the available scooters listing (HE-31). Exactly one of available=true or unlockPending=true selects the listing.",
             schema = @Schema(type = "boolean", allowableValues = "true"))
     public List<UnacknowledgedUnlockResponse> unlockPending() {
         return unacknowledgedUnlocks.unacknowledgedUnlocks().stream()

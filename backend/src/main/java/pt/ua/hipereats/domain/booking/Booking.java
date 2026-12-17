@@ -8,8 +8,8 @@ import java.util.Objects;
  * A courier's booking of a scooter: a reservation (HE-33) or a use (HE-32), for one delivery.
  *
  * @param id                 null until the booking is stored
- * @param deliveryAddress    the address as text, as the courier gives it
- * @param deliveryDistanceKm distance from the store to the address; sent by the client until HE-215
+ * @param deliveryAddress    the address of the delivery order it serves (HE-215)
+ * @param deliveryDistanceKm distance from the store to the address, computed by the platform for the order
  * @param shiftId            the shift the booking was made in, then the one its use started in (BR3)
  * @param reservedAt         when the scooter was reserved; null for a use started right away
  * @param startedAt          when the use started; null while it is a reservation

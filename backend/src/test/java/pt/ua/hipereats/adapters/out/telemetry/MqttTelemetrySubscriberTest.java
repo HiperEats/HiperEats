@@ -13,7 +13,10 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import pt.ua.hipereats.application.port.in.NewDeliveryOrder;
+import pt.ua.hipereats.application.port.in.RecordDeliveryOrderUseCase;
 import pt.ua.hipereats.application.port.in.RecordTelemetryUseCase;
+import pt.ua.hipereats.domain.fleet.GeoPosition;
 import pt.ua.hipereats.domain.telemetry.TelemetryReading;
 
 /** How one MQTT message is handled, without a broker. */
@@ -35,10 +38,15 @@ class MqttTelemetrySubscriberTest {
 
     private final RecordingUseCase useCase = new RecordingUseCase();
     private final List<Ack> acknowledged = new ArrayList<>();
+    private final List<NewDeliveryOrder> orders = new ArrayList<>();
     private final MqttTelemetrySubscriber subscriber = new MqttTelemetrySubscriber(
             new TelemetryProperties(true, "tcp://localhost:1883", "test", Duration.ofSeconds(5)),
             useCase,
-            (scooterCode, commandId) -> acknowledged.add(new Ack(scooterCode, commandId)));
+            (scooterCode, commandId) -> acknowledged.add(new Ack(scooterCode, commandId)),
+            order -> {
+                orders.add(order);
+                return RecordDeliveryOrderUseCase.Result.RECORDED;
+            });
 
     private static byte[] json(String json) {
         return json.getBytes(StandardCharsets.UTF_8);
@@ -55,6 +63,41 @@ class MqttTelemetrySubscriberTest {
                 {"scooterCode":"%s","timestamp":"2026-11-25T19:40:05Z","batteryPercent":76,
                  "latitude":40.6405,"longitude":-8.6538,"locked":true,"fault":null}
                 """.formatted(scooterCode)).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static byte[] orderOf(String storeCode, String latitude) {
+        return ("""
+                {"orderId":"ord-1","storeCode":"%s","deliveryAddress":" Rua Direita 10, Aveiro ",
+                 "latitude":%s,"longitude":-8.6538,"createdAt":"2026-12-18T12:00:00.000Z","extra":1}
+                """.formatted(storeCode, latitude)).getBytes(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    @Requirement("HE-215")
+    void whenAnOrderArrives_thenItIsRecordedWithItsStoreAddressAndPosition() {
+        subscriber.handle("hipereats/orders", orderOf("AV", "40.6495"));
+
+        assertThat(orders)
+                .containsExactly(new NewDeliveryOrder(
+                        "ord-1",
+                        "AV",
+                        "Rua Direita 10, Aveiro",
+                        new GeoPosition(40.6495, -8.6538),
+                        Instant.parse("2026-12-18T12:00:00Z")));
+    }
+
+    @Test
+    @Requirement("HE-215")
+    void whenAnOrderIsInvalid_thenItIsDroppedWithoutError() {
+        assertThatNoException().isThrownBy(() -> {
+            subscriber.handle("hipereats/orders", orderOf("av lowercase", "40.6495"));
+            subscriber.handle("hipereats/orders", orderOf("AV", "91"));
+            subscriber.handle("hipereats/orders", orderOf("AV", "\"40.6\""));
+            subscriber.handle("hipereats/orders", "this is not json".getBytes(StandardCharsets.UTF_8));
+        });
+
+        assertThat(orders).isEmpty();
+        assertThat(useCase.received).isEmpty();
     }
 
     @Test
@@ -119,6 +162,7 @@ class MqttTelemetrySubscriberTest {
                 new TelemetryProperties(true, "tcp://localhost:1883", "test", Duration.ofSeconds(5)),
                 useCase,
                 (scooterCode, commandId) -> {},
+                order -> RecordDeliveryOrderUseCase.Result.RECORDED,
                 Clock.fixed(arrival, ZoneId.of("Europe/Lisbon")));
 
         dated.handle("hipereats/scooters/AV-01/telemetry", telemetryOf("AV-01"));

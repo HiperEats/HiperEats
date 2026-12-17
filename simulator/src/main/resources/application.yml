@@ -36,6 +36,15 @@ simulator:
     standard-max-km: 2
     long-range-max-km: 3
     range-margin: 1.2
+  # Order generator (HE-215): while the stores are open, one order per store every 3 min at peak
+  # (the peak hours of BR9) and every 15 min off-peak, the first one as soon as the store opens. Their
+  # distances follow the shares of "delivery" above; the platform computes each distance itself.
+  orders:
+    enabled: true
+    opening-hours: "10:00-23:00"
+    peaks: "11:30-14:30,19:00-22:00"
+    peak-interval: 3m
+    off-peak-interval: 15m
   # 3 stores with 10 scooters each, 7 standard and 3 long range (BR13, BR14).
   # Synthetic stores; the codes must match the scooters registered in the platform.
   # The list is replaced as a whole: to change it by environment variables, give every field of

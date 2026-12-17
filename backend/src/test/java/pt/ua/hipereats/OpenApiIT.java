@@ -77,7 +77,7 @@ class OpenApiIT {
                                     && !body.get("responses").has("201")) {
                         incomplete.add(name + ": no success status");
                     }
-                    if (!isLogIn(path.getKey()) && !body.get("responses").has("401")) {
+                    if (!isPublic(path.getKey(), body) && !body.get("responses").has("401")) {
                         incomplete.add(name + ": no 401");
                     }
                 }));
@@ -214,7 +214,7 @@ class OpenApiIT {
                 required.add(parameter.get("name").asString());
             }
         });
-        assertThat(required).containsExactlyInAnyOrder("available", "deliveryDistanceKm");
+        assertThat(required).containsExactlyInAnyOrder("available", "orderId");
     }
 
     @Test
@@ -243,6 +243,41 @@ class OpenApiIT {
         JsonNode operation = apiDocs().at("/paths/~1api~1v1~1charges/get");
 
         assertThat(operation.path("description").asString("")).contains("HE-206");
+    }
+
+    @Test
+    @Requirement("HE-873")
+    void whenTheApiDescriptionIsRequested_thenTheFiveGbfsRoutesAreListedAsPublicWithoutA401() {
+        JsonNode paths = apiDocs().get("paths");
+
+        List<String> wrong = new ArrayList<>();
+        for (String file :
+                List.of("gbfs", "system_information", "vehicle_types", "station_information", "station_status")) {
+            JsonNode operation = paths.path("/gbfs/" + file + ".json").path("get");
+            if (operation.isMissingNode()) {
+                wrong.add(file + ": not listed");
+                continue;
+            }
+            if (!operation.has("security") || !operation.get("security").isEmpty()) {
+                wrong.add(file + ": not marked public");
+            }
+            if (operation.path("responses").has("401")) {
+                wrong.add(file + ": has a 401");
+            }
+        }
+        assertThat(wrong).isEmpty();
+    }
+
+    @Test
+    @Requirement("HE-873")
+    void whenTheApiDescriptionIsRequested_thenTheProtectedOperationsStillHaveTheir401() {
+        JsonNode operation = apiDocs().at("/paths/~1api~1v1~1stores/get");
+
+        assertThat(operation.at("/responses/401/description").asString("")).isNotBlank();
+        assertThat(operation.path("security").isMissingNode()
+                        || !operation.get("security").isEmpty())
+                .as("a protected operation keeps the bearer token requirement")
+                .isTrue();
     }
 
     @Test
@@ -288,7 +323,11 @@ class OpenApiIT {
         return ref.isEmpty() ? schema : docs.at(ref.substring(1));
     }
 
-    private static boolean isLogIn(String path) {
-        return path.equals("/api/v1/sessions");
+    /** Logging in and the GBFS feed need no token: their operations ask for no security. */
+    private static boolean isPublic(String path, JsonNode operation) {
+        return path.equals("/api/v1/sessions")
+                || path.startsWith("/gbfs/")
+                        && operation.has("security")
+                        && operation.get("security").isEmpty();
     }
 }

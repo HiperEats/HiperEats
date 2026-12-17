@@ -15,4 +15,12 @@ public interface AvailableScootersQuery {
      * @param courierEmail the email of the courier's account
      */
     List<AvailableScooter> availableFor(String courierEmail, BigDecimal deliveryDistanceKm);
+
+    /**
+     * As {@link #availableFor}, for the distance of a delivery order of the courier's store (HE-215).
+     *
+     * @throws pt.ua.hipereats.application.OrderNotFoundException if there is no such order
+     * @throws pt.ua.hipereats.application.OrderOfAnotherStoreException if it is for another store
+     */
+    List<AvailableScooter> availableForOrder(String courierEmail, long orderId);
 }

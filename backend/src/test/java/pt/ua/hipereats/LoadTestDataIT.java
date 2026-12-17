@@ -93,6 +93,14 @@ class LoadTestDataIT {
                 .single();
     }
 
+    private void order(String externalId, long store) {
+        jdbc.sql("INSERT INTO delivery_orders (external_id, store_id, delivery_address, latitude, longitude,"
+                        + " distance_km, created_at) VALUES (:id, :store, 'Rua B', 40.65, -8.65, 1.5, now())")
+                .param("id", externalId)
+                .param("store", store)
+                .update();
+    }
+
     /** A use in progress of the courier on the scooter, in a shift of now. */
     private void useInProgress(long courier, String scooter) {
         long shift = jdbc.sql("INSERT INTO shifts (courier_id, starts_at, ends_at)"
@@ -123,7 +131,7 @@ class LoadTestDataIT {
     }
 
     @Test
-    @DisplayName("reset.sql creates the store, its 50 available scooters and its 50 couriers on shift")
+    @DisplayName("reset.sql creates the store, its 50 available scooters, its 50 couriers on shift and 50 open orders")
     void whenThereIsNoLoadTestData_thenResetCreatesIt() throws IOException {
         run("reset.sql");
 
@@ -134,6 +142,9 @@ class LoadTestDataIT {
                 .isEqualTo(50);
         assertThat(count("SELECT count(*) FROM shifts h JOIN user_accounts a ON a.id = h.courier_id"
                         + " WHERE a.email LIKE 'load.courier%' AND h.starts_at < now() AND h.ends_at > now()"))
+                .isEqualTo(50);
+        assertThat(count("SELECT count(*) FROM delivery_orders o JOIN stores t ON t.id = o.store_id"
+                        + " WHERE t.name = 'Load test' AND o.booking_id IS NULL AND o.distance_km = 1.50"))
                 .isEqualTo(50);
     }
 
@@ -149,6 +160,8 @@ class LoadTestDataIT {
         assertThat(state("LT-01")).isEqualTo("AVAILABLE");
         assertThat(count("SELECT count(*) FROM bookings WHERE scooter_code = 'LT-01'"))
                 .isZero();
+        assertThat(count("SELECT count(*) FROM delivery_orders WHERE external_id LIKE 'load-test-%'"))
+                .isEqualTo(50);
     }
 
     @Test
@@ -161,6 +174,8 @@ class LoadTestDataIT {
         long lookalike = courier("load.courier99@demo.hipereats.test", other);
         long otherCourier = courier("load.courierab@demo.hipereats.test", other);
         useInProgress(lookalike, "AV-01");
+        order("load-test-99", other);
+        order("load-test-1a", other);
 
         run("reset.sql");
         run("clean.sql");
@@ -176,6 +191,9 @@ class LoadTestDataIT {
                 .isZero();
         assertThat(count("SELECT count(*) FROM scooters WHERE code ~ '^LT-[0-9]{2}$'"))
                 .isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM delivery_orders WHERE store_id = " + other))
+                .isEqualTo(2);
+        assertThat(count("SELECT count(*) FROM delivery_orders")).isEqualTo(2);
     }
 
     @Test
@@ -223,5 +241,20 @@ class LoadTestDataIT {
 
         assertThat(count("SELECT count(*) FROM scooters")).isEqualTo(1);
         assertThat(count("SELECT count(*) FROM user_accounts")).isZero();
+    }
+
+    @Test
+    @DisplayName("reset.sql stops without a change when an order load-test-1 to 50 belongs to another store")
+    void whenAnotherStoreHasALoadTestOrder_thenResetStopsWithoutAChange() {
+        long other = store("Aveiro");
+        order("load-test-7", other);
+
+        assertThatThrownBy(() -> run("reset.sql"))
+                .isInstanceOf(DataAccessException.class)
+                .hasMessageContaining("load-test-7");
+
+        assertThat(count("SELECT count(*) FROM delivery_orders WHERE store_id = " + other))
+                .isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM stores")).isEqualTo(1);
     }
 }

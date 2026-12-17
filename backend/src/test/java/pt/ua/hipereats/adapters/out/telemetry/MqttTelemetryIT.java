@@ -3,6 +3,7 @@ package pt.ua.hipereats.adapters.out.telemetry;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -30,6 +32,7 @@ import pt.ua.hipereats.adapters.out.persistence.InMemoryTelemetryRepository;
 import pt.ua.hipereats.application.BackgroundFaultReporter;
 import pt.ua.hipereats.application.TelemetryService;
 import pt.ua.hipereats.application.port.in.AcknowledgeUnlockUseCase;
+import pt.ua.hipereats.application.port.in.RecordDeliveryOrderUseCase;
 import pt.ua.hipereats.application.port.in.RecordTelemetryUseCase;
 import pt.ua.hipereats.application.port.in.ReportFaultUseCase;
 import pt.ua.hipereats.application.port.in.ScooterTelemetryQuery;
@@ -72,6 +75,9 @@ class MqttTelemetryIT {
     private AcknowledgeUnlockUseCase acknowledgeUnlock;
 
     @Autowired
+    private RecordDeliveryOrderUseCase recordOrder;
+
+    @Autowired
     private ReportFaultUseCase reportFault;
 
     @Autowired
@@ -93,7 +99,8 @@ class MqttTelemetryIT {
         subscriber = new MqttTelemetrySubscriber(
                 new TelemetryProperties(true, brokerUrl(), "test-backend", Duration.ofSeconds(1)),
                 recordTelemetry,
-                acknowledgeUnlock);
+                acknowledgeUnlock,
+                recordOrder);
         subscriber.start();
         simulator = new MqttClient(brokerUrl(), "test-simulator-" + UUID.randomUUID(), new MemoryPersistence());
         simulator.connect();
@@ -140,6 +147,41 @@ class MqttTelemetryIT {
     }
 
     @Test
+    @Requirement("HE-215")
+    void whenTheGeneratorPublishesAnOrder_thenItIsStoredWithTheDistanceFromItsStore() throws Exception {
+        JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        Long storeId = jdbc.queryForObject(
+                "INSERT INTO stores (name, fleet_capacity, latitude, longitude)"
+                        + " VALUES ('Order store', 10, 40.6405, -8.6538) RETURNING id",
+                Long.class);
+        jdbc.update(
+                "INSERT INTO scooters (code, type, state, store_id) VALUES ('OR-01', 'STANDARD', 'AVAILABLE', ?)",
+                storeId);
+        String orderId = "it-" + UUID.randomUUID();
+        // 0.009 degrees of latitude north of the store: 1.0007 km.
+        String order = """
+                {"orderId":"%s","storeCode":"OR","deliveryAddress":"Rua Direita 10, Aveiro",
+                 "latitude":40.6495,"longitude":-8.6538,"createdAt":"2026-12-18T12:00:00.000Z"}
+                """.formatted(orderId);
+        MqttMessage message = new MqttMessage(order.getBytes(StandardCharsets.UTF_8));
+        message.setQos(1);
+        simulator.publish("hipereats/orders", message);
+        // MQTT QoS 1 may deliver it twice: it is stored once.
+        simulator.publish("hipereats/orders", message);
+
+        String count = "SELECT count(*) FROM delivery_orders WHERE external_id = ?";
+        waitUntil(() -> jdbc.queryForObject(count, Integer.class, orderId) > 0);
+        Thread.sleep(300);
+        assertThat(jdbc.queryForObject(count, Integer.class, orderId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                        "SELECT distance_km FROM delivery_orders WHERE external_id = ?", BigDecimal.class, orderId))
+                .isEqualByComparingTo("1.00");
+        assertThat(jdbc.queryForObject(
+                        "SELECT store_id FROM delivery_orders WHERE external_id = ?", Long.class, orderId))
+                .isEqualTo(storeId);
+    }
+
+    @Test
     void whenInvalidMessageArrives_thenItIsDroppedAndTheStreamGoesOn() throws Exception {
         publish("AV-02", "this is not json");
         publish("AV-02", """
@@ -175,7 +217,8 @@ class MqttTelemetryIT {
         subscriber = new MqttTelemetrySubscriber(
                 new TelemetryProperties(true, brokerUrl(), "test-backend", Duration.ofSeconds(1)),
                 service,
-                acknowledgeUnlock);
+                acknowledgeUnlock,
+                recordOrder);
         subscriber.start();
         waitUntil(subscriber::isSubscribed);
 

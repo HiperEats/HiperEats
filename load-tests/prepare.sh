@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Data of the k6 load test (HE-475): a store of its own with 50 available scooters and 50 couriers on
-# shift. Run it before every run, on the machine where the stack runs: each run leaves the scooters in
-# use. It only touches its own store, scooters (LT-01 to LT-50) and couriers (load.courier01 to 50), and
-# stops before any change when one of those names belongs to someone else (sql/check.sql, HE-863).
+# Data of the k6 load test (HE-475): a store of its own with 50 available scooters, 50 couriers on
+# shift and 50 open delivery orders (HE-215). Run it before every run, on the machine where the stack
+# runs: each run leaves the scooters in use. It only touches its own store, scooters (LT-01 to LT-50),
+# couriers (load.courier01 to 50) and orders (load-test-1 to 50), and stops before any change when one
+# of those names belongs to someone else (sql/check.sql, HE-863).
 #
 #   ./prepare.sh          create or reset the data
 #   ./prepare.sh clean    delete it, for example before a demo
@@ -71,7 +72,7 @@ log_in_last_courier() {
 # At most 24 tries: Keycloak locks an account after 30 failed ones.
 for _ in $(seq 24); do
   if log_in_last_courier; then
-    echo "Ready: 50 couriers on shift until $(date -d '+2 hours' +%H:%M) and 50 available scooters."
+    echo "Ready: 50 couriers on shift until $(date -d '+2 hours' +%H:%M), 50 available scooters and 50 open orders until $(date -d '+1 hour' +%H:%M)."
     exit 0
   fi
   sleep 5

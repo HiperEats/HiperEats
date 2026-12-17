@@ -1,6 +1,7 @@
 package pt.ua.hipereats.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.math.BigDecimal;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import pt.ua.hipereats.application.port.in.AvailableScooter;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
@@ -38,6 +40,37 @@ class ScooterDiscoveryServiceTest {
     private static final String NO_STORE = "nostore@example.test";
 
     /** Scooters kept in memory; the query on PostgreSQL is covered by the HE-31 scenarios. */
+    /** HE-215: the courier lists the scooters for a delivery order of their store, with its distance. */
+    @Nested
+    @Requirement("HE-215")
+    class ForADeliveryOrder {
+
+        @Test
+        void whenTheCourierListsForAnOrder_thenTheOrdersDistanceIsUsed() {
+            scooter("AV-01", ScooterType.STANDARD, ScooterState.AVAILABLE, AVEIRO, 80);
+            scooter("AV-08", ScooterType.LONG_RANGE, ScooterState.AVAILABLE, AVEIRO, 80);
+            long order = orders.add(AVEIRO, "Rua de Aveiro 5", "2.50");
+
+            // BR14: a standard scooter serves up to 2 km, so only the long-range one is listed.
+            assertThat(service.availableForOrder(RITA, order))
+                    .extracting(AvailableScooter::code)
+                    .containsExactly("AV-08");
+        }
+
+        @Test
+        void whenTheOrderDoesNotExist_thenNotFound() {
+            assertThatThrownBy(() -> service.availableForOrder(RITA, 999L)).isInstanceOf(OrderNotFoundException.class);
+        }
+
+        @Test
+        void whenTheOrderIsOfAnotherStore_thenRefused() {
+            long order = orders.add(ILHAVO, "Rua de Ilhavo 5", "1");
+
+            assertThatThrownBy(() -> service.availableForOrder(RITA, order))
+                    .isInstanceOf(OrderOfAnotherStoreException.class);
+        }
+    }
+
     private static final class InMemoryScooters implements ScooterRepository {
         private final List<Scooter> scooters = new ArrayList<>();
 
@@ -133,10 +166,12 @@ class ScooterDiscoveryServiceTest {
     private final InMemoryScooters scooters = new InMemoryScooters();
     private final InMemoryTelemetry telemetry = new InMemoryTelemetry();
     private final InMemoryAccounts accounts = new InMemoryAccounts();
+    private final InMemoryDeliveryOrders orders = new InMemoryDeliveryOrders();
     private final ScooterDiscoveryService service = new ScooterDiscoveryService(
             scooters,
             telemetry,
             accounts,
+            orders,
             new RangeRule(new BigDecimal("25"), new BigDecimal("50"), new BigDecimal("1.2")),
             new ScooterTypeRule(new BigDecimal("2")));
 
