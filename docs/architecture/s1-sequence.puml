@@ -1,0 +1,80 @@
+@startuml
+skinparam dpi 140
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+autonumber
+actor Courier
+participant "Web UI" as UI
+box "Backend platform" #F4F4F4
+participant "REST API\n(inbound adapter)" as API
+participant "Booking and\nfleet services" as SVC
+participant "MQTT adapters" as MQ
+participant "Payment\nadapter" as PAY
+end box
+database Database as DB
+queue "MQTT broker" as BRK
+participant "Fleet simulator\n(scooter)" as SIM
+participant "Stripe\n(test mode)" as STR
+
+== Pick a delivery and a scooter ==
+SIM -> BRK : new delivery order (hipereats/orders)
+BRK -> MQ : order
+MQ -> SVC : store the order
+SVC -> DB : delivery order (address, distance)
+Courier -> UI : open the deliveries of the store
+UI -> API : GET /api/v1/orders?open=true
+API --> UI : 200 + open orders
+Courier -> UI : pick an order
+UI -> API : GET /api/v1/scooters?available=true&orderId={id}
+API -> SVC : scooters for the order
+SVC -> DB : available scooters of the store,\nof a type and range for its distance [BR1, BR14]
+DB --> SVC : scooters
+SVC --> API : list
+API --> UI : 200 + scooters (type, battery)
+
+== Start the use ==
+Courier -> UI : start a use with scooter X
+UI -> API : POST /api/v1/bookings\n{scooterCode, orderId}
+API -> SVC : start use
+SVC -> SVC : check store [BR6], shift [BR3], active booking [BR4],\nradius [BR2], type [BR14], range [BR1]
+SVC -> DB : lock scooter row, set IN_USE,\nsave booking, assign the order
+SVC -> MQ : unlock scooter X [BR12]
+MQ -> BRK : unlock command (…/X/commands)
+SVC --> API : booking started
+API --> UI : 201 Created
+UI --> Courier : scooter unlocking, go
+BRK -> SIM : unlock command
+SIM -> BRK : acknowledgement (…/X/acks)
+BRK -> MQ : acknowledgement
+MQ -> SVC : acknowledgement
+SVC -> DB : command ACKNOWLEDGED\n(resent while unacknowledged)
+
+== During the trip ==
+loop every few seconds
+  SIM -> BRK : telemetry (battery, position, lock state, fault)
+  BRK -> MQ : telemetry
+  MQ -> SVC : telemetry reading
+  SVC -> SVC : keep the latest reading\nof the scooter (in memory)
+  SVC -> DB : distance of the use;\nfault or low-battery alert, if any
+end
+
+== End the use ==
+Courier -> SIM : lock the scooter at the store
+SIM -> BRK : telemetry (locked, position)
+BRK -> MQ : telemetry
+MQ -> SVC : telemetry reading (latest kept in memory)
+Courier -> UI : end the use
+UI -> API : PATCH /api/v1/bookings/{id}\n{"status": "ENDED"}
+API -> SVC : end use
+SVC -> SVC : locked inside the parking area of its store [BR6, BR12];\ncompute overtime [BR7]
+SVC -> DB : end booking; overtime charge; scooter AVAILABLE,\nor MAINTENANCE with a ticket if problem, fault or low battery [BR8]
+opt overtime beyond the grace period
+  SVC -> PAY : charge the chain [BR7]
+  PAY -> STR : create payment (test mode)
+  STR --> PAY : payment reference
+  PAY --> SVC : charge PAID (or FAILED)
+end
+SVC --> API : booking ended
+API --> UI : 200 OK + overtime charge
+UI --> Courier : use ended
+@enduml

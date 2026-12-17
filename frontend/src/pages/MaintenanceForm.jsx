@@ -70,7 +70,7 @@ export default function MaintenanceForm({ busy, onSend, onCancel }) {
         <button type="submit" disabled={busy} data-testid="maintenance-submit">
           Send
         </button>
-        <button type="button" disabled={busy} onClick={onCancel} data-testid="maintenance-cancel">
+        <button type="button" disabled={busy} onClick={onCancel} className="secondary" data-testid="maintenance-cancel">
           Cancel
         </button>
       </div>

@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.ua.hipereats.application.port.in.AvailableScooter;
 import pt.ua.hipereats.application.port.in.AvailableScootersQuery;
+import pt.ua.hipereats.application.port.out.DeliveryOrderRepository;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
 import pt.ua.hipereats.application.port.out.TelemetryRepository;
 import pt.ua.hipereats.application.port.out.UserAccountRepository;
@@ -26,11 +27,13 @@ public class ScooterDiscoveryService implements AvailableScootersQuery {
     private final UserAccountRepository accounts;
     private final RangeRule rangeRule;
     private final ScooterTypeRule typeRule;
+    private final BookingOrders orders;
 
     public ScooterDiscoveryService(
             ScooterRepository scooters,
             TelemetryRepository telemetry,
             UserAccountRepository accounts,
+            DeliveryOrderRepository orders,
             RangeRule rangeRule,
             ScooterTypeRule typeRule) {
         this.scooters = scooters;
@@ -38,6 +41,7 @@ public class ScooterDiscoveryService implements AvailableScootersQuery {
         this.accounts = accounts;
         this.rangeRule = rangeRule;
         this.typeRule = typeRule;
+        this.orders = new BookingOrders(orders);
     }
 
     @Override
@@ -53,6 +57,14 @@ public class ScooterDiscoveryService implements AvailableScootersQuery {
                 .filter(scooter -> rangeRule.covers(scooter.type(), scooter.batteryPercent(), deliveryDistanceKm))
                 .sorted(Comparator.comparing(AvailableScooter::code))
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AvailableScooter> availableForOrder(String courierEmail, long orderId) {
+        UserAccount courier = accounts.findByEmail(UserAccount.normalizeEmail(courierEmail))
+                .orElseThrow(() -> new OrderOfAnotherStoreException(orderId));
+        return availableFor(courierEmail, orders.readFor(courier, orderId).distanceKm());
     }
 
     /** The scooter with its latest reported battery, or empty if it has not reported yet. */

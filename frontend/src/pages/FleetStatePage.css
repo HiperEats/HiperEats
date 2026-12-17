@@ -1,190 +1,166 @@
-/* Fleet state per store (HE-61): one card per store, counts on top, the two lists below. */
-
-.fleet-page {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.fleet-page > h2 {
-  margin-bottom: 0;
-}
-
 .fleet-store {
-  border: 1px solid #d0d7de;
-  border-radius: 0.75rem;
-  padding: 1rem;
-  background: #f6f8fa;
+  container-type: inline-size;
+  display: grid;
+  gap: var(--s4);
+}
+
+.fleet-store-header,
+.fleet-store-header h3,
+.fleet-list h4,
+.fleet-count dt {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
 }
 
 .fleet-store-header {
-  display: flex;
-  align-items: baseline;
   justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
 }
 
-.fleet-store h3 {
-  margin: 0;
+.fleet-store-header h3 {
+  gap: var(--s3);
 }
 
-.fleet-total {
-  color: #59636e;
-  font-size: 0.9rem;
+.fleet-store-header svg {
+  background: var(--tint);
+  color: var(--primary);
+  padding: var(--s2);
+  width: var(--s10);
+  height: var(--s10);
+  border-radius: var(--r);
+}
+
+/* Segments share colours with their labels. The row below carries the exact counts. */
+.fleet-breakdown {
+  display: flex;
+  height: var(--s3);
+  overflow: hidden;
+  border-radius: var(--pill);
+  background: var(--line);
+}
+
+.fleet-breakdown span {
+  background: var(--state);
+}
+
+.fleet-count-available {
+  --state: color-mix(in srgb, var(--success), var(--accent) 35%);
+}
+.fleet-count-reserved {
+  --state: var(--info);
+}
+.fleet-count-in_use {
+  --state: var(--primary);
+}
+.fleet-count-maintenance {
+  --state: color-mix(in srgb, var(--warning), var(--warning-bg) 25%);
+}
+.fleet-count-inactive {
+  --state: var(--control-line);
 }
 
 .fleet-counts {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.5rem;
-  margin: 0 0 1rem;
-}
-
-.fleet-count {
-  background: #ffffff;
-  border: 1px solid #d0d7de;
-  border-left-width: 4px;
-  border-radius: 0.5rem;
-  padding: 0.5rem 0.75rem;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--s2);
 }
 
 .fleet-count dt {
-  font-size: 0.8rem;
-  color: #59636e;
+  color: var(--muted);
+  font-size: var(--sm);
+}
+
+.fleet-count dt::before {
+  content: '';
+  border-radius: var(--pill);
+  width: var(--s2);
+  height: var(--s2);
+  background: var(--state);
 }
 
 .fleet-count dd {
-  margin: 0;
-  font-size: 1.5rem;
-  font-weight: 700;
-}
-
-/* A state with no scooter fades, so that the states with scooters stand out. The grey still has a
-   contrast of 4.5:1 on white (WCAG 2.1 AA, checked by axe in HE-479). */
-.fleet-count.fleet-count-zero {
-  border-left-color: #d0d7de;
-}
-
-.fleet-count-zero dt,
-.fleet-count-zero dd {
-  color: #6e7781;
+  font: 700 var(--xxl)/1.2 var(--title);
 }
 
 .fleet-count-zero dd {
+  color: var(--muted);
   font-weight: 400;
-}
-
-/* On a phone the five states share one row: smaller padding and labels. */
-@media (max-width: 40rem) {
-  .fleet-counts {
-    gap: 0.25rem;
-  }
-
-  .fleet-store {
-    padding: 0.75rem;
-  }
-
-  .fleet-count {
-    padding: 0.35rem;
-  }
-
-  .fleet-count dt {
-    font-size: 0.65rem;
-    white-space: nowrap;
-  }
-
-  /* "Maintenance" does not fit: show "Maint." and keep the full name for screen readers. */
-  .fleet-label-full {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .fleet-count .fleet-label-short {
-    display: inline;
-  }
-
-  .fleet-count dd {
-    font-size: 1.25rem;
-  }
-}
-
-.fleet-label-short {
-  display: none;
-}
-
-.fleet-count-available {
-  border-left-color: #1a7f37;
-}
-.fleet-count-reserved {
-  border-left-color: #0969da;
-}
-.fleet-count-in_use {
-  border-left-color: #8250df;
-}
-.fleet-count-maintenance {
-  border-left-color: #bc4c00;
-}
-.fleet-count-inactive {
-  border-left-color: #8c959f;
 }
 
 .fleet-lists {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--pad);
+  border-top: 1px solid var(--line);
+  padding-top: var(--s4);
 }
 
 .fleet-list h4 {
-  margin: 0 0 0.5rem;
-  font-size: 0.95rem;
+  font-size: var(--md);
+  margin-bottom: var(--s3);
+}
+
+.fleet-list h4 svg {
+  color: var(--primary);
 }
 
 .fleet-list ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  display: grid;
+  gap: var(--s2);
 }
 
 .fleet-list li {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: baseline;
-  gap: 0.5rem;
-  background: #ffffff;
-  border: 1px solid #d0d7de;
-  border-radius: 0.5rem;
-  padding: 0.4rem 0.75rem;
+  gap: var(--s3);
+  padding: var(--s3);
+  background: var(--canvas);
+  border-radius: var(--r);
 }
 
-.fleet-code {
-  font-weight: 600;
-}
-
-.fleet-meta {
-  color: #59636e;
-  font-size: 0.85rem;
-}
-
+.fleet-code,
 .fleet-battery {
-  margin-left: auto;
-  font-weight: 600;
-  color: #59636e;
+  font-size: var(--sm);
+  font-weight: 650;
+}
+
+.fleet-meta,
+.fleet-empty {
+  font-size: var(--sm);
+  color: var(--muted);
 }
 
 .fleet-battery-low {
-  font-weight: 700;
-  color: #a40e26;
+  color: var(--danger);
 }
 
-.fleet-empty {
-  margin: 0;
-  color: #59636e;
-  font-size: 0.9rem;
+@container (max-width: 39rem) {
+  .fleet-counts {
+    grid-template-columns: 1fr;
+    gap: var(--s1);
+  }
+
+  .fleet-count {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .fleet-count dd {
+    font-size: var(--lg);
+  }
+}
+
+@container (max-width: 23rem) {
+  .fleet-list li {
+    grid-template-columns: 1fr auto;
+    gap: var(--s1);
+  }
+
+  .fleet-meta {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
 }

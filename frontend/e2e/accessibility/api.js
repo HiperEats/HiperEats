@@ -160,6 +160,12 @@ export const TECHNOLOGY_METRICS = {
   ],
 }
 
+/** The open delivery orders of the courier's store (HE-215). */
+export const OPEN_ORDERS = [
+  { id: 7, deliveryAddress: 'Rua Direita 10, Aveiro', deliveryDistanceKm: 1.5, createdAt: '2026-12-18T12:00:00Z' },
+  { id: 8, deliveryAddress: 'Rua Nova 3, Aveiro', deliveryDistanceKm: 2.9, createdAt: '2026-12-18T12:01:00Z' },
+]
+
 export const AVAILABLE_SCOOTERS = [
   { code: 'AV-01', type: 'STANDARD', batteryPercent: 80 },
   { code: 'AV-08', type: 'LONG_RANGE', batteryPercent: 35 },
@@ -356,11 +362,11 @@ export async function stubApi(page, answers = {}) {
 }
 
 /** Opens the app logged in with this role: the session the log-in page keeps (HE-184). */
-export async function logInAs(page, role) {
+export async function logInAs(page, role, email = 'user@example.test') {
   const session = {
     accessToken: `token-of-${role}`,
     expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
-    email: 'user@example.test',
+    email,
     role,
   }
   await page.addInitScript((value) => {
