@@ -1,0 +1,146 @@
+@startuml
+skinparam dpi 200
+skinparam shadowing false
+hide empty methods
+hide circle
+skinparam classAttributeIconSize 0
+
+enum Role {
+  COURIER
+  TECHNICIAN
+  OPERATOR
+  CHAIN_MANAGER
+  ADMIN
+}
+enum ScooterState {
+  INACTIVE
+  AVAILABLE
+  RESERVED
+  IN_USE
+  MAINTENANCE
+  RETIRED
+}
+enum ScooterType {
+  STANDARD
+  LONG_RANGE
+}
+enum ChargeType {
+  OVERTIME
+  DAMAGE
+}
+
+class HypermarketChain {
+  name
+}
+class RulesOfUse {
+  reservationValidity «configurable»
+  lowBatteryAlertLevel «configurable»
+  batteryMargin
+  deliveryRadius
+  maxUseDuration
+  gracePeriod
+  overtimeFee
+  slaTimes
+  peakHours
+  kmIncludedPerScooter
+  pricePerExtraKm
+}
+class Store {
+  name
+  address
+  location
+  fleetCapacity
+}
+class UserAccount {
+  email
+  name
+  role: Role
+  active
+}
+class Shift {
+  start
+  end
+}
+class Scooter {
+  code
+  type: ScooterType
+  state: ScooterState
+  batteryLevel
+  position
+  locked
+}
+class TelemetryReading {
+  timestamp
+  batteryLevel
+  position
+  locked
+  fault
+}
+class UnlockCommand {
+  firstSentAt
+  lastSentAt
+  attempts
+  status: PENDING | ACKNOWLEDGED | UNACKNOWLEDGED
+}
+class "DeliveryOrder" as DeliveryOrder <<simulated>> {
+  deliveryAddress
+  distanceKm
+  createdAt
+}
+class Booking {
+  status: RESERVED | IN_USE | EXPIRED | ENDED | CANCELLED
+  reservedAt
+  reservedUntil
+  startedAt
+  endedAt
+  deliveryDistanceKm
+  overtimeCharge
+  problem
+}
+class MaintenanceTicket {
+  reason: LOW_BATTERY | FAULT | OPERATOR_REPORT | COURIER_REPORT
+  description
+  status: OPEN | ASSIGNED | RESOLVED
+  openedAt
+  dueAt
+  resolvedAt
+  damage
+}
+class Charge {
+  type: ChargeType
+  amount
+  status: PENDING | PAID | FAILED
+  stripeReference
+}
+class "UsageReport" as UsageReport <<computed>> {
+  period
+  kilometres
+  timeInUse
+  usesPerDay
+  utilization
+  availability
+  timeToRepair
+  kmAbovePlan
+  costAbovePlan
+}
+
+HypermarketChain "1" *-- "1..*" Store
+HypermarketChain "1" -- "1" RulesOfUse : sets >
+Store "1" o-- "0..*" Scooter : fixed fleet >
+Store "1" -- "0..*" UserAccount : employs >
+Store "1" -- "0..*" DeliveryOrder : receives >
+Store "1" -- "0..*" UsageReport : summarised in >
+UserAccount "1" *-- "0..*" Shift : courier works >
+UserAccount "1" -- "0..*" Booking : courier makes >
+Booking "0..*" -- "1" Scooter : for >
+Booking "0..1" -- "1" DeliveryOrder : serves >
+Booking "0..*" -- "1" Shift : within >
+Scooter "1" *-- "0..*" TelemetryReading : reports >
+UnlockCommand "0..*" -- "1" Scooter : sent to >
+Scooter "1" -- "0..*" MaintenanceTicket
+MaintenanceTicket "0..*" -- "0..1" UserAccount : assigned to (technician) >
+Booking "0..1" -- "0..1" MaintenanceTicket : opens >
+Charge "0..1" -- "1" Booking : overtime >
+Charge "0..1" -- "1" MaintenanceTicket : damage >
+Charge "0..*" -- "1" HypermarketChain : billed to >
+@enduml
