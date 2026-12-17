@@ -118,7 +118,10 @@ public class SeeAvailableScootersSteps {
     @When("the courier asks for the available scooters for a delivery {bigdecimal} km away")
     public void theCourierAsksForTheAvailableScooters(BigDecimal distanceKm) {
         listed = client.get()
-                .uri("/api/v1/scooters?available=true&deliveryDistanceKm={km}", distanceKm.toPlainString())
+                .uri(
+                        "/api/v1/scooters?available=true&orderId={order}",
+                        // HE-215: the distance is the one of a delivery order of the courier's store.
+                        data.addOrder(store(courierStore), "Rua Direita 10, Aveiro", distanceKm, clock.instant()))
                 .header("Authorization", "Bearer " + accounts.accessToken())
                 .exchange()
                 .expectStatus()

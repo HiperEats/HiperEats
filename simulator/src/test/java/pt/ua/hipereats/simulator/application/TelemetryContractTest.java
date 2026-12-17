@@ -51,4 +51,19 @@ class TelemetryContractTest {
 
         assertThat(command).isEqualTo(new ScooterCommand("cmd-1", "UNLOCK", "2026-11-25T19:40:00Z"));
     }
+
+    @Test
+    void whenOrderSerialized_thenItHasExactlyTheContractFields() {
+        DeliveryOrderMessage order = new DeliveryOrderMessage(
+                "ord-1", "AV", "Rua Nova 12, Aveiro", 40.6495, -8.6538, "2026-12-18T12:00:00.000Z");
+
+        JsonNode node = json.readTree(json.writeValueAsString(order));
+
+        assertThat(node.propertyNames())
+                .containsExactlyInAnyOrder(
+                        "orderId", "storeCode", "deliveryAddress", "latitude", "longitude", "createdAt");
+        assertThat(node.get("storeCode").asString()).isEqualTo("AV");
+        assertThat(node.get("latitude").isNumber()).isTrue();
+        assertThat(node.get("createdAt").asString()).isEqualTo("2026-12-18T12:00:00.000Z");
+    }
 }

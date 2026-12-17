@@ -9,3 +9,8 @@ services:
       SIMULATOR_TELEMETRYINTERVAL: 1s
       # No random faults: a fault would send the scooter of the test to maintenance (BR8).
       SIMULATOR_FAULTPROBABILITY: 0
+      # HE-215: an order per store every 5 s, at any time of the day, so that the courier test always
+      # has one to book.
+      SIMULATOR_ORDERS_OPENINGHOURS: "00:00-23:59"
+      SIMULATOR_ORDERS_PEAKINTERVAL: 5s
+      SIMULATOR_ORDERS_OFFPEAKINTERVAL: 5s

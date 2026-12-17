@@ -1,3 +1,4 @@
+import { TableRegion } from '../components/UI'
 import { useEffect, useState } from 'react'
 import { apiFetch, problemMessage } from '../api/client'
 import './TechnologyMetricsPage.css'
@@ -30,29 +31,31 @@ function statusOf(metric) {
 
 function MetricTable({ title, metrics }) {
   return (
-    <table className="metrics-table">
-      <caption>{title}</caption>
-      <thead>
-        <tr>
-          <th scope="col">Metric</th>
-          <th scope="col">Value</th>
-          <th scope="col">SLO</th>
-          <th scope="col">Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        {metrics.map((metric) => (
-          <tr key={metric.id} className={metric.aboveSlo ? 'metric-above-slo' : undefined}>
-            <th scope="row">{metric.name}</th>
-            <td data-testid="metric-value">{formatValue(metric)}</td>
-            <td data-testid="metric-slo">{`${metric.slo}: ≤ ${formatNumber(metric.limit)} ${metric.unit}`}</td>
-            <td data-testid="metric-status" className="metric-status">
-              {statusOf(metric)}
-            </td>
+    <TableRegion label={title}>
+      <table className="metrics-table">
+        <caption>{title}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Metric</th>
+            <th scope="col">Value</th>
+            <th scope="col">SLO</th>
+            <th scope="col">Status</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {metrics.map((metric) => (
+            <tr key={metric.id} className={metric.aboveSlo ? 'metric-above-slo' : undefined}>
+              <th scope="row">{metric.name}</th>
+              <td data-testid="metric-value">{formatValue(metric)}</td>
+              <td data-testid="metric-slo">{`${metric.slo}: ≤ ${formatNumber(metric.limit)} ${metric.unit}`}</td>
+              <td data-testid="metric-status" className="metric-status">
+                {statusOf(metric)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TableRegion>
   )
 }
 

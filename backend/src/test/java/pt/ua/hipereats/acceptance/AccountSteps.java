@@ -224,7 +224,7 @@ public class AccountSteps {
                 .uri("/api/v1/rules")
                 .header("Authorization", "Bearer " + accessToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("reservationValidityMinutes", 10))
+                .body(Map.of("reservationValidityMinutes", 10, "lowBatteryAlertLevelPercent", 15))
                 .exchange();
     }
 

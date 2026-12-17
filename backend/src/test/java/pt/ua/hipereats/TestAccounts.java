@@ -76,7 +76,11 @@ public class TestAccounts {
     /** Deletes every account of the platform and every user of the Keycloak realm. */
     public void deleteAll() {
         // An assigned ticket refers to its technician (HE-202), and the platform never deletes an account
-        // that is referred to, so the tickets of the technicians go first.
+        // that is referred to, so the tickets of the technicians go first. A damage charge refers to its ticket and
+        // the database keeps the ticket while the charge exists (HE-203), so the charges of those tickets go first.
+        jdbc.sql("DELETE FROM charges WHERE maintenance_ticket_id IN"
+                        + " (SELECT id FROM maintenance_tickets WHERE technician_id IS NOT NULL)")
+                .update();
         jdbc.sql("DELETE FROM maintenance_tickets WHERE technician_id IS NOT NULL")
                 .update();
         jdbc.sql("DELETE FROM user_accounts").update();

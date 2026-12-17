@@ -44,6 +44,8 @@ services:
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
       # Stripe test key of the chain's charges (HE-204). While it is empty the charges are FAILED.
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      # Contact that the public GBFS feed publishes in system_information.json (HE-873).
+      GBFS_CONTACT_EMAIL: ${GBFS_CONTACT_EMAIL:-hipereats@example.com}
       # Telemetry adapter (HE-51): broker that carries the scooters' telemetry.
       HIPEREATS_TELEMETRY_BROKERURL: tcp://mosquitto:1883
     ports:

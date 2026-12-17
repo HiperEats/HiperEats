@@ -1,5 +1,6 @@
 package pt.ua.hipereats.application.port.out;
 
+import pt.ua.hipereats.domain.fleet.ScooterType;
 import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
 
 /**
@@ -8,5 +9,7 @@ import pt.ua.hipereats.domain.maintenance.MaintenanceTicket;
  * @param storeName      the store of the scooter
  * @param technicianName the name of the technician, or their email when the account has no name; null
  *                       while the ticket is not assigned
+ * @param scooterType    the type of the scooter, which sets its damage charge (BR11)
  */
-public record TicketAtStore(MaintenanceTicket ticket, String storeName, String technicianName) {}
+public record TicketAtStore(
+        MaintenanceTicket ticket, String storeName, String technicianName, ScooterType scooterType) {}

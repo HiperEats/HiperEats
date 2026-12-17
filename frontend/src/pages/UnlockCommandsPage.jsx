@@ -79,7 +79,7 @@ export default function UnlockCommandsPage({ title }) {
       {unlocks?.length > 0 && (
         <ol className="tickets" aria-labelledby={titleId}>
           {unlocks.map((unlock) => (
-            <li key={unlock.scooterCode} className="ticket">
+            <li key={unlock.scooterCode} className="ticket panel">
               <div className="ticket-header">
                 <span className="ticket-scooter" data-testid="unlock-scooter">
                   {unlock.scooterCode}
