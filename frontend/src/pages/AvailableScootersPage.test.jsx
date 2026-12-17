@@ -401,6 +401,16 @@ describe('AvailableScootersPage (HE-183, frontend of HE-31)', () => {
       expect(request.method).toBe('DELETE')
     })
 
+    it('when the courier cancels the reservation, loads the open orders again, as its order is open again', async () => {
+      await reserveSc002({ [CANCEL_43]: json(200, { id: 43, scooterCode: 'SC-002', status: 'CANCELLED' }) })
+      const loadsBefore = fetch.mock.calls.filter(([url]) => url === ORDERS).length
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel reservation of SC-002' }))
+
+      await screen.findByTestId('reservation-cancelled')
+      await vi.waitFor(() => expect(fetch.mock.calls.filter(([url]) => url === ORDERS).length).toBe(loadsBefore + 1))
+    })
+
     it('when the reservation is no longer valid, says so and no longer shows it as reserved', async () => {
       await reserveSc002({
         [CANCEL_43]: json(409, {

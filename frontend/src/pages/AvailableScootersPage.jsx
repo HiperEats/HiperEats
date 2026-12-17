@@ -263,12 +263,15 @@ export default function AvailableScootersPage({ title }) {
       if (!response.ok) {
         if (response.status === 404 || response.status === 409) {
           setReserved(null)
+          void loadOrders()
         }
         setError(await problemMessage(response, CANCEL_FAILED))
         return
       }
       setReserved(null)
       setCancelled(reservation.scooterCode)
+      // The order of the cancelled reservation is open again, so the list is loaded again.
+      void loadOrders()
     } catch {
       setError(CANCEL_FAILED)
     } finally {
