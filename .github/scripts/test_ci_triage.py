@@ -4,12 +4,31 @@ import json
 import subprocess
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 
 triage = importlib.import_module("ci-triage")
 
 
 class CiTriageTest(unittest.TestCase):
+    @patch.dict("os.environ", {"GITHUB_API_URL": "https://api.example.test", "GH_TOKEN": "synthetic-token"})
+    @patch.object(triage, "urlopen")
+    def test_reads_only_the_requested_failed_job_from_the_archive(self, open_url):
+        data = io.BytesIO()
+        with ZipFile(data, "w") as archive:
+            archive.writestr("0_Backend (build and tests).txt", "AssertionError: details")
+            archive.writestr("1_Frontend (lint, tests and build).txt", "Code style issues found in a file")
+        data.seek(0)
+        open_url.return_value.__enter__.return_value = data
+        job = {"signals": triage.LOGS_UNAVAILABLE}
+
+        triage.read_attempt_archive("HiperEats/HiperEats", 99, 2, {"Frontend (lint, tests and build)": job})
+
+        request = open_url.call_args.args[0]
+        self.assertTrue(request.full_url.endswith("/runs/99/attempts/2/logs"))
+        self.assertNotIn("Authorization", request.headers)
+        self.assertEqual(["Formatting violations"], job["signals"])
+
     @patch.object(triage, "github_json")
     def test_only_selects_a_same_repository_pull_request_from_a_failed_ci_run(self, github_json):
         repository = "HiperEats/HiperEats"

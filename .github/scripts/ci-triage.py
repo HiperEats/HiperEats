@@ -3,8 +3,13 @@
 import json
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+from zipfile import BadZipFile, ZipFile
 
 
 JOBS = {
@@ -60,19 +65,48 @@ SIGNALS = {
 
 FAILURES = {"failure", "timed_out", "startup_failure"}
 SIGNAL_PATTERNS = [(label, re.compile(pattern, re.IGNORECASE)) for label, pattern in SIGNALS.items()]
+LOGS_UNAVAILABLE = ["Job logs unavailable"]
+
+
+def extract_signals(stream):
+    signals = set()
+    for line in iter(lambda: stream.readline(8192), b""):
+        message = line.decode(errors="replace")
+        signals.update(label for label, pattern in SIGNAL_PATTERNS if pattern.search(message))
+    return sorted(signals)
 
 
 def job_signals(repository, job_id):
     """Keep only fixed labels, even if a diagnostic line also contains sensitive data."""
-    signals = set()
     endpoint = f"repos/{repository}/actions/jobs/{int(job_id)}/logs"
     with subprocess.Popen(["gh", "api", endpoint], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as logs:
-        for line in iter(lambda: logs.stdout.readline(8192), b""):
-            message = line.decode(errors="replace")
-            signals.update(label for label, pattern in SIGNAL_PATTERNS if pattern.search(message))
+        signals = extract_signals(logs.stdout)
     if logs.returncode:
-        return ["Job logs unavailable"]
-    return sorted(signals)
+        return LOGS_UNAVAILABLE
+    return signals
+
+
+def read_attempt_archive(repository, run_id, attempt, failed_jobs):
+    """GitHub also provides per-attempt archives when the per-job API returns no log."""
+    url = f"{os.environ['GITHUB_API_URL']}/repos/{repository}/actions/runs/{run_id}/attempts/{attempt}/logs"
+    request = Request(url, headers={"Accept": "application/vnd.github+json"})
+    # The download redirects to signed storage. Send the GitHub token only to the API.
+    request.add_unredirected_header("Authorization", f"Bearer {os.environ['GH_TOKEN']}")
+    try:
+        with tempfile.TemporaryFile() as contents:
+            with urlopen(request, timeout=30) as response:
+                shutil.copyfileobj(response, contents)
+            with ZipFile(contents) as archive:
+                for entry in archive.namelist():
+                    match = re.fullmatch(r"\d+_([^/]+)\.txt", entry)
+                    if match and match[1] in failed_jobs:
+                        with archive.open(entry) as logs:
+                            failed_jobs[match[1]]["signals"] = extract_signals(logs)
+    except HTTPError as error:
+        server = "GitHub API" if error.url == url else "GitHub log storage"
+        print(f"::warning::{server} returned HTTP {error.code} for the CI log archive.")
+    except (URLError, TimeoutError, BadZipFile):
+        print("::warning::GitHub did not return a readable CI log archive.")
 
 
 def source_pull_request(repository, run_id, attempt):
@@ -122,6 +156,9 @@ def collect_diagnostics(repository, run_id, attempt):
                 "signals": job_signals(repository, job["id"]),
             }
         )
+    missing_logs = {item["job"]: item for item in diagnostics if item["signals"] == LOGS_UNAVAILABLE}
+    if missing_logs:
+        read_attempt_archive(repository, run_id, attempt, missing_logs)
     return diagnostics
 
 
@@ -148,6 +185,8 @@ def main():
 
     diagnostics = collect_diagnostics(repository, run_id, attempt)
     if diagnostics:
+        for item in diagnostics:
+            print(f"{item['job']}: {', '.join(item['signals']) or 'no recognized diagnostics'}")
         Path(os.environ["RUNNER_TEMP"], "ci-triage-prompt.txt").write_text(build_prompt(diagnostics), encoding="utf-8")
         with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
             output.write(f"pull_request={number}\n")
