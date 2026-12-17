@@ -4,10 +4,14 @@ import { PageHeader } from '../components/UI'
 import { apiFetch, problemMessage, sendJson } from '../api/client'
 import './AvailableScootersPage.css'
 
+/** The courier's active booking, a reservation or a use: a list of at most one (BR4). */
+const ACTIVE_BOOKING = '/api/v1/bookings?active=true'
+
 const LOAD_FAILED = 'The scooters could not be loaded. Try again.'
 const ORDERS_FAILED = 'The delivery orders could not be loaded. Try again.'
 const ORDER_REQUIRED = 'Choose the delivery order first.'
 const START_FAILED = 'The use could not be started. Try again.'
+const RESERVATION_FAILED = 'Your reservation could not be loaded. Reload the page.'
 const RESERVE_FAILED = 'The scooter could not be reserved. Try again.'
 const CANCEL_FAILED = 'The reservation could not be cancelled. Try again.'
 
@@ -93,7 +97,7 @@ export default function AvailableScootersPage({ title }) {
   const [searchedOrder, setSearchedOrder] = useState(null)
   const [starting, setStarting] = useState(false)
   const [started, setStarted] = useState(null)
-  /** The reservation made for the delivery (HE-33), shown until the next search. */
+  /** The courier's active reservation (HE-33): made here, or before the page was opened (HE-1466). */
   const [reserved, setReserved] = useState(null)
   /** The code of the scooter whose reservation the courier cancelled (HE-38), shown until the next search. */
   const [cancelled, setCancelled] = useState(null)
@@ -106,6 +110,7 @@ export default function AvailableScootersPage({ title }) {
   useEffect(() => {
     mounted.current = true
     void loadOrders()
+    void loadReservation()
     return () => {
       mounted.current = false
       lastSearch.current = -1
@@ -135,6 +140,30 @@ export default function AvailableScootersPage({ title }) {
     }
   }
 
+  /**
+   * Loads the reservation the courier already has (HE-1466), to start its use or cancel it: any other
+   * booking is refused while it is valid (BR4). A use in progress is shown by My use, not here.
+   */
+  async function loadReservation() {
+    try {
+      const response = await apiFetch(ACTIVE_BOOKING)
+      if (response.status === 401 || !mounted.current) {
+        return
+      }
+      if (!response.ok) {
+        throw new Error(RESERVATION_FAILED)
+      }
+      const [active] = await response.json()
+      if (mounted.current && active?.status === 'RESERVED') {
+        setReserved(active)
+      }
+    } catch {
+      if (mounted.current) {
+        setError(RESERVATION_FAILED)
+      }
+    }
+  }
+
   async function search(event) {
     event.preventDefault()
     if (orderId === '') {
@@ -146,7 +175,6 @@ export default function AvailableScootersPage({ title }) {
     lastSearch.current = searchNumber
     setError(null)
     setStarted(null)
-    setReserved(null)
     setCancelled(null)
     setBusy(true)
     try {

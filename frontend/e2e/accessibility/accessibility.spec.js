@@ -187,6 +187,7 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
   test('whenTheCourierSearchesAvailableScooters_thenTheResultsHaveNoSeriousViolations', async ({ page }, testInfo) => {
     await stubApi(page, {
       '/api/v1/orders?open=true': OPEN_ORDERS,
+      '/api/v1/bookings?active=true': [],
       '/api/v1/scooters?available=true&orderId=7': AVAILABLE_SCOOTERS,
     })
     await logInAs(page, 'COURIER')
@@ -236,7 +237,11 @@ test.describe('Accessibility of the web UI (HE-479)', () => {
   })
 
   test('whenNoScooterServesTheDelivery_thenTheEmptyListHasNoSeriousViolations', async ({ page }, testInfo) => {
-    await stubApi(page, { '/api/v1/orders?open=true': OPEN_ORDERS, '/api/v1/scooters?available=true&orderId=8': [] })
+    await stubApi(page, {
+      '/api/v1/orders?open=true': OPEN_ORDERS,
+      '/api/v1/bookings?active=true': [],
+      '/api/v1/scooters?available=true&orderId=8': [],
+    })
     await logInAs(page, 'COURIER')
     await page.goto('/available-scooters')
     await page.getByLabel('Delivery order').selectOption('8')
