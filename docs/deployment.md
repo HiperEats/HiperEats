@@ -167,9 +167,11 @@ complete log, with the warnings of the same request and the whole stack trace, i
 `sudo docker compose -p hipereats logs backend | grep -A 300 <request ID>`.
 
 **What is sent.** Only errors (level `ERROR`), because everyone on the UA network can read the dashboard. Emails
-are replaced by `<email>` in the messages and in the stack traces, and the query string of a request is never
-logged ([`logback-loki.xml`](../backend/src/main/resources/logback-loki.xml)). Other personal data is not
-recognised: do not write it in a log message. Staging, tests and development send nothing: only
+are replaced by `<email>` in the messages and in the stack traces, and so are the values of a row in the errors of
+PostgreSQL (`Key (name)=(...)`). The query string of a request is never logged
+([`logback-loki.xml`](../backend/src/main/resources/logback-loki.xml)). Other personal data is not recognised: do
+not write it in a log message. A client that closes the connection before the end of the answer is not an error,
+so it is not sent. Staging, tests and development send nothing: only
 `docker-compose.prod.yml` turns on the Spring profile `loki`.
 
 **Alternatives considered.**

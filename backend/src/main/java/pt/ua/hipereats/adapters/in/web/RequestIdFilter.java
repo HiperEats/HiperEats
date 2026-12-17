@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.UUID;
+import org.apache.catalina.connector.ClientAbortException;
 import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -22,7 +23,9 @@ import tools.jackson.databind.json.JsonMapper;
  * logged with the method, the path and the stack trace, and the answer is a 500 like the other errors of the API.
  *
  * <p>The ID is always a new one, never one sent by the caller. The query string is not logged: it can have personal
- * data. This is the first filter, outside the one that measures the requests, so the metrics still count the 500.
+ * data. When the client left before the end of the answer there is nobody to answer, and no error is logged.
+ *
+ * <p>This is the first filter, outside the one that measures the requests, so the metrics still count the 500.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -54,12 +57,29 @@ class RequestIdFilter extends OncePerRequestFilter {
         try {
             chain.doFilter(request, response);
         } catch (Exception e) {
+            if (clientLeft(e)) {
+                logger.info("The client left during " + request.getMethod() + " " + request.getRequestURI());
+                return;
+            }
             logger.error("Unexpected error in " + request.getMethod() + " " + request.getRequestURI(), e);
             if (response.isCommitted()) {
                 throw e;
             }
             writeProblem(response, id);
         }
+    }
+
+    /**
+     * Whether the answer could not be written because the client closed the connection, which is not an error of the
+     * backend. Only Tomcat's own exception says so: a "connection reset" can also come from the database.
+     */
+    static boolean clientLeft(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ClientAbortException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void writeProblem(HttpServletResponse response, String id) throws IOException {

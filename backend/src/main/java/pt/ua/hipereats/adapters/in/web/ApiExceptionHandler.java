@@ -62,7 +62,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(
             Exception exception, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        if (status.is5xxServerError()) {
+        if (status.is5xxServerError() && !RequestIdFilter.clientLeft(exception)) {
             logger.error("Server error answered by Spring MVC: " + status, exception);
         }
         return super.handleExceptionInternal(exception, body, headers, status, request);

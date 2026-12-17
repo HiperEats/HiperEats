@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   The errors of the backend in Loki, at LOKI_URL (HE-1427). Everyone on the university network can read them in
-  Grafana, so only errors are sent and every email is replaced, in the message and in the stack trace.
+  Grafana, so only errors are sent, and every email and every value that PostgreSQL writes in its errors ("Key
+  (name)=(...)", "Failing row contains (...)") is replaced, in the message and in the stack trace.
   When Loki is down the backend goes on: the lines wait in a small queue in memory, then they are dropped.
 -->
 <included>
@@ -17,7 +18,7 @@
         <message>
             <!-- %rEx: the stack trace with its cause first, without the lines of the frameworks; the log of the
                  container has all of them. %nopex: without it Logback adds the stack trace again, with the emails. -->
-            <pattern>%replace(%level [%X{requestId}] %logger{1}: %msg%n%rEx{full, org.springframework., org.apache., org.hibernate., org.postgresql., com.zaxxer., jakarta., java.base/, jdk.internal., java.lang.reflect., java.lang.Thread., jdk.proxy, $Proxy, CGLIB$$, io.micrometer.}){'[\w.%+-]+@[\w-]+(\.[\w-]+)+', '&lt;email&gt;'}%nopex</pattern>
+            <pattern>%replace(%replace(%level [%X{requestId}] %logger{1}: %msg%n%rEx{full, org.springframework., org.apache., org.hibernate., org.postgresql., com.zaxxer., jakarta., java.base/, jdk.internal., java.lang.reflect., java.lang.Thread., jdk.proxy, $Proxy, CGLIB$$, io.micrometer.}){'[\w.%+-]+@[\w-]+(\.[\w-]+)+', '&lt;email&gt;'}){'(=|Failing row contains )\(.*\)', '$1(...)'}%nopex</pattern>
         </message>
         <http>
             <url>${LOKI_URL}/loki/api/v1/push</url>
