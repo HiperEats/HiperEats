@@ -69,6 +69,23 @@ class BookingRepositoryIT {
         return Booking.reservation(courier, code, "Rua Direita 10, Aveiro", new BigDecimal("1"), shift, NOW);
     }
 
+    @Requirement("HE-483")
+    @Test
+    @DisplayName("BR5: the end of a reservation is stored and read back, and a use has none")
+    void whenAReservationIsSaved_thenItsEndIsKept() {
+        Booking reservation = reservationOf();
+        Booking saved = bookings.save(Booking.reservation(
+                reservation.courierId(),
+                reservation.scooterCode(),
+                reservation.deliveryAddress(),
+                reservation.deliveryDistanceKm(),
+                shift,
+                NOW,
+                NOW.plusSeconds(600)));
+
+        assertThat(bookings.findById(saved.id()).orElseThrow().reservedUntil()).isEqualTo(NOW.plusSeconds(600));
+    }
+
     @Requirement("HE-33")
     @Test
     @DisplayName("BR4: a courier with an active reservation cannot store a second one, even for another scooter")

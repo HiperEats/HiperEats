@@ -1,0 +1,64 @@
+.charges-page {
+  container-type: inline-size;
+}
+
+.charges-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+  gap: var(--s4);
+}
+
+.charges-summary dt {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--sm);
+  font-weight: 600;
+}
+
+.charges-summary dd {
+  margin: var(--s2) 0 0;
+  font-family: var(--title);
+  font-size: var(--xxl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.charges-summary .charges-paid {
+  color: var(--surface);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.charges-paid svg {
+  color: var(--accent);
+}
+
+.charges-failed svg {
+  color: var(--danger);
+}
+
+.charges-pending svg {
+  color: var(--warning);
+}
+
+.charges-page .charge-amount {
+  text-align: end;
+  font-weight: 600;
+}
+
+.charges-page td {
+  white-space: nowrap;
+}
+
+@container (max-width: 35rem) {
+  .charges-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s2);
+  }
+
+  .charges-paid {
+    grid-column: 1 / -1;
+  }
+}

@@ -27,8 +27,6 @@ Feature: Log in
       | courier       | list the user accounts   | forbidden |
       | operator      | list the user accounts   | forbidden |
 
-    # The rules of use have no endpoint until the Client rules customization epic (I4).
-    @wip
     Examples:
       | role          | action                   | result    |
       | chain manager | change the rules of use  | allowed   |

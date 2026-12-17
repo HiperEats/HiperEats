@@ -65,6 +65,12 @@ describe('Maintenance tickets page', () => {
     expect(await within(await screen.findByTestId('ticket-7')).findByText('Operator report')).toBeInTheDocument()
   })
 
+  it('when the courier reported the problem during a use, shows it as the reason of the ticket (HE-201)', async () => {
+    openAsOperator({ [TICKETS]: json(200, [{ ...ticket(7, 'OPEN'), reason: 'COURIER_REPORT' }]) })
+
+    expect(await screen.findByText('Courier report')).toBeInTheDocument()
+  })
+
   it('when a ticket is assigned, shows its technician by name, or by email when the name is missing', async () => {
     openAsOperator()
 

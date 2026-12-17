@@ -1,11 +1,12 @@
 package pt.ua.hipereats.application;
 
-import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
@@ -14,6 +15,7 @@ import pt.ua.hipereats.application.port.in.StartUseCommand;
 import pt.ua.hipereats.application.port.in.StartUseUseCase;
 import pt.ua.hipereats.application.port.in.UnlockScooterUseCase;
 import pt.ua.hipereats.application.port.out.BookingRepository;
+import pt.ua.hipereats.application.port.out.DeliveryOrderRepository;
 import pt.ua.hipereats.application.port.out.ScooterRepository;
 import pt.ua.hipereats.application.port.out.ShiftRepository;
 import pt.ua.hipereats.application.port.out.TelemetryRepository;
@@ -28,6 +30,7 @@ import pt.ua.hipereats.domain.fleet.RangeRule;
 import pt.ua.hipereats.domain.fleet.Scooter;
 import pt.ua.hipereats.domain.fleet.ScooterNotFoundException;
 import pt.ua.hipereats.domain.fleet.ScooterTypeRule;
+import pt.ua.hipereats.domain.order.DeliveryOrder;
 
 /**
  * A courier starts a use of a scooter (HE-32): right away, or of the scooter they reserved (BR5).
@@ -43,8 +46,9 @@ import pt.ua.hipereats.domain.fleet.ScooterTypeRule;
  * <p>Checked in this order: the scooter exists, it belongs to the courier's store (BR6), it is
  * available or reserved by this courier with a valid reservation (BR5), the courier is on shift (BR3),
  * has no other active booking (BR4); then, for a use without a reservation, the delivery radius (BR2),
- * the scooter type (BR14) and the range (BR1). A reservation keeps the delivery it was checked for
- * when it was made (HE-33).
+ * the scooter type (BR14) and the range (BR1), with the distance of the delivery order (HE-215), which
+ * must exist (404), be for the courier's store (422) and not be held by another booking (409). A
+ * reservation keeps the order it was checked for when it was made (HE-33).
  */
 @Service
 public class StartUseService implements StartUseUseCase, CourierBookingQuery {
@@ -56,9 +60,11 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
     private final BookingRepository bookings;
     private final UnlockScooterUseCase commands;
     private final BookingEligibility eligibility;
+    private final BookingOrders orders;
     private final ReservationRule reservationRule;
     private final ReservationExpiry expiry;
     private final Clock clock;
+    private final Duration openFor;
     private final TransactionOperations transaction;
 
     @SuppressWarnings("java:S107") // one port or rule per dependency
@@ -67,6 +73,7 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
             ScooterRepository scooters,
             ShiftRepository shifts,
             BookingRepository bookings,
+            DeliveryOrderRepository orders,
             TelemetryRepository telemetry,
             UnlockScooterUseCase commands,
             RangeRule rangeRule,
@@ -74,15 +81,18 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
             DeliveryRadiusRule radiusRule,
             ReservationRule reservationRule,
             Clock clock,
-            TransactionOperations transaction) {
+            TransactionOperations transaction,
+            @Value("${hipereats.orders.open-for}") Duration openFor) {
         this.accounts = accounts;
         this.scooters = scooters;
         this.bookings = bookings;
         this.commands = commands;
         this.eligibility = new BookingEligibility(shifts, telemetry, radiusRule, typeRule, rangeRule);
+        this.orders = new BookingOrders(orders);
         this.reservationRule = reservationRule;
         this.expiry = new ReservationExpiry(scooters, bookings, reservationRule);
         this.clock = clock;
+        this.openFor = openFor;
         this.transaction = transaction;
     }
 
@@ -116,13 +126,12 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
         eligibility.checkStore(courier, scooter);
         Optional<Booking> active = bookings.findActiveByCourier(courier.id());
         Optional<Booking> ownReservation = active.filter(booking -> booking.isReservationOf(scooter.code()));
-        Optional<Booking> reservation =
-                ownReservation.filter(booking -> reservationRule.isValidAt(booking.reservedAt(), now));
+        Optional<Booking> reservation = ownReservation.filter(booking -> reservationRule.isValidAt(booking, now));
         if (ownReservation.isPresent() && reservation.isEmpty()) {
             // The scooter is released by the expiry job (HE-33, BR5); here the expired reservation only cannot be used.
             throw new ReservationExpiredException(scooter.code());
         }
-        if (reservation.isPresent() && (command.deliveryAddress() != null || command.deliveryDistanceKm() != null)) {
+        if (reservation.isPresent() && command.orderId() != null) {
             throw new DeliveryNotAllowedException();
         }
         Scooter inUse = reservation.isPresent() ? scooter.startReservedUse() : scooter.startUse();
@@ -137,14 +146,17 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
             if (active.isPresent()) {
                 throw new BookingRefusedException("BR4", "The courier already has an active booking");
             }
-            checkDelivery(scooter, command);
+            if (command.orderId() == null) {
+                throw new DeliveryRequiredException();
+            }
+            DeliveryOrder order = orders.lockFor(courier, command.orderId(), now.minus(openFor));
+            eligibility.checkDelivery(scooter, order.distanceKm());
             use = Booking.startUse(
-                    courier.id(),
-                    scooter.code(),
-                    command.deliveryAddress().strip(),
-                    command.deliveryDistanceKm(),
-                    shiftId,
-                    now);
+                    courier.id(), scooter.code(), order.deliveryAddress(), order.distanceKm(), shiftId, now);
+            scooters.update(inUse, scooter.state());
+            Booking saved = bookings.save(use);
+            orders.assign(order, saved.id());
+            return saved;
         }
         scooters.update(inUse, scooter.state());
         return bookings.save(use);
@@ -159,17 +171,7 @@ public class StartUseService implements StartUseUseCase, CourierBookingQuery {
         bookings.findActiveByCourier(courierId)
                 .filter(booking -> booking.status() == BookingStatus.RESERVED)
                 .filter(booking -> !booking.isReservationOf(scooterCode))
-                .filter(booking -> !reservationRule.isValidAt(booking.reservedAt(), now))
+                .filter(booking -> !reservationRule.isValidAt(booking, now))
                 .ifPresent(booking -> expiry.expireIfInvalid(booking, now));
-    }
-
-    private void checkDelivery(Scooter scooter, StartUseCommand command) {
-        BigDecimal distance = command.deliveryDistanceKm();
-        if (distance == null
-                || command.deliveryAddress() == null
-                || command.deliveryAddress().isBlank()) {
-            throw new DeliveryRequiredException();
-        }
-        eligibility.checkDelivery(scooter, distance);
     }
 }

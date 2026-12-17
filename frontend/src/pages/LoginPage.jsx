@@ -1,3 +1,6 @@
+import { ArrowRight, LockKeyhole, Mail } from 'lucide-react'
+import { Brand } from '../components/UI'
+import './LoginPage.css'
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { useAuth } from '../auth/authContext'
@@ -42,39 +45,58 @@ export default function LoginPage() {
 
   return (
     <main className="login">
-      <h1>HiperEats</h1>
-      <form onSubmit={submit} noValidate>
-        <h2>Log in</h2>
-        <label htmlFor="login-email">Email</label>
-        <input
-          id="login-email"
-          type="email"
-          autoComplete="username"
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          data-testid="login-email"
-        />
-        <label htmlFor="login-password">Password</label>
-        <input
-          id="login-password"
-          type="password"
-          autoComplete="current-password"
-          required
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          data-testid="login-password"
-        />
-        {error && (
-          <p role="alert" className="error" data-testid="login-error">
-            {error}
-          </p>
-        )}
-        <button type="submit" disabled={busy} data-testid="login-submit">
-          Log in
-        </button>
-      </form>
-      <BackendStatus />
+      <div className="login-scene">
+        <Brand />
+        <img className="login-city" src="/delivery.svg" alt="" />
+      </div>
+      <div className="login-access">
+        <div className="login-content">
+          <form onSubmit={submit} noValidate>
+            <header>
+              <span className="login-kicker">Fleet management</span>
+              <h2>Log in</h2>
+              <p>Access your HiperEats workspace.</p>
+            </header>
+            <label htmlFor="login-email">Email</label>
+            <div className="login-field">
+              <Mail aria-hidden="true" />
+              <input
+                placeholder="name@example.com"
+                id="login-email"
+                type="email"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                data-testid="login-email"
+              />
+            </div>
+            <label htmlFor="login-password">Password</label>
+            <div className="login-field">
+              <LockKeyhole aria-hidden="true" />
+              <input
+                placeholder="Enter your password"
+                id="login-password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                data-testid="login-password"
+              />
+            </div>
+            {error && (
+              <p role="alert" className="error" data-testid="login-error">
+                {error}
+              </p>
+            )}
+            <button type="submit" disabled={busy} data-testid="login-submit">
+              Log in <ArrowRight aria-hidden="true" />
+            </button>
+          </form>
+          <BackendStatus />
+        </div>
+      </div>
     </main>
   )
 }

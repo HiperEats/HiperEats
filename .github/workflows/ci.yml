@@ -26,6 +26,8 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v7
+      # Docker Hub refuses anonymous pulls from the shared GitHub runners when they pass its limit.
+      - uses: ./.github/actions/docker-hub-mirror
 
       - name: Set up Java 21
         uses: actions/setup-java@v6
@@ -97,6 +99,8 @@ jobs:
         working-directory: simulator
     steps:
       - uses: actions/checkout@v7
+      # Docker Hub refuses anonymous pulls from the shared GitHub runners when they pass its limit.
+      - uses: ./.github/actions/docker-hub-mirror
 
       - name: Set up Java 21
         uses: actions/setup-java@v6
@@ -148,6 +152,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+      # Docker Hub refuses anonymous pulls from the shared GitHub runners when they pass its limit.
+      - uses: ./.github/actions/docker-hub-mirror
 
       - name: Check the configuration and test the alerts
         run: |
@@ -344,6 +350,23 @@ jobs:
 
       - name: Scan the dependencies
         uses: ./.github/actions/dependency-scan
+
+  # Container image scanning (HE-864, Q6): the images of the backend, the frontend and the simulator
+  # are built from their Dockerfiles and scanned with Trivy, like the dependencies above: the job
+  # fails on a HIGH or CRITICAL vulnerability that already has a fixed version. Exceptions go to
+  # .trivyignore, each with its reason and an expiry date. The Trivy version and action pin are the
+  # same as in the dependency scan.
+  images:
+    name: Container images (vulnerability scan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # Docker Hub refuses anonymous pulls from the shared GitHub runners when they pass its limit.
+      - uses: ./.github/actions/docker-hub-mirror
+
+      - name: Build and scan the images
+        uses: ./.github/actions/image-scan
 
   # Xray traceability (HE-41): the backend tests linked to a story (@Requirement, or the @HE-n tag
   # of a Gherkin feature) become one Test Execution in Xray, in the Test Plan of the current

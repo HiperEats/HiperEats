@@ -67,6 +67,7 @@ class ReservationExpiryRaceIT {
     private StartUseUseCase startUse;
 
     private FleetTestData data;
+    private long store;
     private JdbcClient jdbc;
     private String contested;
     private String free;
@@ -80,6 +81,7 @@ class ReservationExpiryRaceIT {
         jdbc = JdbcClient.create(dataSource);
         clock.setTimeOfToday(LocalTime.of(19, 0));
         long store = data.createStore(10);
+        this.store = store;
         contested = FleetTestData.uniqueCode();
         free = FleetTestData.uniqueCode();
         data.addScooter(store, contested, ScooterType.STANDARD, ScooterState.RESERVED);
@@ -168,8 +170,9 @@ class ReservationExpiryRaceIT {
     @DisplayName("BR5: reserving another scooter does not release the one another courier has just reserved")
     void whenTheStaleReservationExpiredMeanwhile_thenANewReservationLeavesTheOtherCouriersScooterReserved()
             throws Exception {
-        whileTheOtherCourierReservesTheScooter(
-                () -> reserve.reserve(courier.email(), new ReserveScooterCommand(free, ADDRESS, BigDecimal.ONE)));
+        whileTheOtherCourierReservesTheScooter(() -> reserve.reserve(
+                courier.email(),
+                new ReserveScooterCommand(free, data.addOrder(store, ADDRESS, BigDecimal.ONE, clock.instant()))));
 
         assertThat(data.stateOf(contested)).isEqualTo(ScooterState.RESERVED);
         assertThat(statusOfTheOtherCouriersBooking()).isEqualTo("RESERVED");
@@ -179,8 +182,9 @@ class ReservationExpiryRaceIT {
     @Test
     @DisplayName("BR5: starting a use of another scooter does not release the one another courier has just reserved")
     void whenTheStaleReservationExpiredMeanwhile_thenANewUseLeavesTheOtherCouriersScooterReserved() throws Exception {
-        whileTheOtherCourierReservesTheScooter(
-                () -> startUse.start(courier.email(), new StartUseCommand(free, ADDRESS, BigDecimal.ONE)));
+        whileTheOtherCourierReservesTheScooter(() -> startUse.start(
+                courier.email(),
+                new StartUseCommand(free, data.addOrder(store, ADDRESS, BigDecimal.ONE, clock.instant()))));
 
         assertThat(data.stateOf(contested)).isEqualTo(ScooterState.RESERVED);
         assertThat(statusOfTheOtherCouriersBooking()).isEqualTo("RESERVED");

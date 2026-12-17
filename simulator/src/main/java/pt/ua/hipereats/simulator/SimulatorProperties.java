@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import pt.ua.hipereats.simulator.application.TimeWindow;
 
 /**
  * Simulation parameters (Product Specification, 4.3). Defaults are in application.yml; every value
@@ -27,11 +28,13 @@ public record SimulatorProperties(
         double initialBatteryMin,
         double initialBatteryMax,
         Delivery delivery,
+        Orders orders,
         List<StoreProperties> stores) {
 
     public SimulatorProperties {
         require(mqtt != null, "simulator.mqtt is required");
         require(delivery != null, "simulator.delivery is required");
+        require(orders != null, "simulator.orders is required");
         require(
                 telemetryInterval != null && telemetryInterval.isPositive(),
                 "simulator.telemetry-interval must be positive");
@@ -100,6 +103,31 @@ public record SimulatorProperties(
                     standardMaxKm > 0 && standardMaxKm <= longRangeMaxKm,
                     "simulator.delivery: 0 < standard-max-km <= long-range-max-km");
             require(rangeMargin >= 1, "simulator.delivery.range-margin must be at least 1");
+        }
+    }
+
+    /**
+     * The order generator (HE-215, Product Specification 4.4).
+     *
+     * @param enabled          false to publish no orders
+     * @param openingHours     when the stores take orders, "10:00-23:00"
+     * @param peaks            the peak hours of BR9, when orders come more often
+     * @param peakInterval     time between two orders of a store at peak (3 min)
+     * @param offPeakInterval  time between two orders of a store off-peak (15 min)
+     */
+    public record Orders(
+            boolean enabled, String openingHours, List<String> peaks, Duration peakInterval, Duration offPeakInterval) {
+        public Orders {
+            require(openingHours != null, "simulator.orders.opening-hours is required");
+            TimeWindow.parse(openingHours);
+            require(peaks != null, "simulator.orders.peaks is required (it may be empty)");
+            peaks.forEach(TimeWindow::parse);
+            require(
+                    peakInterval != null && peakInterval.isPositive(),
+                    "simulator.orders.peak-interval must be positive");
+            require(
+                    offPeakInterval != null && offPeakInterval.isPositive(),
+                    "simulator.orders.off-peak-interval must be positive");
         }
     }
 

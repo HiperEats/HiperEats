@@ -64,6 +64,7 @@ pt.ua.hipereats/
   - in use to maintenance: use ended with low battery, with a fault, or with a problem reported by the courier (BR8)
   - available to maintenance: fault reported by telemetry, or sent by the operator (BR8, BR9)
   - maintenance to available: ticket closed by the technician (BR11)
+  - maintenance to inactive: ticket closed with the scooter missing; the operator later reactivates it, if found, or retires it (BR11, HE-205)
   - available or maintenance to inactive: operator deactivates the scooter
   - inactive to retired: operator retires the scooter; `RETIRED` is final
 
@@ -90,6 +91,7 @@ pt.ua.hipereats/
 - JSON message: `scooterCode`, `timestamp`, `batteryPercent`, `latitude`, `longitude`, `locked`, `fault` (null when none).
 - `timestamp` is ISO-8601 with offset and 3 decimals (milliseconds); `batteryPercent` is an integer from 0 to 100.
 - Unlock command of BR12, backend to simulator: topic `hipereats/scooters/{scooterCode}/commands`, QoS 1, message `commandId`, `type` (`UNLOCK`), `sentAt`. `commandId` is required and identifies the command per scooter.
+- Delivery orders of the order generator (HE-215), simulator to backend: topic `hipereats/orders`, QoS 1, message `orderId`, `storeCode` (the prefix of the store's scooter codes), `deliveryAddress`, `latitude`, `longitude`, `createdAt`. The backend computes the delivery distance from the store's location; reserving and starting a use take the `orderId`, never a distance.
 - Acknowledgement, simulator to backend: topic `hipereats/scooters/{scooterCode}/acks`, QoS 1, message `commandId`, `scooterCode`, `type`, `acknowledgedAt`. A command without id, for an unknown scooter, of an unknown type or for a parked scooter that reports 0 % gets no acknowledgement. When no acknowledgement arrives, the backend resends the command with the **same** `commandId`; the simulator acknowledges it again without starting a second trip.
 - `simulator/README.md` has the full contract with examples.
 - The simulator and order generator values (Product Specification, 4.3) are configurable through environment variables, so that load tests can raise the rate.
@@ -103,7 +105,7 @@ pt.ua.hipereats/
 - **Integration tests** cover persistence, the adapters (telemetry, payments) and the REST API. They use Testcontainers for the database (PostgreSQL 18, the same engine as production), the MQTT broker (Mosquitto) and Keycloak (the same image and realm as Docker Compose). Tests never call the real Stripe API in CI; use a simulated Stripe.
 - **Acceptance tests:** Gherkin features with Cucumber, tagged with the rule they cover (`@BR1`) and the story key (`@HE-12`).
 - **Traceability:** link JUnit tests to their Jira story with `@Requirement("HE-12")` from `xray-junit-extensions`; Gherkin scenarios are linked by the story tag of their feature (`@HE-12`). The key must be an existing Story or Epic, never a task. CI imports the results of `dev` into Xray.
-- **End-to-end tests** (Playwright, `frontend/e2e/core`) do not run on every build: the workflow `E2E` runs them daily and by hand against the whole stack. Load tests (k6, `load-tests/`, HE-475) check the SLO thresholds of `docs/slos.md` against a running stack, by hand.
+- **End-to-end tests** (Playwright, `frontend/e2e/core`) do not run on every build: the workflow `E2E` runs them daily and by hand against the whole stack. Load tests (k6, `load-tests/`, HE-475) check the SLO thresholds of `docs/slos.md` against a running stack: by hand, and in the workflow `Load test` after each staging deployment (HE-863). Never against production.
 - Test names follow `whenX_thenY`: `whenBatteryBelowRequiredRange_thenBookingIsRefused`. They state the situation and the observable result, not the method called.
 - Tests of a business rule also have a `@DisplayName` that starts with the rule ID: `@DisplayName("BR1: booking refused below the required range")`.
 - Each test follows Arrange, Act, Assert and checks one behaviour. Use AssertJ for assertions; mock only ports, not domain classes.

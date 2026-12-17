@@ -27,6 +27,7 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.MountableFile;
+import pt.ua.hipereats.simulator.application.DeliveryOrderMessage;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -121,5 +122,19 @@ class MqttSimulatorIT {
         JsonNode reading = telemetry.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS);
         assertThat(reading).isNotNull();
         assertThat(reading.get("locked").asBoolean()).isFalse();
+    }
+
+    @Test
+    void whenAnOrderIsPublished_thenThePlatformReceivesItOnTheOrdersTopic() throws Exception {
+        BlockingQueue<JsonNode> orders = subscribe("hipereats/orders");
+
+        gateway.publishOrder(new DeliveryOrderMessage(
+                "it-order-1", "AV", "Rua Nova 12, Aveiro", 40.6495, -8.6538, "2026-12-18T12:00:00.000Z"));
+
+        JsonNode order = orders.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        assertThat(order).isNotNull();
+        assertThat(order.get("orderId").asString()).isEqualTo("it-order-1");
+        assertThat(order.get("storeCode").asString()).isEqualTo("AV");
+        assertThat(order.get("latitude").asDouble()).isEqualTo(40.6495);
     }
 }

@@ -7,7 +7,8 @@ name: CD
 # job runs on a self-hosted runner installed on the VM itself (labels self-hosted and
 # hipereats-vm), which fetches its jobs from GitHub. How the VM is set up: docs/deployment.md.
 #
-# Only the two CD workflows (this one and cd-staging.yml) use that runner: every other job runs on
+# Only the CD workflows (this one and cd-staging.yml) and the staging load test (load-test.yml) use that
+# runner: every other job runs on
 # ubuntu-latest. Each CD workflow checks out into its own folder of the workspace (HE-493). Pull requests
 # never run here, and fork pull requests need a maintainer's approval before any workflow runs.
 on:

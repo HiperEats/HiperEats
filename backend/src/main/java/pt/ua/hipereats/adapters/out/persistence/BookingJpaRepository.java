@@ -19,4 +19,17 @@ interface BookingJpaRepository extends JpaRepository<BookingEntity, Long> {
     List<BookingEntity> findByStatus(BookingStatus status);
 
     Optional<BookingEntity> findFirstByScooterCodeAndStatus(String scooterCode, BookingStatus status);
+
+    /**
+     * The courier's bookings in the given statuses, with the store of their scooter and the distance each
+     * covered, read in one query (HE-39). The store is the scooter's, and a use ends at that store (BR6).
+     */
+    @Query("select new pt.ua.hipereats.adapters.out.persistence.UseRow(b, s.name, d.distanceKm)"
+            + " from BookingEntity b"
+            + " join ScooterEntity c on c.code = b.scooterCode"
+            + " join StoreEntity s on s.id = c.storeId"
+            + " left join UseDistanceEntity d on d.bookingId = b.id"
+            + " where b.courierId = :courierId and b.status in :statuses")
+    List<UseRow> findUsesOfCourier(
+            @Param("courierId") long courierId, @Param("statuses") Collection<BookingStatus> statuses);
 }

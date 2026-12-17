@@ -68,7 +68,7 @@ public class CancelReservationService implements CancelReservationUseCase {
         if (current.courierId() != courier.id()) {
             throw new BookingOfAnotherCourierException(bookingId);
         }
-        if (current.status() != BookingStatus.RESERVED || !reservationRule.isValidAt(current.reservedAt(), now)) {
+        if (current.status() != BookingStatus.RESERVED || !reservationRule.isValidAt(current, now)) {
             throw new ReservationNoLongerActiveException(bookingId);
         }
         scooters.update(scooter.release(), ScooterState.RESERVED);

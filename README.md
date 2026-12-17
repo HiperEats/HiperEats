@@ -13,6 +13,26 @@ Vehicle state is driven by telemetry from a separate fleet simulator (battery, p
 
 This is the group project of the Software Testing and Quality (TQS) course, University of Aveiro, 2026/27.
 
+## Run locally
+
+Start Docker with Compose. From the repository root, create `.env` if it does not already exist:
+
+```bash
+cp .env.example .env
+```
+
+Set `POSTGRES_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_CLIENT_SECRET` (at least 32 characters), `FIRST_ADMIN_EMAIL` and `FIRST_ADMIN_PASSWORD` (at least 8 characters and different from the email) in `.env`. Keep `.env` local.
+
+Build and start the application in the background:
+
+```bash
+docker compose up --build -d
+```
+
+Open the [web app](http://localhost:3000) and sign in with the first admin credentials from `.env`. The [backend status](http://localhost:8080/api/status) and [Swagger UI](http://localhost:8080/swagger-ui.html) are also available locally.
+
+Run `docker compose down` to stop the stack and keep its data. See [CONTRIBUTING.md](CONTRIBUTING.md#set-up-the-project) for development setup and troubleshooting.
+
 ## Project team
 
 | Name | Student no. | Role |

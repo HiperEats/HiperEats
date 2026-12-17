@@ -1,0 +1,243 @@
+button,
+input,
+select,
+textarea {
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--control-line);
+  background: var(--surface);
+  border-radius: var(--r);
+  padding: var(--s2) var(--s3);
+  min-height: var(--touch);
+  transition:
+    border-color var(--ease),
+    background-color var(--ease),
+    box-shadow var(--ease),
+    color var(--ease);
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+}
+
+textarea {
+  resize: vertical;
+}
+
+select {
+  cursor: pointer;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+}
+
+:is(input, select, textarea):focus {
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+label {
+  font-size: var(--sm);
+  font-weight: 600;
+}
+
+label > input {
+  font-size: var(--md);
+  font-weight: 400;
+}
+
+button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--s2);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: var(--sm);
+  line-height: 1.3;
+  padding-inline: var(--s5);
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--surface);
+}
+
+button:hover:enabled {
+  background: var(--primary-hover);
+  box-shadow: var(--shadow);
+}
+
+button.secondary {
+  color: var(--primary);
+  background: var(--surface);
+  border-color: var(--control-line);
+}
+
+button.secondary:hover:enabled {
+  background: var(--tint);
+}
+
+button.destructive {
+  background: var(--danger);
+}
+
+button.destructive:hover:enabled {
+  background: var(--danger-hover);
+}
+
+button:active:enabled {
+  box-shadow: var(--shadow-pressed);
+}
+
+:is(button, input, select, textarea):disabled {
+  background: var(--canvas);
+  color: var(--muted);
+  cursor: not-allowed;
+  border-color: var(--line);
+}
+
+.panel,
+.table-region,
+.confirmation {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow);
+  padding: var(--pad);
+  min-width: 0;
+}
+
+.stacked-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.stacked-form > :is(label, button):not(:first-child) {
+  margin-top: var(--s3);
+}
+
+.actions,
+.inline-failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.actions select {
+  width: auto;
+}
+
+.hint {
+  flex-basis: 100%;
+  font-size: var(--sm);
+  color: var(--muted);
+}
+
+.table-region {
+  overflow: auto;
+  padding: 0;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--sm);
+  text-align: left;
+  overflow-wrap: normal;
+}
+
+th,
+td {
+  padding: var(--s4);
+  vertical-align: middle;
+}
+
+thead th {
+  background: var(--canvas);
+  color: var(--muted);
+  font-size: var(--xs);
+  font-weight: 600;
+}
+
+tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+tbody tr:hover {
+  background: color-mix(in srgb, var(--tint) 40%, transparent);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  border-radius: var(--pill);
+  padding: var(--s1) var(--s3);
+  font-size: var(--xs);
+  font-weight: 600;
+  line-height: 1.45;
+  background: var(--canvas);
+  color: var(--muted);
+}
+
+.notice,
+.error {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r);
+  font-size: var(--sm);
+  font-weight: 500;
+}
+
+.error:not([role='alert']) {
+  padding: 0;
+  background: transparent;
+}
+
+.success,
+.notice {
+  color: var(--success);
+  background: var(--success-bg);
+}
+
+.warning {
+  color: var(--warning);
+  background: var(--warning-bg);
+}
+
+.danger,
+.error {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.info {
+  color: var(--info);
+  background: var(--info-bg);
+}
+
+.confirmation {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  box-shadow:
+    var(--shadow-raised),
+    0 0 0 100vmax var(--overlay);
+  width: min(28rem, 100% - var(--s8));
+  max-height: calc(100dvh - var(--s8));
+  overflow: auto;
+  display: grid;
+  gap: var(--s4);
+}
