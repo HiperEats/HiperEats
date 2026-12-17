@@ -5,33 +5,24 @@ on:
   workflow_run:
     workflows: [CI]
     types: [completed]
-  workflow_call:
-    inputs:
-      run_id:
-        type: number
-        required: true
-      run_attempt:
-        type: number
-        required: true
 
 permissions: {}
 
 concurrency:
-  group: ci-triage-${{ github.event.workflow_run.id || inputs.run_id }}
+  group: ci-triage-${{ github.event.workflow_run.id }}
   cancel-in-progress: false
 
 env:
-  CI_RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
-  CI_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt || inputs.run_attempt }}
+  CI_RUN_ID: ${{ github.event.workflow_run.id }}
+  CI_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
 
 jobs:
   diagnose:
     name: Diagnose failed CI (Claude)
     if: >-
-      inputs.run_id ||
-      (github.event.workflow_run.conclusion == 'failure' &&
-       github.event.workflow_run.event == 'pull_request' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
