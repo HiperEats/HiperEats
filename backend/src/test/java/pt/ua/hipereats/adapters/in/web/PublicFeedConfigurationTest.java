@@ -3,7 +3,6 @@ package pt.ua.hipereats.adapters.in.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Clock;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,7 +33,6 @@ class PublicFeedConfigurationTest {
                     "hipereats.rules.unlock.max-attempts=3");
 
     @Test
-    @Requirement("HE-873")
     @DisplayName("BR1: a full range of 25.5 km starts the application and is 25500 m in the feed")
     void whenTheFullRangeHasDecimals_thenTheFeedStartsAndShowsItInMetres() {
         application

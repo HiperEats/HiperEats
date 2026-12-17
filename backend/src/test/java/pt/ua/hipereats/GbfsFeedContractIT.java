@@ -2,7 +2,6 @@ package pt.ua.hipereats;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.networknt.schema.Error;
 import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaRegistry;
@@ -68,7 +67,6 @@ class GbfsFeedContractIT {
 
     @ParameterizedTest
     @ValueSource(strings = {"gbfs", "system_information", "vehicle_types", "station_information", "station_status"})
-    @Requirement("HE-873")
     void whenAFileOfTheFeedIsRequestedWithoutToken_thenItIsValidAgainstTheOfficialSchema(String file) {
         long store = storeAt("Contract " + UUID.randomUUID(), 8, 40.6405, -8.6538);
         new FleetTestData(dataSource).addScooters(store, 2);
@@ -83,7 +81,6 @@ class GbfsFeedContractIT {
     }
 
     @Test
-    @Requirement("HE-873")
     void whenTheSchemaIsGivenADocumentWithoutRequiredFields_thenItIsRefused() {
         // The contract test must be able to fail: an empty station status is not a valid one.
         JsonNode invalid = json.readTree("{\"data\": {\"stations\": [{\"station_id\": \"1\"}]}}");
@@ -92,7 +89,6 @@ class GbfsFeedContractIT {
     }
 
     @Test
-    @Requirement("HE-873")
     void whenTheDiscoveryFileIsRequested_thenItLinksTheOtherFilesOfTheFeed() {
         JsonNode feeds = fetch("gbfs").get("data").get("feeds");
 
@@ -110,7 +106,6 @@ class GbfsFeedContractIT {
     }
 
     @Test
-    @Requirement("HE-873")
     void whenTheVehicleTypesAreRequested_thenTheStandardAndTheLongRangeScootersAreListed() {
         JsonNode types = fetch("vehicle_types").get("data").get("vehicle_types");
 
@@ -122,7 +117,6 @@ class GbfsFeedContractIT {
     }
 
     @Test
-    @Requirement("HE-873")
     void whenAStoreHasAPosition_thenItIsAStationWithItsCapacityAndTheScootersAvailable() {
         String name = "Station " + UUID.randomUUID();
         long store = storeAt(name, 10, 40.6405, -8.6538);
@@ -156,7 +150,6 @@ class GbfsFeedContractIT {
     }
 
     @Test
-    @Requirement("HE-873")
     void whenTheClockAdvancesWithoutANewReport_thenLastReportedStaysAtTheLastReport() {
         long store = storeAt("Report " + UUID.randomUUID(), 5, 40.64, -8.65);
         String scooter = FleetTestData.uniqueCode();
@@ -181,7 +174,6 @@ class GbfsFeedContractIT {
     }
 
     @Test
-    @Requirement("HE-873")
     void whenNoScooterOfAStationHasReported_thenTheStationHasNoStatusYet() {
         long store = storeAt("Silent " + UUID.randomUUID(), 5, 40.64, -8.65);
         new FleetTestData(dataSource)
@@ -194,7 +186,6 @@ class GbfsFeedContractIT {
     }
 
     @Test
-    @Requirement("HE-873")
     void whenAStoreHasNoPosition_thenItIsNotAStation() {
         long store = new FleetTestData(dataSource).createStore("No position " + UUID.randomUUID(), 5);
 
@@ -205,7 +196,6 @@ class GbfsFeedContractIT {
     }
 
     @Test
-    @Requirement("HE-873")
     void whenTheFeedIsRead_thenItHasNoPersonalDataAndNothingAboutCouriersOrBookings() {
         long store = storeAt("Privacy " + UUID.randomUUID(), 5, 40.64, -8.65);
         String scooter = FleetTestData.uniqueCode();

@@ -2,7 +2,6 @@ package pt.ua.hipereats.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -69,7 +68,6 @@ class PublicFeedServiceTest {
     }
 
     @Test
-    @Requirement("HE-873")
     void whenAStoreHasScootersInEveryState_thenOnlyTheAvailableOnesCountByTypeAndMaintenanceAndInactiveAreDisabled() {
         for (String code : List.of("S1", "S2", "S3", "L1")) {
             report(code, 80, "2026-12-01T10:00:00Z");
@@ -94,7 +92,6 @@ class PublicFeedServiceTest {
     }
 
     @Test
-    @Requirement("HE-873")
     void whenAnAvailableScooterHasNoReadingOrZeroBattery_thenItIsNotCountedBecauseBR1RefusesItForEveryDelivery() {
         report("S-usable", 1, "2026-12-01T10:00:00Z");
         report("S-empty", 0, "2026-12-01T10:00:00Z");
@@ -115,7 +112,6 @@ class PublicFeedServiceTest {
     }
 
     @Test
-    @Requirement("HE-873")
     void whenScootersHaveReportedAtDifferentTimes_thenTheStationWasLastReportedWhenTheLatestOneDid() {
         report("S1", 80, "2026-12-01T10:00:00Z");
         report("S2", 0, "2026-12-01T10:30:00Z");
@@ -132,7 +128,6 @@ class PublicFeedServiceTest {
     }
 
     @Test
-    @Requirement("HE-873")
     void whenNoScooterOfAStoreHasReported_thenTheStationHasNoLastReport() {
         PublicFeedService service = serviceWith(
                 new LocatedStore(AVEIRO, List.of(group(ScooterType.STANDARD, ScooterState.AVAILABLE, "S-silent"))));
@@ -141,7 +136,6 @@ class PublicFeedServiceTest {
     }
 
     @Test
-    @Requirement("HE-873")
     void whenAStoreHasNoScooters_thenEveryTypeIsListedWithZeroAndNothingIsDisabled() {
         PublicFeedService service = serviceWith(new LocatedStore(ILHAVO, List.of()));
 
@@ -153,7 +147,6 @@ class PublicFeedServiceTest {
     }
 
     @Test
-    @Requirement("HE-873")
     void whenSeveralStoresHaveAPosition_thenEachIsAStationWithItsNamePositionAndCapacityInTheOrderGiven() {
         PublicFeedService service =
                 serviceWith(new LocatedStore(AVEIRO, List.of()), new LocatedStore(ILHAVO, List.of()));
