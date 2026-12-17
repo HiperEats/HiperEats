@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { Scooter, Store } from 'lucide-react'
 import { PageHeader } from '../components/UI'
 import { apiFetch } from '../api/client'
+import { lisbonDateTime } from '../lisbonDateTime'
 import './MyTripsPage.css'
 
 const BOOKINGS = '/api/v1/bookings'
@@ -9,21 +10,6 @@ const LOAD_FAILED = 'Your trips could not be loaded. Try again.'
 const NONE_YET = 'You have no uses yet.'
 /** Shown in place of a value that does not exist yet, for a use in progress. */
 const NO_VALUE = '-'
-
-/** Times of the platform, Europe/Lisbon, whatever the zone of the browser. */
-const LISBON_DATE_TIME = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Lisbon',
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
-
-function lisbonDateTime(isoDateTime) {
-  return LISBON_DATE_TIME.format(new Date(isoDateTime))
-}
 
 /** "€2.00": the overtime charged to the chain, in euros (BR7). */
 function euros(amount) {
