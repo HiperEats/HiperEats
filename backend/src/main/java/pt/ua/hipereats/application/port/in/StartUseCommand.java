@@ -1,11 +1,9 @@
 package pt.ua.hipereats.application.port.in;
 
-import java.math.BigDecimal;
-
 /**
  * What a courier sends to start a use (HE-32).
  *
- * @param deliveryAddress    required unless the courier holds the scooter's reservation, which keeps its own
- * @param deliveryDistanceKm as above; sent by the client until HE-215 (team decision of 1 Dec)
+ * @param orderId the delivery order the use is for (HE-215); null to start the use of the scooter the
+ *                courier reserved, which keeps the order of its reservation
  */
-public record StartUseCommand(String scooterCode, String deliveryAddress, BigDecimal deliveryDistanceKm) {}
+public record StartUseCommand(String scooterCode, Long orderId) {}

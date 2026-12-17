@@ -16,18 +16,21 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import pt.ua.hipereats.simulator.SimulatorProperties.Mqtt;
 import pt.ua.hipereats.simulator.application.CommandAck;
+import pt.ua.hipereats.simulator.application.DeliveryOrderMessage;
 import pt.ua.hipereats.simulator.application.FleetPublisher;
+import pt.ua.hipereats.simulator.application.OrderPublisher;
 import pt.ua.hipereats.simulator.application.ScooterCommand;
 import pt.ua.hipereats.simulator.application.TelemetryMessage;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * MQTT adapter: publishes telemetry and acknowledgements, and receives the platform's commands.
+ * MQTT adapter: publishes telemetry, acknowledgements and delivery orders (HE-215), and receives the
+ * platform's commands.
  *
  * <p>Telemetry goes with QoS 0 (a lost reading is replaced 5 s later); commands and acknowledgements
  * with QoS 1 (delivered at least once, so duplicates are possible and handled).
  */
-public class MqttGateway implements FleetPublisher, AutoCloseable {
+public class MqttGateway implements FleetPublisher, OrderPublisher, AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(MqttGateway.class);
     private static final int TELEMETRY_QOS = 0;
@@ -141,14 +144,20 @@ public class MqttGateway implements FleetPublisher, AutoCloseable {
         publish(MqttTopics.acks(ack.scooterCode()), ack, COMMAND_QOS);
     }
 
+    /** QoS 1, as the acknowledgements: a lost order is never seen by the couriers; a duplicate is stored once. */
+    @Override
+    public void publishOrder(DeliveryOrderMessage order) {
+        publish(MqttTopics.ORDERS, order, COMMAND_QOS);
+    }
+
     private void publish(String topic, Object payload, int qos) {
         if (!client.isConnected()) {
             if (qos == TELEMETRY_QOS) {
                 // A lost reading is replaced by the next one.
                 log.debug("Not connected, message to {} dropped", topic);
             } else {
-                // The platform must resend the command with the same commandId to get the ack.
-                log.warn("Not connected, acknowledgement to {} lost: {}", topic, payload);
+                // An acknowledgement: the platform resends the command with the same commandId to get it.
+                log.warn("Not connected, message to {} lost: {}", topic, payload);
             }
             return;
         }

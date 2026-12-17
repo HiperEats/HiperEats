@@ -214,7 +214,7 @@ class OpenApiIT {
                 required.add(parameter.get("name").asString());
             }
         });
-        assertThat(required).containsExactlyInAnyOrder("available", "deliveryDistanceKm");
+        assertThat(required).containsExactlyInAnyOrder("available", "orderId");
     }
 
     @Test
