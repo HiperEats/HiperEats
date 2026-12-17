@@ -35,10 +35,10 @@ Every change that reaches `main` is deployed once CI has passed on it:
 To redeploy without a new commit (for example after changing the `.env`), run the CD workflow by
 hand from `main` (Actions → CD → Run workflow).
 
-Only the two CD workflows use the VM's runner: `cd.yml` (production) and `cd-staging.yml` (staging).
-Every other job runs on `ubuntu-latest`. Pull requests never run on the VM. Each CD workflow checks out
-into its own folder of the runner's workspace (`production` or `staging`), so one never deletes the
-other's files.
+Only the two CD workflows and the staging load test use the VM's runner: `cd.yml` (production),
+`cd-staging.yml` (staging) and `load-test.yml` (k6 against staging, HE-863). Every other job runs on
+`ubuntu-latest`. Pull requests never run on the VM. Each of them checks out into its own folder of the
+runner's workspace (`production`, `staging` or `load-test`), so one never deletes the other's files.
 
 ## Staging (HE-493)
 
