@@ -6,21 +6,23 @@ name: Load test
 # Never against production: the target is fixed in the env of this job, and the job refuses to run
 # unless the staging backend publishes its port. The data and the script: load-tests/README.md.
 #
+# The scripts and the thresholds are always those of the revision that staging runs (HE-863 review),
+# never a newer commit of dev: CD staging calls this workflow after its smoke checks, with the commit it
+# deployed. By hand, the revision is read from the checkout that CD staging deployed on the VM. The
+# summary of the job names that revision.
+#
 # Like the CD workflows, it runs on the self-hosted runner of the VM: GitHub's own runners cannot
 # reach the VM, which is inside the University network (docs/deployment.md).
 on:
-  # After every run of CD staging, which deploys only dev, and only after CI passed on it.
-  workflow_run:
-    workflows: [CD staging]
-    types: [completed]
-  # By hand, from dev only (Actions → Load test → Run workflow).
+  # From CD staging (cd-staging.yml), after a successful deployment and its smoke checks.
+  workflow_call:
+    inputs:
+      sha:
+        description: The commit that CD staging deployed.
+        required: true
+        type: string
+  # By hand, from dev only (Actions → Load test → Run workflow): tests the revision staging runs now.
   workflow_dispatch:
-
-# One load test at a time. A newer one waits for the one in progress instead of cancelling it, so
-# that two runs never use the same test accounts and scooters at once.
-concurrency:
-  group: load-test-staging
-  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -28,11 +30,15 @@ permissions:
 jobs:
   load-test:
     name: Load test against staging
-    # workflow_run: only after a successful staging deployment. workflow_dispatch: only from dev.
-    if: >-
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
-      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev')
+    # Called by CD staging: always, with the commit it deployed. By hand: only from dev.
+    if: inputs.sha != '' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev')
     runs-on: [self-hosted, hipereats-vm]
+    # One load test at a time. A newer one waits for the one in progress instead of cancelling it, so
+    # that two runs never use the same test accounts and scooters at once. The next staging deployment
+    # waits too: the load test is a job of the CD staging run, which runs one at a time.
+    concurrency:
+      group: load-test-staging
+      cancel-in-progress: false
     timeout-minutes: 30
     # Its own folder of the runner's workspace: the staging deployment checks out into "staging".
     defaults:
@@ -48,11 +54,26 @@ jobs:
       PROJECT: hipereats-staging
       BASE_URL: http://localhost:8082
     steps:
+      # The commit that staging runs: the one CD staging passed, or by hand the one it checked out on
+      # this VM (folder "staging" of the same workspace, cd-staging.yml).
+      - name: Revision of staging
+        id: revision
+        working-directory: .
+        env:
+          DEPLOYED_SHA: ${{ inputs.sha }}
+        run: |
+          sha="${DEPLOYED_SHA:-$(git -C staging rev-parse HEAD 2>/dev/null || true)}"
+          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::No deployed revision of staging on this VM. Run CD staging first."
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Load test of staging at revision $sha"
+
       - uses: actions/checkout@v7
         with:
-          # The scripts of dev, the branch CD staging deploys. The commit it deployed is not read from the
-          # workflow_run event, so the scripts can be newer than the deployed application.
-          ref: dev
+          # The scripts and thresholds of the deployed revision, not of whatever dev points to now.
+          ref: ${{ steps.revision.outputs.sha }}
           path: load-test
 
       # Refuses to run unless the target is the staging backend, before any data or load touches the VM.
@@ -111,6 +132,21 @@ jobs:
           k6 run critical-flows.js
         env:
           RESULTS_DIR: results
+
+      # The revision and the table of the SLOs on the page of the run.
+      - name: Summary of the run
+        if: always() && steps.revision.outputs.sha != ''
+        # From the workspace: the checkout may have failed.
+        working-directory: .
+        env:
+          SHA: ${{ steps.revision.outputs.sha }}
+          SUMMARY: load-test/load-tests/results/summary.md
+        run: |
+          {
+            echo "## Load test of staging at \`$SHA\`"
+            echo
+            if [ -f "$SUMMARY" ]; then cat "$SUMMARY"; else echo "k6 did not finish: no summary."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the k6 summary
         if: always()
