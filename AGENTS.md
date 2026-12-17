@@ -116,7 +116,7 @@ pt.ua.hipereats/
 - React with Vite (JavaScript, JSX). Format with Prettier (`.prettierrc.json`) and lint with oxlint (`.oxlintrc.json`); unit tests with Vitest and React Testing Library, next to the component (`App.test.jsx`).
 - In development, Vite forwards `/api` to the backend on `localhost:8080`; in Docker, nginx does the same. Always call the API with relative paths (`/api/v1/...`).
 - One web UI with views per role; the backend is the source of truth for permissions.
-- Use semantic HTML and labelled form fields (accessibility checks are a valued practice). Add `data-testid` attributes where Playwright needs stable selectors. Every page of a role is checked by axe in `e2e/accessibility/accessibility.spec.js` (HE-479): a new page gets its test there, with the API answered by `e2e/accessibility/api.js`.
+- Use semantic HTML and labelled form fields (accessibility checks are a valued practice). Add `data-testid` attributes where Playwright needs stable selectors. Every page of a role is checked by axe in `e2e/accessibility/accessibility.spec.js` (HE-479): a new page gets its test there, with the API answered by `e2e/accessibility/api.js`. A main page of a role also gets a screenshot in `e2e/visual/pages.spec.js` (HE-1428).
 
 ## 9. Security and data
 
@@ -159,6 +159,7 @@ Frontend (in `frontend/`, Node 22):
 - `npm run format`: format the code (Prettier); CI runs `npm run format:check`
 - `npm run lint`: lint (oxlint)
 - `npm run test:a11y`: accessibility checks with Playwright and axe (`e2e/accessibility/`, WCAG 2.1 AA, fails on serious or critical violations; first time: `npx playwright install chromium`)
+- `npm run test:visual`: visual regression tests with Playwright (`e2e/visual/`, HE-1428): screenshots of the main pages compared with their references; after an intended change of the look, `npm run test:visual -- --update-snapshots` and commit the new references
 - `npm run test:e2e`: end-to-end tests of the core use cases (`e2e/core/`, HE-476) against a running Docker Compose stack with `docker-compose.e2e.yml`; not on every build (workflow `E2E`, daily and by hand). How to run them: `e2e/core/README.md`
 - `npm run dev`: development server on `localhost:5173`
 - `npm run build`: production build into `dist/`

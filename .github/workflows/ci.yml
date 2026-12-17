@@ -224,6 +224,21 @@ jobs:
           path: frontend/playwright-report/
           retention-days: 30
 
+      # Visual regression (HE-1428): a screenshot of each main page of every role, with the same
+      # synthetic data and a fixed clock, compared with its reference in e2e/visual/. On a difference
+      # the report shows the expected, the actual and the diff images. An intended change updates the
+      # references in the same pull request (npm run test:visual -- --update-snapshots).
+      - name: Visual regression (screenshots)
+        run: npm run test:visual
+
+      - name: Upload the visual regression report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-regression-report
+          path: frontend/playwright-report/
+          retention-days: 30
+
   # The ruleset of dev and main requires "Quality gate (SonarCloud)". Only pull request runs have
   # that name: the push run of a merge to dev or main must never report a result under the required
   # name. A feature branch is analysed once, in its pull request. dev and main are analysed on push
