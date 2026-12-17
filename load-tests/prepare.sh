@@ -1,21 +1,25 @@
 #!/usr/bin/env bash
 # Data of the k6 load test (HE-475): a store of its own with 50 available scooters and 50 couriers on
 # shift. Run it before every run, on the machine where the stack runs: each run leaves the scooters in
-# use. It only touches its own store, scooters (LT-01 to LT-50) and couriers (load.courier01 to 50).
+# use. It only touches its own store, scooters (LT-01 to LT-50) and couriers (load.courier01 to 50), and
+# stops before any change when one of those names belongs to someone else (sql/check.sql, HE-863).
 #
 #   ./prepare.sh          create or reset the data
 #   ./prepare.sh clean    delete it, for example before a demo
 #
-# PROJECT is the Compose project (hipereats) and BASE_URL the backend, seen from this machine.
+# PROJECT is the Compose project (hipereats) and BASE_URL the backend, seen from this machine. It reads
+# its SQL from sql/ next to it, so run it from a checkout, not through a pipe.
 set -euo pipefail
+
+SQL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/sql"
 
 PROJECT="${PROJECT:-hipereats}"
 BASE_URL="${BASE_URL:-http://localhost:8080}"
 BACKEND="$PROJECT-backend-1"
-COURIERS="email LIKE 'load.courier__@demo.hipereats.test'"
 
+# sql/check.sql and then the given script, in one transaction: a failed check changes nothing.
 sql() {
-  docker exec -i "$PROJECT-db-1" \
+  cat "$SQL_DIR/check.sql" "$SQL_DIR/$1" | docker exec -i "$PROJECT-db-1" \
     sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -qAt -v ON_ERROR_STOP=1 --single-transaction'
 }
 
@@ -35,16 +39,7 @@ publish_battery() {
 }
 
 if [ "${1:-}" = clean ]; then
-  # The shifts and bookings of a courier go with the account, but maintenance tickets stay on the scooter.
-  sql <<SQL
-DELETE FROM user_accounts WHERE $COURIERS;
-CREATE TEMP TABLE load_stores AS SELECT DISTINCT store_id FROM scooters WHERE code = 'LT-01';
-DELETE FROM maintenance_tickets WHERE scooter_code IN (
-  SELECT code FROM scooters WHERE code ~ '^LT-[0-9]{2}$' AND store_id IN (SELECT store_id FROM load_stores)
-);
-DELETE FROM scooters WHERE code ~ '^LT-[0-9]{2}$' AND store_id IN (SELECT store_id FROM load_stores);
-DELETE FROM stores WHERE id IN (SELECT store_id FROM load_stores);
-SQL
+  sql clean.sql
   publish_battery clean
   echo "Load test data deleted (the 50 identities stay in Keycloak: without an account they cannot log in)."
   exit 0
@@ -56,35 +51,7 @@ if ! docker exec "$BACKEND" sh -c 'test -n "$DEMO_PASSWORD"'; then
 fi
 
 # Prints how many accounts are new.
-new_accounts=$(sql <<SQL
-WITH store AS (
-    INSERT INTO stores (name, fleet_capacity)
-    SELECT 'Load test', 50 WHERE NOT EXISTS (SELECT 1 FROM scooters WHERE code = 'LT-01')
-    RETURNING id
-)
-INSERT INTO scooters (code, type, state, store_id)
-SELECT 'LT-' || lpad(n::text, 2, '0'), 'STANDARD', 'AVAILABLE', store.id
-FROM store CROSS JOIN generate_series(1, 50) AS n;
-
-WITH created AS (
-    INSERT INTO user_accounts (email, name, role, store_id)
-    SELECT 'load.courier' || lpad(n::text, 2, '0') || '@demo.hipereats.test', 'Load test courier ' || n,
-           'COURIER', (SELECT store_id FROM scooters WHERE code = 'LT-01')
-    FROM generate_series(1, 50) AS n
-    ON CONFLICT (email) DO NOTHING
-    RETURNING id
-)
-SELECT count(*) FROM created;
-
--- Undo the previous run: the bookings go with the shifts they were made in.
-DELETE FROM shifts WHERE courier_id IN (SELECT id FROM user_accounts WHERE $COURIERS);
-UPDATE scooters SET state = 'AVAILABLE' WHERE code ~ '^LT-[0-9]{2}$';
-
--- On shift for the next 2 hours, whatever the time of the run (BR3).
-INSERT INTO shifts (courier_id, starts_at, ends_at)
-SELECT id, now() - interval '1 minute', now() + interval '2 hours' FROM user_accounts WHERE $COURIERS;
-SQL
-)
+new_accounts=$(sql reset.sql)
 
 # The backend creates the identities of the new demo accounts in Keycloak when it starts (HE-477).
 if [ "$new_accounts" -gt 0 ]; then
