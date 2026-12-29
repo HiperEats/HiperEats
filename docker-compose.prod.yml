@@ -75,7 +75,7 @@ services:
     restart: unless-stopped
 
   grafana:
-    image: grafana/grafana:13.4.0
+    image: grafana/grafana:13.4.1
     # Grafana reads its data sources only when it starts: change this number when you change
     # infra/grafana/provisioning/datasources, so that the deployment creates the container again.
     labels:
